@@ -13,7 +13,14 @@ const tasks = [
   { label: "Atualizar documentos do período", owner: "Vice-Diretoria", date: "18 dez", state: "A fazer" },
 ];
 
-export default function Home() {
+import { auth } from "@/lib/auth/server";
+import SignOutButton from "@/components/auth/sign-out-button";
+
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const { data: session } = await auth.getSession();
+  const displayName = session?.user?.name || "Integrante da VP";
   return (
     <main className="shell">
       <aside className="sidebar">
@@ -44,7 +51,7 @@ export default function Home() {
       <section className="workspace">
         <header className="topbar">
           <div className="crumb">Vice-Presidência <span>/</span> Página inicial</div>
-          <div className="top-actions"><button aria-label="Notificações" className="icon-button">♧<i /></button><div className="avatar">VP</div><div className="profile"><strong>Equipe VP</strong><span>Gestão 2027</span></div></div>
+          <div className="top-actions"><button aria-label="Notificações" className="icon-button">♧<i /></button><div className="avatar">{displayName.slice(0, 2).toUpperCase()}</div><div className="profile"><strong>{displayName}</strong><span>{session?.user?.email || "Gestão 2027"}</span></div><SignOutButton /></div>
         </header>
 
         <div className="content">
