@@ -1,12 +1,11 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 
 export default function SignInForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -28,11 +27,7 @@ export default function SignInForm() {
         return;
       }
 
-      const requested = searchParams.get("redirectTo");
-      const destination = requested && requested.startsWith("/") && !requested.startsWith("//")
-        ? requested
-        : "/";
-      router.replace(destination);
+      router.replace("/");
       router.refresh();
     } catch {
       setError("O serviço de acesso não respondeu. Tente novamente em instantes.");
