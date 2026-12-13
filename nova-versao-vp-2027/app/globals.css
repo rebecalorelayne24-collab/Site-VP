@@ -64,7 +64,7 @@ a { color: inherit; text-decoration: none; }
 .welcome-note span { color: var(--pink-600); }
 .welcome-art { position: relative; width: 35%; min-width: 220px; display: grid; place-items: center; }
 .sun { position: absolute; top: 34px; right: 72px; width: 145px; height: 145px; border-radius: 50%; background: #f7d5df; }
-.flamingo { position: relative; z-index: 1; margin: 4px 0 0 13px; font-size: 112px; filter: drop-shadow(0 10px 8px rgba(120,48,77,.12)); transform: scaleX(-1); }
+.flamingo { position: relative; z-index: 1; margin: 4px 0 0 13px; font-size: 112px; filter: drop-shadow(0 10px 8px rgba(120,48,77,.12)); transform: translateX(10px) scaleX(-1); }
 .leaf { position: absolute; z-index: 2; color: #bd8d9e; font: 70px Georgia, serif; opacity: .75; }
 .leaf-one { right: 18px; bottom: 18px; transform: rotate(-35deg); }
 .leaf-two { left: 8px; bottom: 36px; transform: rotate(25deg); }
