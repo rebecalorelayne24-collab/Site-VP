@@ -140,6 +140,7 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 420px) {
   .profile { display: none; }
   .welcome-art { position: absolute; right: 0; bottom: 0; width: 115px; height: 145px; opacity: .38; }
+  .flamingo { margin: -24px 0 0 -8px; transform: translateX(-12px) scaleX(-1); }
   .welcome-copy { max-width: 100%; }
   .welcome h1 { font-size: 23px; }
   .welcome-note { max-width: 245px; font-size: 9px; }
