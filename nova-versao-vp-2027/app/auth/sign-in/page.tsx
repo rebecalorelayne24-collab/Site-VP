@@ -17,6 +17,7 @@ export default function SignInPage() {
         <h1>Que bom ter você de volta.</h1>
         <p className="auth-description">Entre com seu e-mail institucional e sua senha para acessar a Vice-Presidência.</p>
         <SignInForm />
+        <div className="auth-links"><a href="/auth/forgot-password">Esqueci minha senha</a><a href="/auth/verify-email">Verificar e-mail</a></div>
         <p className="auth-footnote">Acesso exclusivo às integrantes autorizadas da Vice-Presidência.</p>
       </section>
       <div className="auth-decoration" aria-hidden="true"><span>🦩</span><i /></div>
