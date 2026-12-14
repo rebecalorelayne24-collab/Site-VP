@@ -168,3 +168,9 @@ a { color: inherit; text-decoration: none; }
 .auth-decoration i { position: absolute; right: -25px; bottom: 30px; width: 90px; height: 90px; border-radius: 50%; background: rgba(243,203,216,.28); }
 .signout-button { padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--pink-800); font-size: 9px; font-weight: 700; cursor: pointer; }
 @media (max-width: 600px) { .auth-card { padding: 30px 23px 25px; } .auth-decoration { right: -110px; opacity: .5; } }
+
+.auth-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 13px; }
+.auth-links a, .auth-footnote a { color: var(--pink-800); font-size: 10px; font-weight: 700; text-decoration: none; }
+.auth-links a:hover, .auth-footnote a:hover { text-decoration: underline; }
+.auth-success { margin: 5px 0; color: #32724b; font-size: 11px; line-height: 1.5; }
+.verify-code-form { margin-top: 18px; padding-top: 17px; border-top: 1px solid #f2e8ec; }
