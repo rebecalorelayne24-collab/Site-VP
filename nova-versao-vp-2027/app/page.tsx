@@ -45,6 +45,7 @@ export default async function Home() {
         <a className="nav-item" href="#"><span>◷</span> Auditoria</a>
         <a className="nav-item" href="#"><span>⚙</span> Saúde e Segurança</a>
         <a className="nav-item" href="#"><span>☼</span> Configurações</a>
+        <a className="nav-item" href="/configuracoes/usuarios"><span>♙</span> Gerenciamento de Usuárias</a>
         <div className="sidebar-bottom"><div className="mini-flamingo">🦩</div><p>Organização, cuidado e estratégia para fazer a VP acontecer.</p><span>GESTÃO 2027</span></div>
       </aside>
 
@@ -68,6 +69,7 @@ export default async function Home() {
           <div className="section-heading"><div><span className="eyebrow">ACESSO RÁPIDO</span><h2>Por onde vamos começar?</h2></div><span className="subtle">Seus espaços de trabalho</span></div>
           <section className="shortcut-grid">
             {shortcuts.map((item) => <a className="shortcut" href="#" key={item.title}><div className={`shortcut-icon ${item.tone}`}>{item.icon}</div><div className="shortcut-text"><strong>{item.title}</strong><span>{item.detail}</span></div><span className="arrow">↗</span></a>)}
+            <a className="shortcut" href="/configuracoes/usuarios"><div className="shortcut-icon rose">♙</div><div className="shortcut-text"><strong>Gerenciar Usuárias</strong><span>Equipe, convites e permissões</span></div><span className="arrow">↗</span></a>
           </section>
 
           <div className="lower-grid">
