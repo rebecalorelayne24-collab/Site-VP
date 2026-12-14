@@ -11,13 +11,18 @@ async function requireAdmin() {
   if ((session.user as { role?: string }).role !== "admin") {
     return { error: NextResponse.json({ error: "Acesso restrito à Vice-Presidente." }, { status: 403 }) };
   }
-  const { data: token, error } = await auth.token();
-  if (error || !token?.token) {
+  const { data: tokenData, error } = await auth.token();
+  const tokenValue =
+    typeof tokenData === "object" && tokenData !== null && "token" in tokenData &&
+    typeof (tokenData as { token?: unknown }).token === "string"
+      ? (tokenData as { token: string }).token
+      : null;
+  if (error || !tokenValue) {
     return { error: NextResponse.json({ error: "Não foi possível validar sua sessão no banco." }, { status: 401 }) };
   }
   const apiUrl = process.env.NEON_DATA_API_URL;
   if (!apiUrl) return { error: NextResponse.json({ error: "A API do banco não está configurada." }, { status: 503 }) };
-  return { session, token: token.token, apiUrl };
+  return { session, token: tokenValue, apiUrl };
 }
 
 async function dataApi(apiUrl: string, token: string, path: string, init: RequestInit = {}) {
