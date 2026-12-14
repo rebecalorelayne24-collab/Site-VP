@@ -38,6 +38,7 @@ export default function UserManagement() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [createBusy, setCreateBusy] = useState(false);
+  const [resendingUserId, setResendingUserId] = useState<string | null>(null);
   const dataApi = process.env.NEXT_PUBLIC_NEON_DATA_API_URL;
 
   const getToken = useCallback(async () => {
@@ -157,6 +158,19 @@ export default function UserManagement() {
     finally { setCreateBusy(false); }
   };
 
+  const resendFirstAccess = async (user: UserRow) => {
+    setResendingUserId(user.user_id); setError(""); setNotice("");
+    try {
+      const result = await (authClient as any).forgetPassword.emailOtp({ email: user.email });
+      if (result.error) throw new Error(result.error.message || "Não foi possível enviar o código.");
+      setNotice("Código de primeiro acesso enviado para " + user.email + ". Peça à integrante para verificar também a caixa de spam.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível enviar o código de primeiro acesso.");
+    } finally {
+      setResendingUserId(null);
+    }
+  };
+
   const toggleStatus = async (user: UserRow) => {
     if (user.auth_role === "admin") { setError("A conta administrativa principal não pode ser desativada por esta tela."); return; }
     const deactivate = user.status === "ativo" && !user.bloqueado;
@@ -216,6 +230,7 @@ export default function UserManagement() {
                   <span className="user-identity"><strong>{user.nome || user.email}</strong><small>{user.email}</small><small>{user.cargo === "vice_presidente" ? "Vice-Presidente" : "Assessora"} · {user.email_verificado ? "E-mail verificado" : "E-mail pendente"}</small></span>
                   <span className={"user-status " + (isActive ? "active" : "inactive")}>{isActive ? "Ativa" : "Inativa"}</span>
                 </button>
+                {!user.email_verificado && user.cargo !== "vice_presidente" && <button className="user-toggle" disabled={resendingUserId === user.user_id} onClick={() => void resendFirstAccess(user)}>{resendingUserId === user.user_id ? "Enviando..." : "Enviar código de primeiro acesso"}</button>}
                 {user.cargo !== "vice_presidente" && <button className="user-toggle" disabled={saving} onClick={() => void toggleStatus(user)}>{isActive ? "Inativar" : "Reativar"}</button>}
               </div>;
             })}</div>
