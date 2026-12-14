@@ -73,10 +73,10 @@ export async function POST(request: NextRequest) {
         },
         headers: await headers(),
       });
-      if (!createdUser?.user?.id) {
+      if (!createdUser?.id) {
         throw new Error("O Neon Auth não retornou a identificação da nova conta.");
       }
-      userId = createdUser.user.id;
+      userId = createdUser.id;
       created = true;
     }
 
