@@ -11,12 +11,12 @@ async function requireAdmin() {
   if ((session.user as { role?: string }).role !== "admin") {
     return { error: NextResponse.json({ error: "Acesso restrito à Vice-Presidente." }, { status: 403 }) };
   }
-  const { data: tokenData, error } = await auth.token();
-  const tokenValue =
-    typeof tokenData === "object" && tokenData !== null && "token" in tokenData &&
-    typeof (tokenData as { token?: unknown }).token === "string"
-      ? (tokenData as { token: string }).token
-      : null;
+  const tokenMethod = (auth as unknown as { token?: () => Promise<{ data?: { token?: string } | null; error?: unknown }> }).token;
+  if (typeof tokenMethod !== "function") {
+    return { error: NextResponse.json({ error: "A versão do SDK de autenticação não disponibiliza token nesta rota." }, { status: 503 }) };
+  }
+  const { data: tokenData, error } = await tokenMethod();
+  const tokenValue = typeof tokenData?.token === "string" ? tokenData.token : null;
   if (error || !tokenValue) {
     return { error: NextResponse.json({ error: "Não foi possível validar sua sessão no banco." }, { status: 401 }) };
   }
