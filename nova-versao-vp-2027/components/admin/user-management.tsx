@@ -25,7 +25,6 @@ const ACTION_LABELS: Record<string, string> = {
   visualizar: "Visualizar", cadastrar: "Cadastrar", editar: "Editar",
   aprovar: "Aprovar / recusar", gerenciar: "Gerenciar",
 };
-function randomTemporaryPassword() { return "Vp!" + crypto.randomUUID() + "a7"; }
 
 export default function UserManagement() {
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -133,35 +132,25 @@ export default function UserManagement() {
       setCreateBusy(false); return;
     }
     try {
-      const admin = (authClient as any).admin;
-      if (!admin?.createUser) throw new Error("O recurso administrativo do Neon Auth ainda não está disponível nesta sessão.");
-      const created = await admin.createUser({
-        email: cleanEmail, name: name.trim(), password: randomTemporaryPassword(), role: "user",
+      const response = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), email: cleanEmail }),
       });
-      if (created.error || !created.data?.user?.id) throw new Error(created.error?.message || "Não foi possível criar a conta de acesso.");
-      const userId = created.data.user.id as string;
-      const sessionResult = await authClient.getSession();
-      const actorId = sessionResult.data?.user?.id;
-      await apiRequest("/vp_perfis?on_conflict=user_id", {
-        method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({
-          user_id: userId, nome_exibicao: name.trim(), cargo: "assessora",
-          status: "ativo", gestao_inicio: 2027, criado_por: actorId,
-        }),
-      });
-      let invitationMessage = "Conta criada. A integrante poderá usar “Esqueci minha senha” para definir a própria senha.";
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível cadastrar a integrante.");
+
+      let invitationMessage = result.reusedExisting
+        ? "Conta existente regularizada. "
+        : "Conta criada. ";
       try {
         const otp = await (authClient as any).forgetPassword.emailOtp({ email: cleanEmail });
-        if (!otp.error) invitationMessage = "Conta criada e código de primeiro acesso enviado ao e-mail institucional.";
-        else invitationMessage += " Não foi possível enviar o código automaticamente.";
-      } catch { invitationMessage += " Não foi possível enviar o código automaticamente."; }
-      await apiRequest("/vp_auditoria", {
-        method: "POST", headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          ator_user_id: actorId, usuario_afetado_id: userId, acao: "integrante_cadastrada",
-          entidade: "vp_perfis", entidade_id: userId, detalhes: { email: cleanEmail, cargo: "assessora" },
-        }),
-      });
+        if (otp.error) throw new Error(otp.error.message || "Falha no envio do código.");
+        invitationMessage += "Código de primeiro acesso enviado ao e-mail institucional.";
+      } catch {
+        invitationMessage += " O perfil foi salvo, mas não foi possível enviar o código automaticamente. A integrante poderá tentar novamente pela opção de primeiro acesso.";
+      }
+
       setNotice(invitationMessage); setName(""); setEmail(""); setShowCreate(false);
       await loadUsers();
     } catch (err) { setError(err instanceof Error ? err.message : "Não foi possível cadastrar a integrante."); }
@@ -170,32 +159,17 @@ export default function UserManagement() {
 
   const toggleStatus = async (user: UserRow) => {
     if (user.auth_role === "admin") { setError("A conta administrativa principal não pode ser desativada por esta tela."); return; }
-    const admin = (authClient as any).admin;
-    if (!admin?.banUser || !admin?.unbanUser) { setError("O gerenciamento de acesso do Neon Auth não está disponível."); return; }
     const deactivate = user.status === "ativo" && !user.bloqueado;
     if (!window.confirm(deactivate ? "Inativar o acesso de " + (user.nome || user.email) + "?" : "Reativar o acesso de " + (user.nome || user.email) + "?")) return;
     setSaving(true); setError(""); setNotice("");
     try {
-      if (deactivate) {
-        const result = await admin.banUser({ userId: user.user_id, banReason: "Acesso inativado pela Vice-Presidência." });
-        if (result.error) throw new Error(result.error.message || "Não foi possível bloquear o acesso.");
-      } else {
-        const result = await admin.unbanUser({ userId: user.user_id });
-        if (result.error) throw new Error(result.error.message || "Não foi possível reativar o acesso.");
-      }
-      await apiRequest("/vp_perfis?user_id=eq." + encodeURIComponent(user.user_id), {
-        method: "PATCH", headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ status: deactivate ? "inativo" : "ativo" }),
+      const response = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.user_id, action: deactivate ? "ban" : "unban" }),
       });
-      const sessionResult = await authClient.getSession();
-      await apiRequest("/vp_auditoria", {
-        method: "POST", headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          ator_user_id: sessionResult.data?.user?.id, usuario_afetado_id: user.user_id,
-          acao: deactivate ? "integrante_inativada" : "integrante_reativada",
-          entidade: "vp_perfis", entidade_id: user.user_id, detalhes: { email: user.email },
-        }),
-      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível alterar o acesso.");
       setNotice(deactivate ? "Acesso inativado. O histórico da integrante foi preservado." : "Acesso reativado.");
       if (selected?.user_id === user.user_id) setSelected({ ...user, status: deactivate ? "inativo" : "ativo", bloqueado: deactivate });
       await loadUsers();
