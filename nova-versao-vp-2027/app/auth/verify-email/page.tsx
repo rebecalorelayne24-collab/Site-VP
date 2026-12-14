@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 
 function describeAuthError(error: unknown) {
@@ -20,9 +21,12 @@ function describeAuthError(error: unknown) {
 }
 
 export default function VerifyEmailPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [diagnostic, setDiagnostic] = useState("");
@@ -32,35 +36,42 @@ export default function VerifyEmailPage() {
     event.preventDefault();
     setError(""); setDiagnostic(""); setMessage(""); setPending(true);
     try {
-      const result = await authClient.emailOtp.sendVerificationOtp({ email: email.trim().toLowerCase(), type: "email-verification" });
+      const result = await authClient.forgetPassword.emailOtp({ email: email.trim().toLowerCase() });
       if (result.error) {
-        setError("Não foi possível enviar o código.");
+        setError("Não foi possível enviar o código para criar sua senha.");
         setDiagnostic(describeAuthError(result.error));
       } else {
         setSent(true);
-        setMessage("Solicitação aceita. Confira sua caixa de entrada e a pasta de spam.");
+        setMessage("Código enviado. Confira seu e-mail institucional e a pasta de spam.");
       }
     } catch (cause) {
-      setError("Não foi possível enviar o código.");
+      setError("Não foi possível enviar o código para criar sua senha.");
       setDiagnostic(describeAuthError(cause));
     } finally {
       setPending(false);
     }
   }
 
-  async function verify(event: FormEvent<HTMLFormElement>) {
+  async function createPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(""); setDiagnostic(""); setMessage(""); setPending(true);
+    setError(""); setDiagnostic(""); setMessage("");
+    if (password.length < 8) return setError("A senha precisa ter pelo menos 8 caracteres.");
+    if (password !== confirm) return setError("As senhas não coincidem.");
+    setPending(true);
     try {
-      const result = await authClient.emailOtp.verifyEmail({ email: email.trim().toLowerCase(), otp: otp.trim() });
+      const result = await authClient.emailOtp.resetPassword({
+        email: email.trim().toLowerCase(),
+        otp: otp.trim(),
+        password,
+      });
       if (result.error) {
-        setError("Não foi possível verificar o código.");
+        setError("Não foi possível criar sua senha. Confira o código ou solicite outro.");
         setDiagnostic(describeAuthError(result.error));
       } else {
-        setMessage("E-mail verificado! Agora você pode entrar ou recuperar sua senha.");
+        router.replace("/auth/sign-in?passwordReset=1");
       }
     } catch (cause) {
-      setError("Não foi possível verificar o código.");
+      setError("Não foi possível criar sua senha. Confira o código ou solicite outro.");
       setDiagnostic(describeAuthError(cause));
     } finally {
       setPending(false);
@@ -69,15 +80,21 @@ export default function VerifyEmailPage() {
 
   return <main className="auth-page"><section className="auth-card">
     <div className="auth-brand"><div className="auth-flamingo">🦩</div><span>FARMÁCIA JR. · GESTÃO 2027</span></div>
-    <p className="auth-eyebrow">VERIFICAÇÃO DE E-MAIL</p><h1>Confirme seu endereço.</h1>
-    <p className="auth-description">A verificação confirma que você tem acesso ao e-mail institucional cadastrado pela Vice-Presidente.</p>
+    <p className="auth-eyebrow">PRIMEIRO ACESSO</p><h1>Crie sua senha pessoal.</h1>
+    <p className="auth-description">Seu e-mail já foi confirmado. Enviaremos um código para validar o primeiro cadastro de senha. Não compartilhe esse código com ninguém.</p>
     <form className="auth-form" onSubmit={sendCode}>
-      <label htmlFor="email">E-mail institucional</label><input id="email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required />
-      <button disabled={pending}>{pending ? "Enviando..." : "Enviar código"}</button>
+      <label htmlFor="email">E-mail institucional</label>
+      <input id="email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required />
+      <button disabled={pending}>{pending ? "Enviando..." : sent ? "Enviar outro código" : "Enviar código para criar senha"}</button>
     </form>
-    {sent && <form className="auth-form verify-code-form" onSubmit={verify}>
-      <label htmlFor="otp">Código recebido</label><input id="otp" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value)} required />
-      <button disabled={pending || !otp.trim()}>{pending ? "Verificando..." : "Confirmar e-mail"}</button>
+    {sent && <form className="auth-form verify-code-form" onSubmit={createPassword}>
+      <label htmlFor="otp">Código recebido</label>
+      <input id="otp" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value)} required />
+      <label htmlFor="password">Crie sua senha (mínimo de 8 caracteres)</label>
+      <input id="password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} required />
+      <label htmlFor="confirm">Confirme sua senha</label>
+      <input id="confirm" type="password" autoComplete="new-password" minLength={8} value={confirm} onChange={e=>setConfirm(e.target.value)} required />
+      <button disabled={pending || !otp.trim() || !password || !confirm}>{pending ? "Salvando..." : "Criar senha e continuar"}</button>
     </form>}
     {error && <p className="auth-error" role="alert">{error}</p>}
     {diagnostic && <p className="auth-footnote" role="status">Detalhe técnico: {diagnostic}</p>}
