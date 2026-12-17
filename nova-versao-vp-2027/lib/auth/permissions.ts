@@ -51,7 +51,7 @@ async function readCurrentAccess(): Promise<CurrentAccess | null> {
   return {
     userId: session.user.id,
     role: (session.user as { role?: string }).role || "user",
-    isAdmin: (session.user as { role?: string }).role === "admin" || profile.cargo === "vice_presidente",
+    isAdmin: (session.user as { role?: string }).role === "admin",
     profileStatus: profile.status,
     permissions: Array.isArray(permissions) ? permissions : [],
   };
