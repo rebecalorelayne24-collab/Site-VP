@@ -6,7 +6,8 @@ export const runtime = "nodejs";
 async function context() {
   const { data: session } = await auth.getSession();
   if (!session?.user) return { response: NextResponse.json({ error: "Sessão expirada." }, { status: 401 }) };
-  const tokenResult = await auth.token();
+  const tokenMethod = (auth as unknown as { token: () => Promise<{ data?: { token?: string } | null; error?: unknown }> }).token;
+  const tokenResult = await tokenMethod();
   const token = tokenResult.data?.token;
   const apiUrl = process.env.NEON_DATA_API_URL;
   if (tokenResult.error || !token || !apiUrl) return { response: NextResponse.json({ error: "Não foi possível validar o acesso ao banco." }, { status: 503 }) };
