@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
       const start = month + "-01";
       const endDate = new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 1);
       const end = endDate.toISOString().slice(0,10);
-      path += "&and=(data_cadastro.gte." + start + "T00:00:00,data_cadastro.lt." + end + "T00:00:00)";
+      path += "&and=(data_cadastro.gte." + start + "T00:00:00-03:00,data_cadastro.lt." + end + "T00:00:00-03:00)";
     }
     const rows = await requestData(ctx.apiUrl, ctx.token, path);
     return NextResponse.json({ rows, canCreate: ctx.allowed("cadastrar"), canEdit: ctx.allowed("editar"), canApprove: ctx.allowed("aprovar") });
