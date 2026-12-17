@@ -78,12 +78,26 @@ export async function POST(request: NextRequest) {
     await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ reembolso_id: created.id, ator_user_id: ctx.session.user.id, acao: "reembolso_cadastrado", detalhes: { status: created.status } }) });
     await requestData(ctx.apiUrl, ctx.token, "/vp_notificacoes", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ destinatario_user_id: "c8dcc031-9d33-4d14-8830-3aefc2d43d91", tipo: "novo_reembolso", titulo: "Novo pedido de reembolso", mensagem: "O pedido #" + created.codigo + " de " + membro_nome + " foi cadastrado e aguarda análise.", link: "/reembolsos", reembolso_id: created.id }) });
     let emailSent = false;
+    let emailDiagnostic = "As variáveis GOOGLE_APPS_SCRIPT_URL e/ou GOOGLE_DRIVE_WEBHOOK_SECRET não estão configuradas neste ambiente.";
     const mailScriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL, mailSecret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
     if (mailScriptUrl && mailSecret) {
-      const mailResponse = await fetch(mailScriptUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "notify", secret: mailSecret, to: "rebecalorelayne@farmaciajr.com", subject: "Novo pedido de reembolso #" + created.codigo + " - Farmácia Jr.", memberName: membro_nome, description: descricao, amount: valor, reimbursementCode: created.codigo, appUrl: "https://site-vp-nova-versao-vp-2027-git-nova-versao-vp-2027-rebeca-3f6a.vercel.app/reembolsos" }), cache: "no-store", redirect: "follow" });
-      const mailResult = await mailResponse.json().catch(() => null);
-      emailSent = !!(mailResponse.ok && mailResult?.ok);
+      try {
+        const mailResponse = await fetch(mailScriptUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "notify", secret: mailSecret, to: "rebecalorelayne@farmaciajr.com", subject: "Novo pedido de reembolso #" + created.codigo + " - Farmácia Jr.", memberName: membro_nome, description: descricao, amount: valor, reimbursementCode: created.codigo, appUrl: "https://site-vp-nova-versao-vp-2027-git-nova-versao-vp-2027-rebeca-3f6a.vercel.app/reembolsos" }), cache: "no-store", redirect: "follow" });
+        const responseText = await mailResponse.text();
+        let mailResult: { ok?: boolean; error?: string; message?: string } | null = null;
+        try { mailResult = responseText ? JSON.parse(responseText) : null; } catch { mailResult = null; }
+        emailSent = !!(mailResponse.ok && mailResult?.ok === true);
+        const contentType = mailResponse.headers.get("content-type") || "não informado";
+        emailDiagnostic = emailSent
+          ? "O Apps Script confirmou o envio do e-mail."
+          : "Apps Script respondeu HTTP " + mailResponse.status + " (" + contentType + "). " + (mailResult?.error || mailResult?.message || responseText.slice(0, 500) || "Resposta vazia ou sem confirmação de envio.");
+        if (!emailSent) console.warn("[reembolsos] Falha no aviso por e-mail:", { status: mailResponse.status, contentType, response: responseText.slice(0, 1200) });
+      } catch (mailError) {
+        emailDiagnostic = "Não foi possível conectar ao Apps Script: " + (mailError instanceof Error ? mailError.message : "erro de conexão desconhecido.");
+        console.error("[reembolsos] Erro ao chamar Apps Script para e-mail:", mailError);
+      }
     }
+
     if (files.length) {
       const scriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL;
       const secret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
@@ -101,7 +115,7 @@ export async function POST(request: NextRequest) {
         await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_documentos", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ reembolso_id: created.id, nome_arquivo: file.name, mime_type: file.type, tamanho_bytes: file.size, drive_file_id: driveResult.fileId, drive_web_view_link: driveResult.webViewLink, drive_folder_id: driveResult.folderId, enviado_por: ctx.session.user.id, tipo_documento: tipoDocumento }) });
       }
     }
-    return NextResponse.json({ row: created, documentsUploaded: files.length, emailSent });
+    return NextResponse.json({ row: created, documentsUploaded: files.length, emailSent, emailDiagnostic });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível cadastrar." }, { status: 500 });
   }
