@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
       const monthFolder = String(created.data_cadastro || new Date().toISOString()).slice(0, 7);
       for (const file of files) {
         const bytes = Buffer.from(await file.arrayBuffer());
-        const payload = { action: "upload", secret, reembolsoCode: String(created.codigo), month: monthFolder, fileName: file.name, mimeType: file.type, base64: bytes.toString("base64") };
+        const payload = { action: "upload", secret, reembolsoCode: String(created.codigo), memberName: membro_nome, month: monthFolder, fileName: file.name, mimeType: file.type, base64: bytes.toString("base64") };
         const driveResponse = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), cache: "no-store", redirect: "follow" });
         const driveResult = await driveResponse.json().catch(() => null);
         if (!driveResponse.ok || !driveResult?.ok) return NextResponse.json({ error: "O reembolso foi cadastrado, mas um anexo não pôde ser salvo no Drive. " + (driveResult?.error || "Verifique a integração."), reembolsoId: created.id }, { status: 502 });
@@ -143,12 +143,12 @@ export async function PATCH(request: NextRequest) {
       const file = form?.get("comprovante");
       if (!(file instanceof File) || file.size <= 0) return NextResponse.json({ error: "Anexe o comprovante do pagamento." }, { status: 400 });
       if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type) || file.size > 8 * 1024 * 1024) return NextResponse.json({ error: "O comprovante deve ser PDF, JPG ou PNG de até 8 MB." }, { status: 400 });
-      const existing = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?select=id,codigo,data_cadastro&id=eq." + encodeURIComponent(id));
+      const existing = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?select=id,codigo,data_cadastro,membro_nome&id=eq." + encodeURIComponent(id));
       if (!Array.isArray(existing) || !existing[0]) return NextResponse.json({ error: "Reembolso não encontrado." }, { status: 404 });
       const scriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL, secret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
       if (!scriptUrl || !secret) return NextResponse.json({ error: "A integração com o Google Drive não está configurada." }, { status: 503 });
       const bytes = Buffer.from(await file.arrayBuffer());
-      const payload = { action: "upload", secret, reembolsoCode: String(existing[0].codigo), month: String(existing[0].data_cadastro).slice(0, 7), fileName: "Comprovante de pagamento - " + file.name, mimeType: file.type, base64: bytes.toString("base64") };
+      const payload = { action: "upload", secret, reembolsoCode: String(existing[0].codigo), memberName: String(existing[0].membro_nome || "Membro"), month: String(existing[0].data_cadastro).slice(0, 7), fileName: "Comprovante de pagamento - " + file.name, mimeType: file.type, base64: bytes.toString("base64") };
       const driveResponse = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), cache: "no-store", redirect: "follow" });
       const driveResult = await driveResponse.json().catch(() => null);
       if (!driveResponse.ok || !driveResult?.ok) return NextResponse.json({ error: "Não foi possível salvar o comprovante no Drive. " + (driveResult?.error || "") }, { status: 502 });
