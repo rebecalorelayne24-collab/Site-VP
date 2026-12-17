@@ -55,19 +55,43 @@ export async function POST(request: NextRequest) {
   if ("response" in ctx) return ctx.response;
   if (!ctx.allowed("cadastrar")) return NextResponse.json({ error: "Você não tem permissão para cadastrar reembolsos." }, { status: 403 });
   try {
-    const body = await request.json();
-    const membro_nome = typeof body.membro_nome === "string" ? body.membro_nome.trim() : "";
-    const descricao = typeof body.descricao === "string" ? body.descricao.trim() : "";
-    const valor = Number(body.valor_solicitado);
+    const form = await request.formData();
+    const membro_nome = String(form.get("membro_nome") || "").trim();
+    const descricao = String(form.get("descricao") || "").trim();
+    const valor = Number(form.get("valor_solicitado"));
     if (!membro_nome || !descricao || !Number.isFinite(valor) || valor <= 0) return NextResponse.json({ error: "Informe membro, descrição e um valor válido." }, { status: 400 });
-    const complete = Boolean(body.completo);
+    const files = form.getAll("documents").filter((item): item is File => item instanceof File && item.size > 0);
+    const allowedTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+    const maxBytes = 8 * 1024 * 1024;
+    for (const file of files) {
+      if (!allowedTypes.has(file.type)) return NextResponse.json({ error: "Anexe somente PDF, JPG ou PNG." }, { status: 400 });
+      if (file.size > maxBytes) return NextResponse.json({ error: "Cada anexo deve ter no máximo 8 MB." }, { status: 400 });
+    }
+    const complete = form.get("completo") === "true";
     const row = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos", {
       method: "POST", headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ membro_nome, membro_email: body.membro_email || null, descricao, valor_solicitado: valor, data_despesa: body.data_despesa || null, observacoes: body.observacoes || null, status: complete ? "completo" : "pendente_complemento", data_completo: complete ? new Date().toISOString() : null, cadastrado_por: ctx.session.user.id }),
+      body: JSON.stringify({ membro_nome, membro_email: String(form.get("membro_email") || "") || null, descricao, valor_solicitado: valor, data_despesa: String(form.get("data_despesa") || "") || null, observacoes: String(form.get("observacoes") || "") || null, status: complete ? "completo" : "pendente_complemento", data_completo: complete ? new Date().toISOString() : null, cadastrado_por: ctx.session.user.id }),
     });
     const created = Array.isArray(row) ? row[0] : row;
     await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ reembolso_id: created.id, ator_user_id: ctx.session.user.id, acao: "reembolso_cadastrado", detalhes: { status: created.status } }) });
-    return NextResponse.json({ row: created });
+    if (files.length) {
+      const scriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL;
+      const secret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
+      if (!scriptUrl || !secret) return NextResponse.json({ error: "O reembolso foi cadastrado, mas a integração com o Drive ainda não está configurada. Os anexos não foram enviados.", reembolsoId: created.id }, { status: 503 });
+      const tipoDocumento = String(form.get("tipo_documento") || "nota_fiscal");
+      const validDocumentTypes = new Set(["nota_fiscal", "recibo", "outro"]);
+      if (!validDocumentTypes.has(tipoDocumento)) return NextResponse.json({ error: "Tipo de documento inválido.", reembolsoId: created.id }, { status: 400 });
+      const monthFolder = String(created.data_cadastro || new Date().toISOString()).slice(0, 7);
+      for (const file of files) {
+        const bytes = Buffer.from(await file.arrayBuffer());
+        const payload = { action: "upload", secret, reembolsoCode: String(created.codigo), month: monthFolder, fileName: file.name, mimeType: file.type, base64: bytes.toString("base64") };
+        const driveResponse = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), cache: "no-store", redirect: "follow" });
+        const driveResult = await driveResponse.json().catch(() => null);
+        if (!driveResponse.ok || !driveResult?.ok) return NextResponse.json({ error: "O reembolso foi cadastrado, mas um anexo não pôde ser salvo no Drive. " + (driveResult?.error || "Verifique a integração."), reembolsoId: created.id }, { status: 502 });
+        await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_documentos", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ reembolso_id: created.id, nome_arquivo: file.name, mime_type: file.type, tamanho_bytes: file.size, drive_file_id: driveResult.fileId, drive_web_view_link: driveResult.webViewLink, drive_folder_id: driveResult.folderId, enviado_por: ctx.session.user.id, tipo_documento: tipoDocumento }) });
+      }
+    }
+    return NextResponse.json({ row: created, documentsUploaded: files.length });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível cadastrar." }, { status: 500 });
   }
