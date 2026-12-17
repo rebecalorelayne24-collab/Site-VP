@@ -21,7 +21,8 @@ export default function ReimbursementsClient({ canCreate: initialCreate, canEdit
  const [rows,setRows] = useState<Reembolso[]>([]), [canCreate,setCanCreate]=useState(initialCreate), [canEdit,setCanEdit]=useState(initialEdit), [canApprove,setCanApprove]=useState(initialApprove);
  const [loading,setLoading]=useState(true), [error,setError]=useState(""), [notice,setNotice]=useState("");
  const [month,setMonth]=useState(new Date().toISOString().slice(0,7)), [showForm,setShowForm]=useState(false);
- const [name,setName]=useState(""), [email,setEmail]=useState(""), [description,setDescription]=useState(""), [amount,setAmount]=useState(""), [expenseDate,setExpenseDate]=useState(""), [complete,setComplete]=useState(false), [notes,setNotes]=useState("");\n const [documents,setDocuments]=useState<File[]>([]), [documentType,setDocumentType]=useState("nota_fiscal");
+ const [name,setName]=useState(""), [email,setEmail]=useState(""), [description,setDescription]=useState(""), [amount,setAmount]=useState(""), [expenseDate,setExpenseDate]=useState(""), [complete,setComplete]=useState(false), [notes,setNotes]=useState("");
+ const [documents,setDocuments]=useState<File[]>([]), [documentType,setDocumentType]=useState("nota_fiscal");
  const [decisionId,setDecisionId]=useState(""), [decisionAmount,setDecisionAmount]=useState(""), [reason,setReason]=useState("");
  const load = useCallback(async () => {
   setLoading(true); setError("");
