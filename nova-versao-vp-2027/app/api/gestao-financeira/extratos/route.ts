@@ -245,10 +245,10 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const hash = createHash("sha256").update(buffer).digest("hex");
     const duplicates = await db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,status,drive_file_id&hash_arquivo=eq." + hash + "&limit=1");
-    let reusableImport: { id: string; nome_arquivo: string; status: string } | null = null;
+    let reusableImport: { id: string; nome_arquivo: string; status: string; drive_file_id?: string | null } | null = null;
     let skipLineInsert = false;
     if (Array.isArray(duplicates) && duplicates.length) {
-      const previous = duplicates[0] as { id: string; nome_arquivo: string; status: string };
+      const previous = duplicates[0] as { id: string; nome_arquivo: string; status: string; drive_file_id?: string | null };
       const previousLines = await db(ctx, "/vp_linhas_extrato?select=id&importacao_id=eq." + encodeURIComponent(previous.id) + "&limit=1");
       if (previous.status === "em_conferencia" && Array.isArray(previousLines) && previousLines.length === 0) {
         // Recover an import header left behind when a previous line batch failed.
@@ -288,28 +288,32 @@ export async function POST(request: NextRequest) {
     const driveSecret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
     if (!driveUrl || !driveSecret) throw new Error("Integração com Google Drive não configurada. O extrato não foi importado.");
     if (file.size > 8 * 1024 * 1024) throw new Error("Para arquivar com segurança no Google Drive, o extrato deve ter no máximo 8 MB.");
-    const driveResponse = await fetch(driveUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "uploadStatement",
-        secret: driveSecret,
-        fileName: file.name,
-        mimeType: file.type || (format === "pdf" ? "application/pdf" : format === "csv" ? "text/csv" : "application/x-ofx"),
-        base64: buffer.toString("base64"),
-        fileHash: hash,
-        periodStart: dates[0],
-        periodEnd: dates[dates.length - 1],
-        bankName: String(form.get("bankName") || "Banco não identificado"),
-        accountName: String(form.get("accountName") || "Conta não identificada"),
-      }),
-      cache: "no-store",
-    });
-    const driveText = await driveResponse.text();
     let driveResult: { ok?: boolean; error?: string; fileId?: string; webViewLink?: string; folderId?: string } = {};
-    try { driveResult = JSON.parse(driveText); } catch { throw new Error("O Google Drive retornou uma resposta inválida. O extrato não foi importado."); }
-    if (!driveResponse.ok || !driveResult.ok || !driveResult.fileId) {
-      throw new Error("Não foi possível arquivar o extrato original no Google Drive: " + (driveResult.error || "falha na integração."));
+    if (reusableImport?.drive_file_id) {
+      driveResult = { ok: true, fileId: reusableImport.drive_file_id };
+    } else {
+      const driveResponse = await fetch(driveUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "uploadStatement",
+          secret: driveSecret,
+          fileName: file.name,
+          mimeType: file.type || (format === "pdf" ? "application/pdf" : format === "csv" ? "text/csv" : "application/x-ofx"),
+          base64: buffer.toString("base64"),
+          fileHash: hash,
+          periodStart: dates[0],
+          periodEnd: dates[dates.length - 1],
+          bankName: String(form.get("bankName") || "Banco não identificado"),
+          accountName: String(form.get("accountName") || "Conta não identificada"),
+        }),
+        cache: "no-store",
+      });
+      const driveText = await driveResponse.text();
+      try { driveResult = JSON.parse(driveText); } catch { throw new Error("O Google Drive retornou uma resposta inválida. O extrato não foi importado."); }
+      if (!driveResponse.ok || !driveResult.ok || !driveResult.fileId) {
+        throw new Error("Não foi possível arquivar o extrato original no Google Drive: " + (driveResult.error || "falha na integração."));
+      }
     }
     await db(ctx, "/vp_importacoes_extrato?id=eq." + encodeURIComponent(imported.id), {
       method: "PATCH", headers: { Prefer: "return=minimal" },
