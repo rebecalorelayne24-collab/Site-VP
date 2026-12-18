@@ -505,6 +505,15 @@ export async function POST(request: NextRequest) {
       hash_arquivo: hash, importado_por: ctx.session.user.id,
     }) });
     const imported = reusableImport || (Array.isArray(importRows) ? importRows[0] : importRows);
+    // When an existing pending import is recovered or reread, persist the account
+    // selected in the review screen instead of leaving conta_id null.
+    if (reusableImport && accountId && reusableImport.conta_id !== accountId) {
+      await db(ctx, "/vp_importacoes_extrato?id=eq." + encodeURIComponent(reusableImport.id), {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ conta_id: accountId }),
+      });
+      reusableImport.conta_id = accountId;
+    }
     // Arquiva o extrato original antes de permitir a conferência/importação.
     // Se o Drive falhar, interrompe o processo e não grava as linhas.
     const driveUrl = process.env.GOOGLE_APPS_SCRIPT_URL;
