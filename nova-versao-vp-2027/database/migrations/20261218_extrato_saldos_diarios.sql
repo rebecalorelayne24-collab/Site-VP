@@ -28,3 +28,14 @@ CREATE POLICY vp_fin_saldos_diarios_insert
   WITH CHECK (vp_tem_permissao('financeiro', 'cadastrar') OR vp_tem_permissao('financeiro', 'editar'));
 
 NOTIFY pgrst, 'reload schema';
+
+
+-- Classificação humana das linhas do extrato e rastreio da assessora responsável.
+ALTER TABLE public.vp_linhas_extrato
+  ADD COLUMN IF NOT EXISTS observacoes_conferencia text,
+  ADD COLUMN IF NOT EXISTS responsavel_user_id uuid;
+
+ALTER TABLE public.vp_movimentacoes
+  ADD COLUMN IF NOT EXISTS responsavel_user_id uuid;
+
+NOTIFY pgrst, 'reload schema';
