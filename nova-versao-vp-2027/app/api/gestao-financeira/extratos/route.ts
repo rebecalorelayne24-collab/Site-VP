@@ -123,6 +123,20 @@ type ParsedPdfResult = {
   reconciliation: { expectedClosing: number | null; statedClosing: number | null; difference: number | null; consistent: boolean | null };
 };
 
+async function fetchWithTransientRetry(url: string, init: RequestInit, provider: string): Promise<Response> {
+  const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await fetch(url, init);
+    if (!retryableStatuses.has(response.status) || attempt === 2) return response;
+    const retryAfter = Number(response.headers.get("retry-after"));
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(5000, retryAfter * 1000)
+      : 1200 * (attempt + 1);
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+  throw new Error("Não foi possível concluir a leitura por IA.");
+}
+
 function toGeminiSchema(value: any): any {
   if (Array.isArray(value)) return value.map(toGeminiSchema);
   if (!value || typeof value !== "object") return value;
@@ -200,8 +214,11 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
     "Nome do arquivo: " + filename,
   ].join("\\n");
 
-  const response = provider === "gemini"
-    ? await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(process.env.GEMINI_STATEMENT_MODEL || "gemini-3.5-flash-lite") + ":generateContent", {
+  const requestUrl = provider === "gemini"
+    ? "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(process.env.GEMINI_STATEMENT_MODEL || "gemini-3.5-flash-lite") + ":generateContent"
+    : "https://api.openai.com/v1/responses";
+  const requestInit: RequestInit = provider === "gemini"
+    ? {
         method: "POST",
         headers: { "x-goog-api-key": geminiKey!, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -218,8 +235,8 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
         }),
         cache: "no-store",
         signal: AbortSignal.timeout(120000),
-      })
-    : await fetch("https://api.openai.com/v1/responses", {
+      }
+    : {
         method: "POST",
         headers: { Authorization: "Bearer " + openaiKey, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -234,7 +251,8 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
         }),
         cache: "no-store",
         signal: AbortSignal.timeout(120000),
-      });
+      };
+  const response = await fetchWithTransientRetry(requestUrl, requestInit, provider);
 
   const responseText = await response.text();
   if (!response.ok) {
@@ -245,6 +263,9 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
         ? errorPayload?.error?.message || ""
         : errorPayload?.error?.message || "";
     } catch {}
+    if (provider === "gemini" && [429, 500, 502, 503, 504].includes(response.status)) {
+      throw new Error("O Gemini está temporariamente sobrecarregado ou limitou as requisições, mesmo após novas tentativas. Aguarde alguns minutos e tente novamente. O extrato não foi lançado no financeiro.");
+    }
     throw new Error("A leitura por IA (" + provider + ") falhou. " + (detail || "Verifique a chave, a cota disponível e tente novamente."));
   }
   const payload = JSON.parse(responseText);
