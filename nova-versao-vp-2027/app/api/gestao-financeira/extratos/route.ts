@@ -201,7 +201,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
   ].join("\\n");
 
   const response = provider === "gemini"
-    ? await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(process.env.GEMINI_STATEMENT_MODEL || "gemini-2.5-flash") + ":generateContent", {
+    ? await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(process.env.GEMINI_STATEMENT_MODEL || "gemini-3.5-flash-lite") + ":generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": geminiKey!, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -434,7 +434,7 @@ export async function POST(request: NextRequest) {
     }
     await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
       entidade: "vp_importacoes_extrato", entidade_id: imported.id, acao: "extrato_enviado_para_conferencia",
-      ator_user_id: ctx.session.user.id, detalhes: { nome_arquivo: file.name, quantidade_linhas: raw.length, hash_arquivo: hash, leitor: format === "pdf" ? (process.env.GEMINI_API_KEY ? "gemini_generate_content" : "openai_responses") : "parser_deterministico", modelo: format === "pdf" ? (process.env.GEMINI_API_KEY ? (process.env.GEMINI_STATEMENT_MODEL || "gemini-2.5-flash") : (process.env.OPENAI_STATEMENT_MODEL || "gpt-4.1-mini")) : "parser_deterministico", confianca_documento: parsedPdf?.documentConfidence ?? null, alertas_conferencia: parsedPdf?.warnings || [], conciliacao: parsedPdf?.reconciliation || null },
+      ator_user_id: ctx.session.user.id, detalhes: { nome_arquivo: file.name, quantidade_linhas: raw.length, hash_arquivo: hash, leitor: format === "pdf" ? (process.env.GEMINI_API_KEY ? "gemini_generate_content" : "openai_responses") : "parser_deterministico", modelo: format === "pdf" ? (process.env.GEMINI_API_KEY ? (process.env.GEMINI_STATEMENT_MODEL || "gemini-3.5-flash-lite") : (process.env.OPENAI_STATEMENT_MODEL || "gpt-4.1-mini")) : "parser_deterministico", confianca_documento: parsedPdf?.documentConfidence ?? null, alertas_conferencia: parsedPdf?.warnings || [], conciliacao: parsedPdf?.reconciliation || null },
     }) });
     return NextResponse.json({ importacao: imported, linhas: raw.map((line: any, index) => ({ ...line, id: null, hash: lineHashes[index], possibleDuplicate: false })), saldosDiarios: dailyBalances, count: raw.length, fileArchived: true, driveFileUrl: driveResult.webViewLink || null, leitor: format === "pdf" ? (process.env.GEMINI_API_KEY ? "IA Gemini" : "IA OpenAI") : "Leitura automática", bancoIdentificado: statementMetadata?.bankName || null, agenciaIdentificada: statementMetadata?.agency || null, contaIdentificada: statementMetadata?.account || null, saldoInicial: statementMetadata?.openingBalance ?? null, saldoFinal: statementMetadata?.closingBalance ?? null, saldoDisponivel: statementMetadata?.availableBalance ?? null, confiancaDocumento: parsedPdf?.documentConfidence ?? null, alertasConferencia: parsedPdf?.warnings || [], conciliacao: parsedPdf?.reconciliation || null,
       notice: format === "pdf" ? "PDF interpretado por IA. Revise todas as movimentações e os alertas antes de confirmar." : "Dados extraídos automaticamente. Confira cada lançamento antes de confirmar." });
