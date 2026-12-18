@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Sem permissão para visualizar movimentações." }, { status: 403 });
   try {
     const q = request.nextUrl.searchParams;
-    const filters = ["select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,categoria_id,projeto_atividade,observacoes,status_identificacao,status,origem,registrado_por,confirmado_por,confirmado_em,responsavel_user_id,criado_em,atualizado_em,vp_contas_bancarias(nome,banco),vp_categorias_financeiras(nome)"];
+    const filters = ["select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,categoria_id,projeto_atividade,observacoes,status_identificacao,status,origem,incluir_conciliacao_totem,registrado_por,confirmado_por,confirmado_em,responsavel_user_id,criado_em,atualizado_em,vp_contas_bancarias(nome,banco),vp_categorias_financeiras(nome)"];
     if (q.get("inicio")) filters.push("data_movimento=gte." + encodeURIComponent(q.get("inicio")!));
     if (q.get("fim")) filters.push("data_movimento=lte." + encodeURIComponent(q.get("fim")!));
     if (q.get("conta")) filters.push("conta_id=eq." + encodeURIComponent(q.get("conta")!));
@@ -105,6 +105,7 @@ export async function PATCH(request: NextRequest) {
       patch.projeto_atividade = clean(b.projeto_atividade) || null;
       patch.observacoes = clean(b.observacoes) || null;
       patch.responsavel_user_id = clean(b.responsavel_user_id) || null;
+      if (typeof b.incluir_conciliacao_totem === "boolean") patch.incluir_conciliacao_totem = b.incluir_conciliacao_totem;
       if (current.origem === "manual") {
         const date = clean(b.data_movimento), value = Number(b.valor);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !["receita","despesa"].includes(b.tipo) || !Number.isFinite(value) || value <= 0) return NextResponse.json({ error: "Data, tipo ou valor inválido." }, { status: 400 });
