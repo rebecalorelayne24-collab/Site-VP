@@ -9,7 +9,7 @@ type Movement = {
   id: string; conta_id: string; data_movimento: string; descricao_bancaria: string | null;
   finalidade: string | null; tipo: "receita" | "despesa"; valor: number | string;
   categoria_id: string | null; projeto_atividade: string | null; observacoes: string | null;
-  status_identificacao: string; status: string; origem: string; responsavel_user_id: string | null;
+  status_identificacao: string; status: string; origem: string; incluir_conciliacao_totem: boolean; responsavel_user_id: string | null;
   criado_em: string; vp_contas_bancarias?: { nome: string; banco: string };
   vp_categorias_financeiras?: { nome: string };
 };
@@ -66,7 +66,7 @@ export default function FinancialMovements() {
     if (!editing) return;
     setSaving(true); setError(""); setMessage("");
     try {
-      const body = { id: editing.id, finalidade: editing.finalidade, categoria_id: editing.categoria_id, projeto_atividade: editing.projeto_atividade, observacoes: editing.observacoes, responsavel_user_id: editing.responsavel_user_id,
+      const body = { id: editing.id, finalidade: editing.finalidade, categoria_id: editing.categoria_id, projeto_atividade: editing.projeto_atividade, observacoes: editing.observacoes, responsavel_user_id: editing.responsavel_user_id, incluir_conciliacao_totem: !!editing.incluir_conciliacao_totem,
         ...(editing.origem === "manual" ? { data_movimento: editing.data_movimento, tipo: editing.tipo, valor: Number(editing.valor), descricao_bancaria: editing.descricao_bancaria } : {}) };
       const r = await fetch("/api/gestao-financeira/movimentacoes", { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
       const b = await r.json(); if (!r.ok) throw new Error(b.error || "Não foi possível salvar.");
@@ -140,12 +140,13 @@ export default function FinancialMovements() {
           <label>Descrição original<input value={editing.descricao_bancaria || ""} onChange={e=>setEditing({...editing,descricao_bancaria:e.target.value})}/></label>
         </>}
         <label className="movement-wide">Finalidade<input value={editing.finalidade || ""} onChange={e=>setEditing({...editing,finalidade:e.target.value})}/></label>
+        <label className="movement-wide"><input type="checkbox" checked={!!editing.incluir_conciliacao_totem} onChange={e=>setEditing({...editing,incluir_conciliacao_totem:e.target.checked})}/> Incluir este recebimento na conciliação com Vendas do Totem</label>
         <label>Categoria<select value={editing.categoria_id || ""} onChange={e=>setEditing({...editing,categoria_id:e.target.value || null})}><option value="">Sem categoria</option>{categoryOptions(editing.tipo).map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
         <label>Projeto / atividade<input value={editing.projeto_atividade || ""} onChange={e=>setEditing({...editing,projeto_atividade:e.target.value})}/></label>
         <label>Responsável<select value={editing.responsavel_user_id || ""} onChange={e=>setEditing({...editing,responsavel_user_id:e.target.value || null})}><option value="">Não definido</option>{data?.profiles.map(p=><option key={p.user_id} value={p.user_id}>{p.nome_exibicao || p.cargo}</option>)}</select></label>
         <label className="movement-wide">Observações<textarea rows={2} value={editing.observacoes || ""} onChange={e=>setEditing({...editing,observacoes:e.target.value})}/></label>
       </div>
-      {editing.origem!=="manual" && <p className="finance-help">Este lançamento veio de {editing.origem}. Data, valor e descrição original ficam protegidos para manter a fidelidade ao registro de origem.</p>}
+      {editing.origem!=="manual" && <p className="finance-help">Este lançamento veio de {editing.origem}. Data, valor e descrição original ficam protegidos para manter a fidelidade ao registro de origem. Marque a opção acima somente se este recebimento corresponder a vendas do Totem.</p>}
       <div className="finance-confirm-footer"><span>As alterações serão incluídas no histórico de auditoria.</span><button onClick={()=>void saveEdit()} disabled={saving}>{saving?"Salvando…":"Salvar alterações"}</button></div>
     </div>}
     <p className="finance-footnote">A lista apresenta até 500 movimentações por consulta. Estornos preservam o registro e o histórico; não apagam lançamentos bancários.</p>
