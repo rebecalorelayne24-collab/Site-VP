@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 
 type Account = { id: string; nome: string; banco: string; agencia: string | null; numero_conta: string | null };
-type PreviewLine = { date: string; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; hash: string; possibleDuplicate: boolean };
-type Preview = { importacao: { id: string; nome_arquivo: string; periodo_inicio: string; periodo_fim: string; status?: string }; linhas: PreviewLine[]; saldosDiarios: { date: string; balance: number }[]; count: number; fileArchived: boolean; notice: string };
+type PreviewLine = { date: string; time?: string | null; paymentMethod?: string | null; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; confidence?: number; hash: string; possibleDuplicate: boolean };
+type Preview = { importacao: { id: string; nome_arquivo: string; periodo_inicio: string; periodo_fim: string; status?: string }; linhas: PreviewLine[]; saldosDiarios: { date: string; balance: number }[]; count: number; fileArchived: boolean; notice: string; leitor?: string; bancoIdentificado?: string | null; agenciaIdentificada?: string | null; contaIdentificada?: string | null; saldoInicial?: number | null; saldoFinal?: number | null; saldoDisponivel?: number | null; confiancaDocumento?: number | null; alertasConferencia?: string[]; conciliacao?: { expectedClosing: number | null; statedClosing: number | null; difference: number | null; consistent: boolean | null } };
 
 const money = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0);
 const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
@@ -97,13 +97,18 @@ export default function BankStatementImport() {
           <span className="finance-count">Em conferência</span>
         </div>
         {!preview.fileArchived && <p className="statement-warning">A leitura foi registrada para conferência, mas o arquivo original ainda não foi arquivado no Drive. Não confirme a importação até concluirmos essa etapa de armazenamento.</p>}
+        {(preview.bancoIdentificado || preview.contaIdentificada || preview.saldoInicial != null || preview.saldoFinal != null || preview.saldoDisponivel != null) && <div className="statement-preview-heading"><div><strong>{preview.bancoIdentificado || "Banco não identificado"}</strong><span>{preview.agenciaIdentificada ? "Agência " + preview.agenciaIdentificada + " · " : ""}{preview.contaIdentificada ? "Conta " + preview.contaIdentificada : "Conta não identificada"}</span><span>{preview.saldoInicial != null ? "Saldo inicial " + money(preview.saldoInicial) + " · " : ""}{preview.saldoFinal != null ? "Saldo final " + money(preview.saldoFinal) + " · " : ""}{preview.saldoDisponivel != null ? "Saldo disponível " + money(preview.saldoDisponivel) : ""}</span></div></div>}
+        {!!preview.alertasConferencia?.length && <div className="statement-warning"><strong>Atenção: a leitura encontrou pontos que precisam de conferência.</strong><ul>{preview.alertasConferencia.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}
+        {preview.conciliacao?.consistent === true && <div className="finance-alert success">Conferência matemática concluída: o saldo inicial, as entradas e as saídas correspondem ao saldo final informado.</div>}
+        {preview.conciliacao?.consistent === false && <div className="statement-warning"><strong>O saldo não fechou.</strong> A confirmação ficará bloqueada até que os dados do extrato sejam revisados.</div>}
+
         {!!preview.saldosDiarios?.length && <div className="statement-daily-balances">
           <div className="statement-preview-heading"><div><strong>Saldos de fechamento diário</strong><span>{preview.saldosDiarios.length} registros identificados no extrato</span></div></div>
           <div className="statement-table-wrap"><table className="statement-table"><thead><tr><th>Data</th><th>Saldo ao final do dia</th></tr></thead><tbody>{preview.saldosDiarios.map(item => <tr key={item.date}><td>{date(item.date)}</td><td>{money(item.balance)}</td></tr>)}</tbody></table></div>
         </div>}
         <div className="statement-table-wrap">
           <table className="statement-table">
-            <thead><tr><th>Data</th><th>Descrição original</th><th>Tipo</th><th>Valor</th><th>Saldo após</th></tr></thead>
+            <thead><tr><th>Data</th><th>Descrição original</th><th>Tipo</th><th>Valor</th><th>Saldo após</th><th>Confiança</th></tr></thead>
             <tbody>{preview.linhas.map((line, index) => <tr key={line.hash + index}>
               <td>{date(line.date)}</td><td>{line.description}</td><td>{line.type === "receita" ? "Entrada" : "Saída"}</td>
               <td className={line.type === "receita" ? "statement-credit" : "statement-debit"}>{money(line.amount)}</td><td>{line.balance == null ? "—" : money(line.balance)}</td>
@@ -120,7 +125,7 @@ export default function BankStatementImport() {
                 type="button"
                 className="finance-confirm-button"
                 onClick={() => void confirmImport()}
-                disabled={confirming || !preview.fileArchived || !accountId}
+                disabled={confirming || !preview.fileArchived || !accountId || preview.conciliacao?.consistent === false}
               >
                 {confirming ? "Confirmando…" : "Confirmar extrato e lançar movimentações"}
               </button>
