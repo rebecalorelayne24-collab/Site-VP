@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type ParsedLine = { date: string; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; fitId?: string | null };
+type ParsedLine = { date: string; time?: string | null; paymentMethod?: string | null; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; fitId?: string | null };
 
 async function context() {
   const { data: session } = await auth.getSession();
@@ -160,6 +160,10 @@ async function parsePdf(buffer: Buffer): Promise<ParsedLine[]> {
       const typeItem = row.items.find((item) => item.x >= 110 && item.x < 190 && /^Pix\s+(recebido|enviado)$/i.test(item.text));
       const amountItem = row.items.find((item) => item.x >= 480 && /[+−-]?\s*R\$\s*[\d.]+,\d{2}/.test(item.text));
       if (!typeItem || !amountItem) continue;
+      const paymentMethod = row.items
+        .filter((item) => item.x >= 355 && item.x < 480)
+        .map((item) => item.text)
+        .find((value) => /^(com\s+saldo|saldo|cart[aã]o|cr[eé]dito|d[eé]bito)$/i.test(value.trim())) || null;
 
       // PicPay wraps counterpart names onto a second visual row. Collect only
       // the name column close to this transaction's baseline, never adjacent rows.
@@ -167,7 +171,7 @@ async function parsePdf(buffer: Buffer): Promise<ParsedLine[]> {
         .filter((candidate) => Math.abs(candidate.y - row.y) <= 12 && candidate.items.some((item) => item.x >= 225 && item.x < 355))
         .sort((a, b) => b.y - a.y)
         .map((candidate) => candidate.items
-          .filter((item) => item.x >= 225 && item.x < 355)
+          .filter((item) => item.x >= 225 && item.x < 355 && !/^(com\s+saldo|saldo|cart[aã]o|cr[eé]dito|d[eé]bito)$/i.test(item.text.trim()))
           .map((item) => item.text)
           .join(" "))
         .filter(Boolean);
@@ -182,6 +186,8 @@ async function parsePdf(buffer: Buffer): Promise<ParsedLine[]> {
 
       result.push({
         date,
+        time: timeItem.text,
+        paymentMethod,
         description,
         amount: Math.abs(amount),
         type: /^Pix\s+enviado$/i.test(typeItem.text) ? "despesa" : "receita",
@@ -252,7 +258,7 @@ export async function POST(request: NextRequest) {
     // statement remain separate entries instead of violating the per-import unique key.
     const lineHashes = raw.map((line, index) => createHash("sha256").update([line.date, line.description.toLowerCase().trim(), line.type, line.amount.toFixed(2), line.fitId || "", String(index)].join("|")).digest("hex"));
     const lineRows = raw.map((line, index) => ({
-      importacao_id: imported.id, data_movimento: line.date, descricao_original: line.description,
+      importacao_id: imported.id, data_movimento: line.date, horario_movimento: line.time || null, forma_pagamento: line.paymentMethod || null, descricao_original: line.description,
       identificador_bancario: line.fitId || null, valor: line.amount, tipo: line.type, saldo_apos: line.balance ?? null,
       hash_linha: lineHashes[index], status: "pendente",
     }));
