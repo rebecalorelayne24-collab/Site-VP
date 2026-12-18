@@ -36,6 +36,11 @@ export default function BankStatementImport() {
     setCategories(body.categories || []);
     setProfiles(body.profiles || []);
     setCurrentUserId(body.currentUserId || "");
+    if (body.pendingImport) {
+      setPreview(body.pendingImport);
+      setHumanReviewConfirmed(false);
+      if (body.pendingImport.importacao?.conta_id) setAccountId(body.pendingImport.importacao.conta_id);
+    }
     if (!accountId && body.accounts?.length) setAccountId(body.accounts[0].id);
   }
 
