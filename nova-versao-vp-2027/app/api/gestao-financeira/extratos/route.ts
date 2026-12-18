@@ -124,6 +124,12 @@ async function parsePdf(buffer: Buffer): Promise<ParsedPdfResult> {
     return month ? match[3] + "-" + month + "-" + match[1].padStart(2, "0") : null;
   };
 
+  // Cora groups transactions under date headings; the date is not repeated on each row.
+  // Keep the active date across page breaks because a day's transactions can continue
+  // at the top of the next page.
+  let coraMode = false;
+  let coraCurrentDate: string | null = null;
+
   for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
     const page = await pdf.getPage(pageNo);
     const content = await page.getTextContent();
@@ -146,6 +152,56 @@ async function parsePdf(buffer: Buffer): Promise<ParsedPdfResult> {
       row.items.push(item);
     }
     for (const row of rows) row.items.sort((a, b) => a.x - b.x);
+
+    const pageText = items.map((item) => item.text).join(" ");
+    if (/saldo inicial dispon[ií]vel/i.test(pageText) && /total de entradas/i.test(pageText)) coraMode = true;
+
+    if (coraMode) {
+      for (const row of rows) {
+        const rowText = row.items.map((item) => item.text).join(" ");
+        const dateItem = row.items.find((item) => item.x < 120 && /^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(item.text));
+        if (dateItem) {
+          const parsed = parseDate(dateItem.text);
+          if (parsed) coraCurrentDate = parsed;
+        }
+
+        // Daily closing balances are headings, not transaction amounts.
+        if (coraCurrentDate && /saldo\\s+do\\s+dia/i.test(rowText)) {
+          const balanceText = row.items.filter((item) => item.x >= 480).map((item) => item.text).join(" ");
+          const balanceMatch = balanceText.match(/R\\$\\s*([\\d.]+,\\d{2})/i);
+          const balance = balanceMatch ? amountValue(balanceMatch[1]) : null;
+          if (balance !== null) dailyBalances.push({ date: coraCurrentDate, balance });
+          continue;
+        }
+
+        // Transaction rows have a description on the left and a signed BRL amount
+        // on the far right. The sign and currency marker are separate PDF text items.
+        const descriptionParts = row.items
+          .filter((item) => item.x >= 45 && item.x < 205)
+          .map((item) => item.text)
+          .filter((value) => !/^R\\$/i.test(value));
+        const amountText = row.items.filter((item) => item.x >= 480).map((item) => item.text).join(" ");
+        const amountMatch = amountText.match(/([+−-])\\s*R\\$\\s*([\\d.]+,\\d{2})/);
+        if (!coraCurrentDate || !descriptionParts.length || !amountMatch) continue;
+
+        const description = descriptionParts.join(" ").replace(/\\s+/g, " ").trim();
+        const counterparty = row.items
+          .filter((item) => item.x >= 210 && item.x < 345)
+          .map((item) => item.text)
+          .join(" ")
+          .replace(/\\s+/g, " ")
+          .trim();
+        const amount = amountValue(amountMatch[2]);
+        if (!description || amount === null || amount === 0) continue;
+        result.push({
+          date: coraCurrentDate,
+          description: counterparty ? description + " — " + counterparty : description,
+          amount: Math.abs(amount),
+          type: amountMatch[1] === "+" ? "receita" : "despesa",
+        });
+      }
+      continue;
+    }
     rows.sort((a, b) => b.y - a.y);
 
     const dateHeaders = rows.flatMap((row) => {
