@@ -17,13 +17,13 @@ async function context() {
   const apiUrl = process.env.NEON_DATA_API_URL;
   if (tokenResult.error || !token || !apiUrl) return { response: NextResponse.json({ error: "Não foi possível validar o acesso ao banco." }, { status: 503 }) };
   const headers = { Authorization: "Bearer " + token };
-  const profileResponse = await fetch(apiUrl + "/vp_perfis?select=status&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
+  const profileResponse = await fetch(apiUrl + "/vp_perfis?select=status,cargo&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
   const profiles = await profileResponse.json();
   if (!profileResponse.ok || profiles?.[0]?.status !== "ativo") return { response: NextResponse.json({ error: "Perfil inativo ou não cadastrado." }, { status: 403 }) };
   const permissionsResponse = await fetch(apiUrl + "/vp_permissoes?select=acao,permitido&modulo=eq.financeiro&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
   const permissions = await permissionsResponse.json();
   if (!permissionsResponse.ok) return { response: NextResponse.json({ error: "Não foi possível consultar as permissões." }, { status: 503 }) };
-  const isAdmin = ((session.user as { role?: string }).role || "user") === "admin";
+  const isAdmin = ((session.user as { role?: string }).role || "user") === "admin" || profiles?.[0]?.cargo === "vice_presidente";
   const allowed = (action: string) => isAdmin || permissions.some((p: { acao: string; permitido: boolean }) => p.acao === action && p.permitido);
   return { session, token, apiUrl, allowed };
 }
@@ -447,7 +447,7 @@ export async function PATCH(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const ctx = await context();
   if ("response" in ctx) return ctx.response;
-  if (!ctx.allowed("cadastrar")) return NextResponse.json({ error: "Você não tem permissão para importar extratos." }, { status: 403 });
+  if (!ctx.allowed("cadastrar") && !ctx.allowed("editar")) return NextResponse.json({ error: "Você não tem permissão para importar ou reler extratos." }, { status: 403 });
   try {
     const form = await request.formData();
     const file = form.get("file");
@@ -486,7 +486,7 @@ export async function POST(request: NextRequest) {
         }, { status: 409 });
       }
     }
-    const parsedPdf = format === "pdf" ? await parsePdfWithAI(buffer, file.name) : null;
+    if (!ctx.allowed("cadastrar") && !(ctx.allowed("editar") && (reprocessExistingLines || reusableImport))) {\n      return NextResponse.json({ error: "Você pode reler uma importação em conferência, mas não tem permissão para iniciar uma nova importação." }, { status: 403 });\n    }\n    const parsedPdf = format === "pdf" ? await parsePdfWithAI(buffer, file.name) : null;
     const raw = parsedPdf ? parsedPdf.lines : format === "ofx" ? parseOfx(buffer.toString("latin1")) : parseCsv(buffer.toString("utf8"));
     const dailyBalances = parsedPdf?.dailyBalances || [];
     const statementMetadata = parsedPdf?.metadata || null;
@@ -555,22 +555,52 @@ export async function POST(request: NextRequest) {
     let persistedLines: any[] = [];
     const lineSelect = "id,data_movimento,horario_movimento,forma_pagamento,descricao_original,valor,tipo,saldo_apos,confianca_leitura,hash_linha,status,finalidade,categoria_id,projeto_atividade,observacoes_conferencia,responsavel_user_id";
     if (reprocessExistingLines) {
-      const existingLines = await db(ctx, "/vp_linhas_extrato?select=id,status&importacao_id=eq." + encodeURIComponent(imported.id) + "&order=criado_em.asc,id.asc");
+      const existingLines = await db(ctx, "/vp_linhas_extrato?select=id,status,data_movimento,horario_movimento,descricao_original,identificador_bancario,valor,tipo&importacao_id=eq." + encodeURIComponent(imported.id) + "&order=criado_em.asc,id.asc");
       if (!Array.isArray(existingLines) || existingLines.length !== lineRows.length) {
-        return NextResponse.json({ error: "A nova leitura encontrou uma quantidade diferente de movimentações. Para evitar associar classificações à linha errada, a leitura anterior foi preservada. Confira o PDF e solicite ajuda antes de substituir os dados.", previousCount: Array.isArray(existingLines) ? existingLines.length : 0, newCount: lineRows.length }, { status: 409 });
+        return NextResponse.json({ error: "A nova leitura encontrou uma quantidade diferente de movimentações. A leitura anterior foi preservada para evitar duplicidades.", previousCount: Array.isArray(existingLines) ? existingLines.length : 0, newCount: lineRows.length }, { status: 409 });
       }
-      // Move all existing hashes out of the way first. Otherwise swapping/reordering
-      // two rows can hit the UNIQUE(importacao_id, hash_linha) constraint mid-update.
+      const normalizeDescription = (value: unknown) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const transactionKey = (line: any) => [
+        line.identificador_bancario || "",
+        line.data_movimento || line.date || "",
+        line.horario_movimento || line.time || "",
+        line.tipo || line.type || "",
+        Number(line.valor ?? line.amount).toFixed(2),
+        normalizeDescription(line.descricao_original ?? line.description),
+      ].join("|");
+      const existingByKey = new Map<string, any[]>();
       for (const existingLine of existingLines) {
-        await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(existingLine.id) + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&status=eq.pendente", {
-          method: "PATCH", headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({ hash_linha: "reprocess-temp-" + createHash("sha256").update(existingLine.id + "|" + Date.now()).digest("hex") }),
-        });
+        const key = transactionKey(existingLine);
+        existingByKey.set(key, [...(existingByKey.get(key) || []), existingLine]);
       }
-      for (let index = 0; index < existingLines.length; index++) {
-        const existingLine = existingLines[index];
-        await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(existingLine.id) + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&status=eq.pendente", {
-          method: "PATCH", headers: { Prefer: "return=minimal" },
+      const matchedLines: any[] = [];
+      for (const newLine of lineRows) {
+        const key = transactionKey(newLine);
+        const candidates = existingByKey.get(key) || [];
+        if (candidates.length !== 1) {
+          return NextResponse.json({ error: candidates.length > 1
+            ? "A releitura encontrou movimentações idênticas e não consegue distinguir com segurança as classificações já feitas. A leitura anterior foi preservada."
+            : "A releitura alterou dados de uma movimentação e não foi possível relacioná-la com segurança à linha anterior. A leitura anterior foi preservada.",
+            duplicateMatch: candidates.length > 1 }, { status: 409 });
+        }
+        matchedLines.push(candidates[0]);
+        existingByKey.delete(key);
+      }
+      if (existingByKey.size) {
+        return NextResponse.json({ error: "Nem todas as movimentações anteriores foram identificadas na nova leitura. A leitura anterior foi preservada." }, { status: 409 });
+      }
+      // Move all hashes to temporary unique values before assigning the new hashes.
+      for (const existingLine of matchedLines) {
+        const temp = await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(existingLine.id) + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&status=eq.pendente", {
+          method: "PATCH", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ hash_linha: "reprocess-temp-" + createHash("sha256").update(existingLine.id + "|" + hash).digest("hex") }),
+        });
+        if (!Array.isArray(temp) || temp.length !== 1) throw new Error("Não foi possível preparar com segurança as linhas para releitura. Nenhuma nova classificação foi aplicada.");
+      }
+      for (let index = 0; index < matchedLines.length; index++) {
+        const existingLine = matchedLines[index];
+        const updatedLine = await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(existingLine.id) + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&status=eq.pendente", {
+          method: "PATCH", headers: { Prefer: "return=representation" },
           body: JSON.stringify({
             data_movimento: lineRows[index].data_movimento,
             horario_movimento: lineRows[index].horario_movimento,
@@ -584,6 +614,7 @@ export async function POST(request: NextRequest) {
             confianca_leitura: lineRows[index].confianca_leitura,
           }),
         });
+        if (!Array.isArray(updatedLine) || updatedLine.length !== 1) throw new Error("A releitura foi interrompida porque o banco não confirmou a atualização de todas as movimentações.");
       }
       persistedLines = await db(ctx, "/vp_linhas_extrato?select=" + lineSelect + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&order=criado_em.asc,id.asc");
       await db(ctx, "/vp_financeiro_historico", {
