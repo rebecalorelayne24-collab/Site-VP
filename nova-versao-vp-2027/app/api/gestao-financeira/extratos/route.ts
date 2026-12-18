@@ -332,7 +332,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const ctx = await context();
   if ("response" in ctx) return ctx.response;
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Você não tem permissão para visualizar a Gestão Financeira." }, { status: 403 });
@@ -341,7 +341,7 @@ export async function GET() {
       db(ctx, "/vp_contas_bancarias?select=id,nome,banco,agencia,numero_conta,ativa&ativa=eq.true&order=nome.asc"),
       db(ctx, "/vp_categorias_financeiras?select=id,nome,tipo&ativa=eq.true&order=ordem.asc,nome.asc"),
       db(ctx, "/vp_perfis?select=user_id,nome_exibicao,cargo&status=eq.ativo&order=nome_exibicao.asc"),
-      db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,periodo_inicio,periodo_fim,status,conta_id,drive_file_id,banco_identificado,agencia_identificada,conta_identificada,saldo_inicial,saldo_final,saldo_disponivel&status=in.(em_conferencia,parcial)&order=criado_em.desc&limit=1"),
+      db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,periodo_inicio,periodo_fim,status,conta_id,drive_file_id,banco_identificado,agencia_identificada,conta_identificada,saldo_inicial,saldo_final,saldo_disponivel&status=in.(em_conferencia,parcial)" + (request.nextUrl.searchParams.get("importacaoId") ? "&id=eq." + encodeURIComponent(request.nextUrl.searchParams.get("importacaoId")!) : "&order=criado_em.desc&limit=1")),
     ]);
     let pendingImport = null;
     if (Array.isArray(pendingImports) && pendingImports[0]) {
