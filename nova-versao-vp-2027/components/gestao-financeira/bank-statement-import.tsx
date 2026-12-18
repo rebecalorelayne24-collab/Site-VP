@@ -76,15 +76,22 @@ export default function BankStatementImport() {
   }
 
   async function saveLine(line: PreviewLine) {
-    if (!preview?.importacao?.id || !editDraft) return;
-    setSavingLineId(line.id); setError(""); setMessage("");
+    if (!preview?.importacao?.id || !editDraft) {
+      setError("Não foi possível iniciar o salvamento: a linha ou a importação não está identificada. Atualize a página e tente novamente.");
+      return;
+    }
+    setSavingLineId(line.id); setError(""); setMessage("Enviando classificação para gravação…");
     try {
       const response = await fetch("/api/gestao-financeira/extratos", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ importacaoId: preview.importacao.id, linhaId: line.id, date: editDraft.date, description: editDraft.description, type: editDraft.type, amount: Number(editDraft.amount.replace(",", ".")), finalidade: editDraft.finalidade, categoriaNome: editDraft.categoriaNome, projetoAtividade: editDraft.projetoAtividade, observacoes: editDraft.observacoes, responsavelUserId: editDraft.responsavelUserId }),
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Não foi possível salvar a correção.");
+      const responseText = await response.text();
+      let body: any = {};
+      try { body = responseText ? JSON.parse(responseText) : {}; }
+      catch { throw new Error("O servidor respondeu em formato inesperado (HTTP " + response.status + "). Atualize a página e tente novamente."); }
+      if (!response.ok) throw new Error((body.error || "Não foi possível salvar a correção.") + " (HTTP " + response.status + ").");
+      if (!body.ok || !body.linha?.id) throw new Error("O servidor não confirmou a gravação da classificação. Atualize a página antes de tentar novamente.");
       const amount = Math.round(Number(editDraft.amount.replace(",", ".")) * 100) / 100;
       const savedCategoryId = body.linha?.categoria_id || categories.find(c => c.nome.toLowerCase() === editDraft.categoriaNome.trim().toLowerCase() && (c.tipo === editDraft.type || c.tipo === "ambos"))?.id || null;
       if (savedCategoryId && editDraft.categoriaNome.trim()) {
@@ -99,7 +106,12 @@ export default function BankStatementImport() {
       setPreview({ ...preview, linhas, conciliacao: { expectedClosing, statedClosing, difference, consistent: difference == null ? null : Math.abs(difference) <= 0.02 } });
       setHumanReviewConfirmed(false); setEditingLineId(null); setEditDraft(null);
       setMessage("Correção salva. Confira novamente a conciliação e revise o extrato antes de confirmar.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Erro ao salvar correção."); }
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : "Erro desconhecido ao salvar a classificação.";
+      console.error("[financeiro] Falha no salvamento da classificação:", detail);
+      setMessage("");
+      setError("Não foi possível salvar esta classificação. " + detail);
+    }
     finally { setSavingLineId(null); }
   }
 
@@ -183,6 +195,7 @@ export default function BankStatementImport() {
                   <label>Responsável<select aria-label="Assessora responsável" value={editDraft.responsavelUserId} onChange={e => setEditDraft({ ...editDraft, responsavelUserId: e.target.value })}><option value="">Selecionar responsável</option>{profiles.map(p => <option key={p.user_id} value={p.user_id}>{p.nome_exibicao || p.cargo}</option>)}</select></label>
                   <label>Observações<textarea aria-label="Observações da conferência" value={editDraft.observacoes} onChange={e => setEditDraft({ ...editDraft, observacoes: e.target.value })} rows={2} /></label>
                   <button type="button" onClick={() => void saveLine(line)} disabled={savingLineId === line.id}>{savingLineId === line.id ? "Salvando…" : "Salvar classificação"}</button>
+                  {savingLineId === line.id && <span role="status" aria-live="polite">Aguarde: gravando no banco de dados…</span>}
                   <button type="button" onClick={() => { setEditingLineId(null); setEditDraft(null); }}>Cancelar</button>
                 </td>
                 <td><span>Edite os dados e salve a classificação</span></td>
