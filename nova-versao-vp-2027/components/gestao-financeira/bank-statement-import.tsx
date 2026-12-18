@@ -214,7 +214,12 @@ export default function BankStatementImport() {
                 <td>{date(line.date)}</td><td>{line.description}</td><td>{line.type === "receita" ? "Entrada" : "Saída"}</td>
                 <td className={line.type === "receita" ? "statement-credit" : "statement-debit"}>{money(line.amount)}</td><td>{line.balance == null ? "—" : money(line.balance)}</td>
                 <td>{line.confidence == null ? "Não disponível" : Math.round(line.confidence * 100) + "%"}</td>
-                <td><strong>{line.finalidade || "Aguardando identificação"}</strong><span>{categories.find(c => c.id === line.categoria_id)?.nome || "Sem categoria"}</span><span>{line.projeto_atividade || "Sem projeto/atividade"}</span><span>{profiles.find(p => p.user_id === line.responsavel_user_id)?.nome_exibicao || "Responsável não definido"}</span></td>
+                <td className="statement-classification-summary">
+                  <div><small>Finalidade</small><strong>{line.finalidade || "Aguardando identificação"}</strong></div>
+                  <div><small>Categoria</small><span>{categories.find(c => c.id === line.categoria_id)?.nome || "Sem categoria"}</span></div>
+                  <div><small>Projeto / atividade</small><span>{line.projeto_atividade || "Sem projeto/atividade"}</span></div>
+                  <div><small>Responsável</small><span>{profiles.find(p => p.user_id === line.responsavel_user_id)?.nome_exibicao || "Responsável não definido"}</span></div>
+                </td>
                 <td><button type="button" onClick={() => startEdit(line)} disabled={preview.importacao.status === "confirmada" || !line.id}>Editar</button></td>
               </>}
             </tr>)}</tbody>
