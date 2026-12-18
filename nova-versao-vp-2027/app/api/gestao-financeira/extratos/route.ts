@@ -217,7 +217,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
   if (!outputText) throw new Error("A IA não retornou dados estruturados para este extrato.");
   const parsed = JSON.parse(outputText);
 
-  const lines = (Array.isArray(parsed.transactions) ? parsed.transactions : []).map((item: any, index: number) => {
+  const lines: (ParsedLine & { confidence: number })[] = (Array.isArray(parsed.transactions) ? parsed.transactions : []).map((item: any, index: number) => {
     const date = typeof item.date === "string" ? parseDate(item.date) : null;
     const amount = Number(item.amount);
     const confidence = Number(item.confidence);
@@ -237,7 +237,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
   if (!lines.length) throw new Error("Não encontrei movimentações no PDF. Nenhum dado foi importado.");
   if (lines.length > 3000) throw new Error("O extrato contém mais de 3.000 movimentações. Divida o período em arquivos menores.");
 
-  const dailyBalances = (Array.isArray(parsed.daily_balances) ? parsed.daily_balances : []).flatMap((item: any) => {
+  const dailyBalances: ParsedDailyBalance[] = (Array.isArray(parsed.daily_balances) ? parsed.daily_balances : []).flatMap((item: any) => {
     const date = typeof item.date === "string" ? parseDate(item.date) : null;
     const balance = Number(item.balance);
     return date && Number.isFinite(balance) ? [{ date, balance: Math.round(balance * 100) / 100 }] : [];
