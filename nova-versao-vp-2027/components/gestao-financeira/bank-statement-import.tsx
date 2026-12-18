@@ -28,8 +28,9 @@ export default function BankStatementImport() {
   const [editDraft, setEditDraft] = useState<{ date: string; description: string; amount: string; type: "receita" | "despesa"; finalidade: string; categoriaNome: string; projetoAtividade: string; observacoes: string; responsavelUserId: string } | null>(null);
   const [savingLineId, setSavingLineId] = useState<string | null>(null);
 
-  async function loadAccounts() {
-    const response = await fetch("/api/gestao-financeira/extratos", { cache: "no-store" });
+  async function loadAccounts(importacaoId?: string) {
+    const endpoint = "/api/gestao-financeira/extratos" + (importacaoId ? "?importacaoId=" + encodeURIComponent(importacaoId) : "");
+    const response = await fetch(endpoint, { cache: "no-store" });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || "Não foi possível carregar as contas.");
     setAccounts(body.accounts || []);
@@ -50,7 +51,7 @@ export default function BankStatementImport() {
 
   async function readStatement(reprocess = false) {
     if (!file) { setError("Selecione novamente o mesmo arquivo para fazer uma nova leitura."); return; }
-    setLoading(true); setError(""); setMessage(""); setPreview(null); setHumanReviewConfirmed(false);
+    setLoading(true); setError(""); setMessage(""); setHumanReviewConfirmed(false);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -58,7 +59,17 @@ export default function BankStatementImport() {
       if (reprocess) form.append("reprocess", "true");
       const response = await fetch("/api/gestao-financeira/extratos", { method: "POST", body: form });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Não foi possível ler o extrato.");
+      if (!response.ok) {
+        if (response.status === 409 && body.duplicateImportId) {
+          try {
+            await loadAccounts(body.duplicateImportId);
+            setMessage("Importação anterior recuperada. Você pode conferir os dados ou usar ‘Ler novamente o mesmo arquivo’.");
+          } catch (reloadError) {
+            console.error("[financeiro] Não foi possível recuperar a importação pendente:", reloadError);
+          }
+        }
+        throw new Error(body.error || "Não foi possível ler o extrato.");
+      }
       setPreview(body);
       setMessage(body.notice || "Arquivo lido. Confira os dados.");
     } catch (e) { setError(e instanceof Error ? e.message : "Erro ao ler o arquivo."); }
