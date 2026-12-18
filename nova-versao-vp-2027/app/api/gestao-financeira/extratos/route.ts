@@ -410,7 +410,7 @@ export async function PATCH(request: NextRequest) {
         }
         const createdCategory = await db(ctx, "/vp_categorias_financeiras", {
           method: "POST", headers: { Prefer: "return=representation" },
-          body: JSON.stringify({ nome: categoriaNome, tipo, ativa: true, ordem: 999 }),
+          body: JSON.stringify({ nome: categoriaNome, tipo: type, ativa: true, ordem: 999 }),
         });
         categoriaId = Array.isArray(createdCategory) ? createdCategory[0]?.id || null : null;
         if (!categoriaId) throw new Error("Não foi possível criar a categoria financeira informada.");
