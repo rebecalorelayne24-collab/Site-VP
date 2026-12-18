@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Account = { id: string; nome: string; banco: string; agencia: string | null; numero_conta: string | null };
+type PreviewLine = { date: string; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; hash: string; possibleDuplicate: boolean };
+type Preview = { importacao: { id: string; nome_arquivo: string; periodo_inicio: string; periodo_fim: string }; linhas: PreviewLine[]; count: number; fileArchived: boolean; notice: string };
+
+const money = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0);
+const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
+
+export default function BankStatementImport() {
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountId, setAccountId] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function loadAccounts() {
+    const response = await fetch("/api/gestao-financeira/extratos", { cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || "Não foi possível carregar as contas.");
+    setAccounts(body.accounts || []);
+    if (!accountId && body.accounts?.length) setAccountId(body.accounts[0].id);
+  }
+
+  useEffect(() => { loadAccounts().catch(e => setError(e instanceof Error ? e.message : "Erro ao carregar contas.")); }, []);
+
+  async function readStatement() {
+    if (!file) { setError("Selecione um extrato para continuar."); return; }
+    setLoading(true); setError(""); setMessage(""); setPreview(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      if (accountId) form.append("accountId", accountId);
+      const response = await fetch("/api/gestao-financeira/extratos", { method: "POST", body: form });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Não foi possível ler o extrato.");
+      setPreview(body);
+      setMessage(body.notice || "Arquivo lido. Confira os dados.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Erro ao ler o arquivo."); }
+    finally { setLoading(false); }
+  }
+
+  return (
+    <section className="finance-panel statement-import">
+      <div className="finance-panel-heading">
+        <div><span className="eyebrow">IMPORTAÇÃO INTELIGENTE</span><h2>Extratos bancários</h2></div>
+      </div>
+      <p className="finance-help">Envie PDF, CSV ou OFX. Os dados serão lidos e apresentados para conferência antes de qualquer lançamento financeiro.</p>
+      {error && <div className="finance-alert error">{error}</div>}
+      {message && <div className="finance-alert success">{message}</div>}
+      <div className="statement-upload-grid">
+        <label className="statement-field">Conta bancária
+          <select value={accountId} onChange={e => setAccountId(e.target.value)}>
+            <option value="">Identificar conta depois</option>
+            {accounts.map(account => <option key={account.id} value={account.id}>{account.nome} · {account.banco}</option>)}
+          </select>
+        </label>
+        <label className="statement-field">Arquivo do extrato
+          <input type="file" accept=".pdf,.csv,.ofx,application/pdf,text/csv,application/x-ofx" onChange={e => { setFile(e.target.files?.[0] || null); setPreview(null); }} />
+        </label>
+        <button className="finance-confirm-button" onClick={() => void readStatement()} disabled={loading || !file}>{loading ? "Lendo arquivo…" : "Ler extrato"}</button>
+      </div>
+      {!accounts.length && <p className="statement-warning">Ainda não há contas bancárias cadastradas. Você pode fazer a leitura agora e vincular a conta depois; o lançamento só poderá ser confirmado após selecionar uma conta.</p>}
+      {preview && <>
+        <div className="statement-preview-heading">
+          <div><strong>{preview.importacao.nome_arquivo}</strong><span>{preview.count} movimentações · {date(preview.importacao.periodo_inicio)} a {date(preview.importacao.periodo_fim)}</span></div>
+          <span className="finance-count">Em conferência</span>
+        </div>
+        {!preview.fileArchived && <p className="statement-warning">A leitura foi registrada para conferência, mas o arquivo original ainda não foi arquivado no Drive. Não confirme a importação até concluirmos essa etapa de armazenamento.</p>}
+        <div className="statement-table-wrap">
+          <table className="statement-table">
+            <thead><tr><th>Data</th><th>Descrição original</th><th>Tipo</th><th>Valor</th><th>Saldo após</th></tr></thead>
+            <tbody>{preview.linhas.map((line, index) => <tr key={line.hash + index}>
+              <td>{date(line.date)}</td><td>{line.description}</td><td>{line.type === "receita" ? "Entrada" : "Saída"}</td>
+              <td className={line.type === "receita" ? "statement-credit" : "statement-debit"}>{money(line.amount)}</td><td>{line.balance == null ? "—" : money(line.balance)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </>}
+    </section>
+  );
+}
