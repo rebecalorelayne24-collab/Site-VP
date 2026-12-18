@@ -13,13 +13,13 @@ async function context() {
   const apiUrl = process.env.NEON_DATA_API_URL;
   if (tokenResult.error || !token || !apiUrl) return { response: NextResponse.json({ error: "Não foi possível validar o acesso ao banco." }, { status: 503 }) };
   const headers = { Authorization: "Bearer " + token };
-  const profileResponse = await fetch(apiUrl + "/vp_perfis?select=status&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
+  const profileResponse = await fetch(apiUrl + "/vp_perfis?select=status,cargo&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
   const profiles = await profileResponse.json();
   if (!profileResponse.ok || profiles?.[0]?.status !== "ativo") return { response: NextResponse.json({ error: "Perfil inativo ou não cadastrado." }, { status: 403 }) };
   const permissionsResponse = await fetch(apiUrl + "/vp_permissoes?select=acao,permitido&modulo=eq.financeiro&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
   const permissions = await permissionsResponse.json();
   if (!permissionsResponse.ok) return { response: NextResponse.json({ error: "Não foi possível consultar as permissões." }, { status: 503 }) };
-  const isAdmin = ((session.user as { role?: string }).role || "user") === "admin";
+  const isAdmin = ((session.user as { role?: string }).role || "user") === "admin" || profiles?.[0]?.cargo === "vice_presidente";
   const allowed = (action: string) => isAdmin || permissions.some((p: { acao: string; permitido: boolean }) => p.acao === action && p.permitido);
   return { session, token, apiUrl, allowed };
 }
