@@ -56,8 +56,12 @@ export async function POST(request: NextRequest) {
     const accounts = await db(ctx, "/vp_contas_bancarias?select=id,ativa&id=eq." + encodeURIComponent(accountId) + "&limit=1");
     if (!Array.isArray(accounts) || !accounts[0]?.ativa) return NextResponse.json({ error: "A conta selecionada não existe ou está inativa." }, { status: 400 });
 
-    const lines = await db(ctx, "/vp_linhas_extrato?select=id,data_movimento,descricao_original,valor,tipo,finalidade,categoria_id,projeto_atividade,status,movimentacao_id&importacao_id=eq." + encodeURIComponent(importId) + "&order=data_movimento.asc");
+    const lines = await db(ctx, "/vp_linhas_extrato?select=id,data_movimento,descricao_original,valor,tipo,finalidade,categoria_id,projeto_atividade,observacoes_conferencia,responsavel_user_id,status,movimentacao_id&importacao_id=eq." + encodeURIComponent(importId) + "&order=data_movimento.asc");
     if (!Array.isArray(lines) || !lines.length) return NextResponse.json({ error: "Não há movimentações para confirmar neste extrato." }, { status: 422 });
+    const unidentifiedExpenses = lines.filter((line: any) => line.status === "pendente" && line.tipo === "despesa" && !String(line.finalidade || "").trim());
+    if (unidentifiedExpenses.length) {
+      return NextResponse.json({ error: unidentifiedExpenses.length + " despesa(s) ainda estão sem finalidade. Informe o que foi pago em cada uma antes de confirmar o extrato." }, { status: 409 });
+    }
 
     const openingBalance = imported.saldo_inicial === null || imported.saldo_inicial === undefined ? null : Number(imported.saldo_inicial);
     const closingBalance = imported.saldo_final === null || imported.saldo_final === undefined ? null : Number(imported.saldo_final);
@@ -90,6 +94,8 @@ export async function POST(request: NextRequest) {
           valor: line.valor,
           categoria_id: line.categoria_id || null,
           projeto_atividade: line.projeto_atividade || null,
+          observacoes: line.observacoes_conferencia || null,
+          responsavel_user_id: line.responsavel_user_id || ctx.session.user.id,
           status_identificacao: line.finalidade ? "identificada" : "aguardando_identificacao",
           status: "confirmada",
           origem: "extrato",
