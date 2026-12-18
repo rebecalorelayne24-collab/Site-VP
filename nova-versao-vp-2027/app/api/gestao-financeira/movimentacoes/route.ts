@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     const accountId = clean(b.conta_id), date = clean(b.data_movimento), purpose = clean(b.finalidade);
     const type = b.tipo === "despesa" ? "despesa" : b.tipo === "receita" ? "receita" : "";
     const value = Number(b.valor);
-    if (!accountId || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !type || !Number.isFinite(value) || value <= 0 || !purpose) return NextResponse.json({ error: "Informe conta, data, tipo, valor positivo e finalidade." }, { status: 400 });
+    if (!accountId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !type || !Number.isFinite(value) || value <= 0 || !purpose) return NextResponse.json({ error: "Informe conta, data, tipo, valor positivo e finalidade." }, { status: 400 });
     const accounts = await db(ctx, "/vp_contas_bancarias?select=id,ativa&id=eq." + encodeURIComponent(accountId) + "&limit=1");
     if (!accounts?.[0]?.ativa) return NextResponse.json({ error: "Selecione uma conta ativa." }, { status: 400 });
     const categoryId = clean(b.categoria_id) || null;
@@ -107,7 +107,7 @@ export async function PATCH(request: NextRequest) {
       patch.responsavel_user_id = clean(b.responsavel_user_id) || null;
       if (current.origem === "manual") {
         const date = clean(b.data_movimento), value = Number(b.valor);
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !["receita","despesa"].includes(b.tipo) || !Number.isFinite(value) || value <= 0) return NextResponse.json({ error: "Data, tipo ou valor inválido." }, { status: 400 });
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !["receita","despesa"].includes(b.tipo) || !Number.isFinite(value) || value <= 0) return NextResponse.json({ error: "Data, tipo ou valor inválido." }, { status: 400 });
         patch.data_movimento = date; patch.tipo = b.tipo; patch.valor = Math.round(value * 100) / 100;
         patch.descricao_bancaria = clean(b.descricao_bancaria) || null;
       }
