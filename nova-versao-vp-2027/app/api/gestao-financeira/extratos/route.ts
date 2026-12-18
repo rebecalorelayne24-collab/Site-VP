@@ -7,7 +7,6 @@ export const dynamic = "force-dynamic";
 
 type ParsedLine = { date: string; time?: string | null; paymentMethod?: string | null; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; fitId?: string | null };
 type ParsedDailyBalance = { date: string; balance: number };
-type ParsedPdfResult = { lines: ParsedLine[]; dailyBalances: ParsedDailyBalance[] };
 
 async function context() {
   const { data: session } = await auth.getSession();
