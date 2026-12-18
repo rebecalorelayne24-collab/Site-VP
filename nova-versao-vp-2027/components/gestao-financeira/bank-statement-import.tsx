@@ -25,7 +25,7 @@ export default function BankStatementImport() {
   const [confirming, setConfirming] = useState(false);
   const [humanReviewConfirmed, setHumanReviewConfirmed] = useState(false);
   const [editingLineId, setEditingLineId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<{ date: string; description: string; amount: string; type: "receita" | "despesa"; finalidade: string; categoriaId: string; projetoAtividade: string; observacoes: string; responsavelUserId: string } | null>(null);
+  const [editDraft, setEditDraft] = useState<{ date: string; description: string; amount: string; type: "receita" | "despesa"; finalidade: string; categoriaNome: string; projetoAtividade: string; observacoes: string; responsavelUserId: string } | null>(null);
   const [savingLineId, setSavingLineId] = useState<string | null>(null);
 
   async function loadAccounts() {
@@ -69,7 +69,7 @@ export default function BankStatementImport() {
     setEditingLineId(line.id);
     setEditDraft({
       date: line.date, description: line.description, amount: String(line.amount), type: line.type,
-      finalidade: line.finalidade || "", categoriaId: line.categoria_id || "", projetoAtividade: line.projeto_atividade || "",
+      finalidade: line.finalidade || "", categoriaNome: categories.find(c => c.id === line.categoria_id)?.nome || "", projetoAtividade: line.projeto_atividade || "",
       observacoes: line.observacoes_conferencia || "", responsavelUserId: line.responsavel_user_id || currentUserId,
     });
   }
@@ -80,12 +80,12 @@ export default function BankStatementImport() {
     try {
       const response = await fetch("/api/gestao-financeira/extratos", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ importacaoId: preview.importacao.id, linhaId: line.id, date: editDraft.date, description: editDraft.description, type: editDraft.type, amount: Number(editDraft.amount.replace(",", ".")), finalidade: editDraft.finalidade, categoriaId: editDraft.categoriaId, projetoAtividade: editDraft.projetoAtividade, observacoes: editDraft.observacoes, responsavelUserId: editDraft.responsavelUserId }),
+        body: JSON.stringify({ importacaoId: preview.importacao.id, linhaId: line.id, date: editDraft.date, description: editDraft.description, type: editDraft.type, amount: Number(editDraft.amount.replace(",", ".")), finalidade: editDraft.finalidade, categoriaNome: editDraft.categoriaNome, projetoAtividade: editDraft.projetoAtividade, observacoes: editDraft.observacoes, responsavelUserId: editDraft.responsavelUserId }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Não foi possível salvar a correção.");
       const amount = Math.round(Number(editDraft.amount.replace(",", ".")) * 100) / 100;
-      const linhas = preview.linhas.map(item => item.id === line.id ? { ...item, date: editDraft.date, description: editDraft.description.trim(), amount, type: editDraft.type, finalidade: editDraft.finalidade.trim() || null, categoria_id: editDraft.categoriaId || null, projeto_atividade: editDraft.projetoAtividade.trim() || null, observacoes_conferencia: editDraft.observacoes.trim() || null, responsavel_user_id: editDraft.responsavelUserId || null } : item);
+      const linhas = preview.linhas.map(item => item.id === line.id ? { ...item, date: editDraft.date, description: editDraft.description.trim(), amount, type: editDraft.type, finalidade: editDraft.finalidade.trim() || null, categoria_id: categories.find(c => c.nome.toLowerCase() === editDraft.categoriaNome.trim().toLowerCase() && (c.tipo === editDraft.type || c.tipo === "ambos"))?.id || null, projeto_atividade: editDraft.projetoAtividade.trim() || null, observacoes_conferencia: editDraft.observacoes.trim() || null, responsavel_user_id: editDraft.responsavelUserId || null } : item);
       const credits = linhas.filter(item => item.type === "receita").reduce((sum, item) => sum + item.amount, 0);
       const debits = linhas.filter(item => item.type === "despesa").reduce((sum, item) => sum + item.amount, 0);
       const expectedClosing = preview.saldoInicial == null ? null : Math.round((preview.saldoInicial + credits - debits) * 100) / 100;
@@ -172,7 +172,7 @@ export default function BankStatementImport() {
                 <td>{line.confidence == null ? "Não disponível" : Math.round(line.confidence * 100) + "%"}</td>
                 <td className="statement-classification-fields">
                   <label>Finalidade<input aria-label="Finalidade real da movimentação" value={editDraft.finalidade} onChange={e => setEditDraft({ ...editDraft, finalidade: e.target.value })} placeholder="Ex.: compra de materiais para evento" /></label>
-                  <label>Categoria<select aria-label="Categoria financeira" value={editDraft.categoriaId} onChange={e => setEditDraft({ ...editDraft, categoriaId: e.target.value })}><option value="">Selecionar categoria</option>{categories.filter(c => c.tipo === "ambos" || c.tipo === editDraft.type).map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+                  <label>Categoria financeira<input aria-label="Categoria financeira" list={"categorias-" + line.id} value={editDraft.categoriaNome} onChange={e => setEditDraft({ ...editDraft, categoriaNome: e.target.value })} placeholder="Digite ou selecione uma categoria" /><datalist id={"categorias-" + line.id}>{categories.filter(c => c.tipo === "ambos" || c.tipo === editDraft.type).map(c => <option key={c.id} value={c.nome} />)}</datalist></label>
                   <label>Projeto / atividade<input aria-label="Projeto ou atividade" value={editDraft.projetoAtividade} onChange={e => setEditDraft({ ...editDraft, projetoAtividade: e.target.value })} placeholder="Ex.: Integração de membros" /></label>
                   <label>Responsável<select aria-label="Assessora responsável" value={editDraft.responsavelUserId} onChange={e => setEditDraft({ ...editDraft, responsavelUserId: e.target.value })}><option value="">Selecionar responsável</option>{profiles.map(p => <option key={p.user_id} value={p.user_id}>{p.nome_exibicao || p.cargo}</option>)}</select></label>
                   <label>Observações<textarea aria-label="Observações da conferência" value={editDraft.observacoes} onChange={e => setEditDraft({ ...editDraft, observacoes: e.target.value })} rows={2} /></label>
