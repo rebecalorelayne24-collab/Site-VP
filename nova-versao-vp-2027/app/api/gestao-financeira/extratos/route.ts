@@ -321,6 +321,45 @@ export async function GET() {
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Erro ao carregar contas." }, { status: 502 }); }
 }
 
+export async function PATCH(request: NextRequest) {
+  const ctx = await context();
+  if ("response" in ctx) return ctx.response;
+  if (!ctx.allowed("cadastrar") && !ctx.allowed("editar")) return NextResponse.json({ error: "Você não tem permissão para revisar movimentações de extratos." }, { status: 403 });
+  try {
+    const body = await request.json();
+    const importId = String(body.importacaoId || "");
+    const lineId = String(body.linhaId || "");
+    const date = typeof body.date === "string" ? parseDate(body.date) : null;
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const amount = Number(body.amount);
+    const type = body.type;
+    if (!importId || !lineId) return NextResponse.json({ error: "Importação ou movimentação não identificada." }, { status: 400 });
+    if (!date || !description || description.length > 500 || !Number.isFinite(amount) || amount <= 0 || !["receita", "despesa"].includes(type)) {
+      return NextResponse.json({ error: "Informe uma data válida, descrição e valor maior que zero." }, { status: 400 });
+    }
+    const imports = await db(ctx, "/vp_importacoes_extrato?select=id,status&id=eq." + encodeURIComponent(importId) + "&limit=1");
+    if (!Array.isArray(imports) || imports[0]?.status !== "em_conferencia" && imports[0]?.status !== "parcial") {
+      return NextResponse.json({ error: "Este extrato não está mais disponível para edição." }, { status: 409 });
+    }
+    const rows = await db(ctx, "/vp_linhas_extrato?select=id,status,importacao_id& id=eq.".replace(" ", "") + encodeURIComponent(lineId) + "&importacao_id=eq." + encodeURIComponent(importId) + "&limit=1");
+    if (!Array.isArray(rows) || !rows[0] || rows[0].status !== "pendente") {
+      return NextResponse.json({ error: "A movimentação não existe ou já foi vinculada/confirmada." }, { status: 409 });
+    }
+    const updated = await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(lineId) + "&importacao_id=eq." + encodeURIComponent(importId), {
+      method: "PATCH", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ data_movimento: date, descricao_original: description, valor: Math.round(amount * 100) / 100, tipo: type }),
+    });
+    await db(ctx, "/vp_financeiro_historico", {
+      method: "POST", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ entidade: "vp_linhas_extrato", entidade_id: lineId, acao: "linha_extrato_corrigida", ator_user_id: ctx.session.user.id,
+        detalhes: { importacao_id: importId, data_movimento: date, descricao_original: description, valor: Math.round(amount * 100) / 100, tipo: type } }),
+    });
+    return NextResponse.json({ ok: true, linha: Array.isArray(updated) ? updated[0] : null, message: "Movimentação corrigida e salva para conferência." });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível salvar a correção." }, { status: 422 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   const ctx = await context();
   if ("response" in ctx) return ctx.response;
@@ -422,7 +461,7 @@ export async function POST(request: NextRequest) {
     const lineRows = raw.map((line, index) => ({
       importacao_id: imported.id, data_movimento: line.date, horario_movimento: line.time || null, forma_pagamento: line.paymentMethod || null, descricao_original: line.description,
       identificador_bancario: line.fitId || null, valor: line.amount, tipo: line.type, saldo_apos: line.balance ?? null,
-      hash_linha: lineHashes[index], status: "pendente",
+      hash_linha: lineHashes[index], confianca_leitura: typeof (line as any).confidence === "number" ? (line as any).confidence : null, status: "pendente",
     }));
     if (!skipLineInsert) {
       await db(ctx, "/vp_linhas_extrato", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(lineRows) });
@@ -436,7 +475,7 @@ export async function POST(request: NextRequest) {
       entidade: "vp_importacoes_extrato", entidade_id: imported.id, acao: "extrato_enviado_para_conferencia",
       ator_user_id: ctx.session.user.id, detalhes: { nome_arquivo: file.name, quantidade_linhas: raw.length, hash_arquivo: hash, leitor: format === "pdf" ? (process.env.GEMINI_API_KEY ? "gemini_generate_content" : "openai_responses") : "parser_deterministico", modelo: format === "pdf" ? (process.env.GEMINI_API_KEY ? (process.env.GEMINI_STATEMENT_MODEL || "gemini-3.5-flash-lite") : (process.env.OPENAI_STATEMENT_MODEL || "gpt-4.1-mini")) : "parser_deterministico", confianca_documento: parsedPdf?.documentConfidence ?? null, alertas_conferencia: parsedPdf?.warnings || [], conciliacao: parsedPdf?.reconciliation || null },
     }) });
-    return NextResponse.json({ importacao: imported, linhas: raw.map((line: any, index) => ({ ...line, id: null, hash: lineHashes[index], possibleDuplicate: false })), saldosDiarios: dailyBalances, count: raw.length, fileArchived: true, driveFileUrl: driveResult.webViewLink || null, leitor: format === "pdf" ? (process.env.GEMINI_API_KEY ? "IA Gemini" : "IA OpenAI") : "Leitura automática", bancoIdentificado: statementMetadata?.bankName || null, agenciaIdentificada: statementMetadata?.agency || null, contaIdentificada: statementMetadata?.account || null, saldoInicial: statementMetadata?.openingBalance ?? null, saldoFinal: statementMetadata?.closingBalance ?? null, saldoDisponivel: statementMetadata?.availableBalance ?? null, confiancaDocumento: parsedPdf?.documentConfidence ?? null, alertasConferencia: parsedPdf?.warnings || [], conciliacao: parsedPdf?.reconciliation || null,
+    return NextResponse.json({ importacao: imported, linhas: (Array.isArray(persistedLines) ? persistedLines : []).map((line: any, index: number) => ({ id: line.id, date: line.data_movimento, time: line.horario_movimento || null, paymentMethod: line.forma_pagamento || null, description: line.descricao_original, amount: Number(line.valor), type: line.tipo, balance: line.saldo_apos == null ? null : Number(line.saldo_apos), confidence: line.confianca_leitura == null ? (typeof (raw[index] as any)?.confidence === "number" ? (raw[index] as any).confidence : null) : Number(line.confianca_leitura), hash: line.hash_linha, possibleDuplicate: line.status === "duplicada" })), saldosDiarios: dailyBalances, count: raw.length, fileArchived: true, driveFileUrl: driveResult.webViewLink || null, leitor: format === "pdf" ? (process.env.GEMINI_API_KEY ? "IA Gemini" : "IA OpenAI") : "Leitura automática", bancoIdentificado: statementMetadata?.bankName || null, agenciaIdentificada: statementMetadata?.agency || null, contaIdentificada: statementMetadata?.account || null, saldoInicial: statementMetadata?.openingBalance ?? null, saldoFinal: statementMetadata?.closingBalance ?? null, saldoDisponivel: statementMetadata?.availableBalance ?? null, confiancaDocumento: parsedPdf?.documentConfidence ?? null, alertasConferencia: parsedPdf?.warnings || [], conciliacao: parsedPdf?.reconciliation || null,
       notice: format === "pdf" ? "PDF interpretado por IA. Revise todas as movimentações e os alertas antes de confirmar." : "Dados extraídos automaticamente. Confira cada lançamento antes de confirmar." });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível ler o extrato." }, { status: 422 });
