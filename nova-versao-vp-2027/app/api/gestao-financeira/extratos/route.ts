@@ -159,16 +159,16 @@ async function parsePdf(buffer: Buffer): Promise<ParsedPdfResult> {
     if (coraMode) {
       for (const row of rows) {
         const rowText = row.items.map((item) => item.text).join(" ");
-        const dateItem = row.items.find((item) => item.x < 120 && /^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(item.text));
+        const dateItem = row.items.find((item) => item.x < 120 && /^\d{2}\/\d{2}\/\d{4}$/.test(item.text));
         if (dateItem) {
           const parsed = parseDate(dateItem.text);
           if (parsed) coraCurrentDate = parsed;
         }
 
         // Daily closing balances are headings, not transaction amounts.
-        if (coraCurrentDate && /saldo\\s+do\\s+dia/i.test(rowText)) {
+        if (coraCurrentDate && /saldo\s+do\s+dia/i.test(rowText)) {
           const balanceText = row.items.filter((item) => item.x >= 480).map((item) => item.text).join(" ");
-          const balanceMatch = balanceText.match(/R\\$\\s*([\\d.]+,\\d{2})/i);
+          const balanceMatch = balanceText.match(/R\$\s*([\d.]+,\d{2})/i);
           const balance = balanceMatch ? amountValue(balanceMatch[1]) : null;
           if (balance !== null) dailyBalances.push({ date: coraCurrentDate, balance });
           continue;
@@ -179,17 +179,17 @@ async function parsePdf(buffer: Buffer): Promise<ParsedPdfResult> {
         const descriptionParts = row.items
           .filter((item) => item.x >= 45 && item.x < 205)
           .map((item) => item.text)
-          .filter((value) => !/^R\\$/i.test(value));
+          .filter((value) => !/^R\$/i.test(value));
         const amountText = row.items.filter((item) => item.x >= 480).map((item) => item.text).join(" ");
-        const amountMatch = amountText.match(/([+−-])\\s*R\\$\\s*([\\d.]+,\\d{2})/);
+        const amountMatch = amountText.match(/([+−-])\s*R\$\s*([\d.]+,\d{2})/);
         if (!coraCurrentDate || !descriptionParts.length || !amountMatch) continue;
 
-        const description = descriptionParts.join(" ").replace(/\\s+/g, " ").trim();
+        const description = descriptionParts.join(" ").replace(/\s+/g, " ").trim();
         const counterparty = row.items
           .filter((item) => item.x >= 210 && item.x < 345)
           .map((item) => item.text)
           .join(" ")
-          .replace(/\\s+/g, " ")
+          .replace(/\s+/g, " ")
           .trim();
         const amount = amountValue(amountMatch[2]);
         if (!description || amount === null || amount === 0) continue;
