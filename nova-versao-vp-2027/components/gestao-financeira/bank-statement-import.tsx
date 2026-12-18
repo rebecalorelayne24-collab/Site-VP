@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 type Account = { id: string; nome: string; banco: string; agencia: string | null; numero_conta: string | null };
-type PreviewLine = { date: string; time?: string | null; paymentMethod?: string | null; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; confidence?: number; hash: string; possibleDuplicate: boolean };
+type PreviewLine = { id: string; date: string; time?: string | null; paymentMethod?: string | null; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; confidence?: number; hash: string; possibleDuplicate: boolean };
 type Preview = { importacao: { id: string; nome_arquivo: string; periodo_inicio: string; periodo_fim: string; status?: string }; linhas: PreviewLine[]; saldosDiarios: { date: string; balance: number }[]; count: number; fileArchived: boolean; notice: string; leitor?: string; bancoIdentificado?: string | null; agenciaIdentificada?: string | null; contaIdentificada?: string | null; saldoInicial?: number | null; saldoFinal?: number | null; saldoDisponivel?: number | null; confiancaDocumento?: number | null; alertasConferencia?: string[]; conciliacao?: { expectedClosing: number | null; statedClosing: number | null; difference: number | null; consistent: boolean | null } };
 
 const money = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0);
@@ -18,7 +18,7 @@ export default function BankStatementImport() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const [humanReviewConfirmed, setHumanReviewConfirmed] = useState(false);
+  const [humanReviewConfirmed, setHumanReviewConfirmed] = useState(false);\n  const [editingLineId, setEditingLineId] = useState<string | null>(null);\n  const [editDraft, setEditDraft] = useState<{ date: string; description: string; amount: string; type: "receita" | "despesa" } | null>(null);\n  const [savingLineId, setSavingLineId] = useState<string | null>(null);
 
   async function loadAccounts() {
     const response = await fetch("/api/gestao-financeira/extratos", { cache: "no-store" });
@@ -46,6 +46,35 @@ export default function BankStatementImport() {
     finally { setLoading(false); }
   }
 
+
+  function startEdit(line: PreviewLine) {
+    setEditingLineId(line.id);
+    setEditDraft({ date: line.date, description: line.description, amount: String(line.amount), type: line.type });
+  }
+
+  async function saveLine(line: PreviewLine) {
+    if (!preview?.importacao?.id || !editDraft) return;
+    setSavingLineId(line.id); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/gestao-financeira/extratos", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ importacaoId: preview.importacao.id, linhaId: line.id, ...editDraft, amount: Number(editDraft.amount.replace(",", ".")) }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Não foi possível salvar a correção.");
+      const amount = Math.round(Number(editDraft.amount.replace(",", ".")) * 100) / 100;
+      const linhas = preview.linhas.map(item => item.id === line.id ? { ...item, date: editDraft.date, description: editDraft.description.trim(), amount, type: editDraft.type } : item);
+      const credits = linhas.filter(item => item.type === "receita").reduce((sum, item) => sum + item.amount, 0);
+      const debits = linhas.filter(item => item.type === "despesa").reduce((sum, item) => sum + item.amount, 0);
+      const expectedClosing = preview.saldoInicial == null ? null : Math.round((preview.saldoInicial + credits - debits) * 100) / 100;
+      const statedClosing = preview.saldoFinal ?? (preview.saldosDiarios.length ? preview.saldosDiarios[preview.saldosDiarios.length - 1].balance : null);
+      const difference = expectedClosing == null || statedClosing == null ? null : Math.round((expectedClosing - statedClosing) * 100) / 100;
+      setPreview({ ...preview, linhas, conciliacao: { expectedClosing, statedClosing, difference, consistent: difference == null ? null : Math.abs(difference) <= 0.02 } });
+      setHumanReviewConfirmed(false); setEditingLineId(null); setEditDraft(null);
+      setMessage("Correção salva. Confira novamente a conciliação e revise o extrato antes de confirmar.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Erro ao salvar correção."); }
+    finally { setSavingLineId(null); }
+  }
 
   async function confirmImport() {
     if (!preview?.importacao?.id) return;
@@ -110,10 +139,22 @@ export default function BankStatementImport() {
         </div>}
         <div className="statement-table-wrap">
           <table className="statement-table">
-            <thead><tr><th>Data</th><th>Descrição original</th><th>Tipo</th><th>Valor</th><th>Saldo após</th><th>Confiança</th></tr></thead>
-            <tbody>{preview.linhas.map((line, index) => <tr key={line.hash + index}>
-              <td>{date(line.date)}</td><td>{line.description}</td><td>{line.type === "receita" ? "Entrada" : "Saída"}</td>
-              <td className={line.type === "receita" ? "statement-credit" : "statement-debit"}>{money(line.amount)}</td><td>{line.balance == null ? "—" : money(line.balance)}</td>
+            <thead><tr><th>Data</th><th>Descrição original</th><th>Tipo</th><th>Valor</th><th>Saldo após</th><th>Confiança IA</th><th>Revisão</th></tr></thead>
+            <tbody>{preview.linhas.map((line, index) => <tr key={line.id || line.hash + index}>
+              {editingLineId === line.id && editDraft ? <>
+                <td><input aria-label="Data da movimentação" type="date" value={editDraft.date} onChange={e => setEditDraft({ ...editDraft, date: e.target.value })} /></td>
+                <td><input aria-label="Descrição da movimentação" value={editDraft.description} onChange={e => setEditDraft({ ...editDraft, description: e.target.value })} /></td>
+                <td><select aria-label="Tipo da movimentação" value={editDraft.type} onChange={e => setEditDraft({ ...editDraft, type: e.target.value as "receita" | "despesa" })}><option value="receita">Entrada</option><option value="despesa">Saída</option></select></td>
+                <td><input aria-label="Valor da movimentação" type="number" min="0.01" step="0.01" value={editDraft.amount} onChange={e => setEditDraft({ ...editDraft, amount: e.target.value })} /></td>
+                <td>{line.balance == null ? "—" : money(line.balance)}</td>
+                <td>{line.confidence == null ? "Não disponível" : Math.round(line.confidence * 100) + "%"}</td>
+                <td><button type="button" onClick={() => void saveLine(line)} disabled={savingLineId === line.id}>{savingLineId === line.id ? "Salvando…" : "Salvar"}</button><button type="button" onClick={() => { setEditingLineId(null); setEditDraft(null); }}>Cancelar</button></td>
+              </> : <>
+                <td>{date(line.date)}</td><td>{line.description}</td><td>{line.type === "receita" ? "Entrada" : "Saída"}</td>
+                <td className={line.type === "receita" ? "statement-credit" : "statement-debit"}>{money(line.amount)}</td><td>{line.balance == null ? "—" : money(line.balance)}</td>
+                <td>{line.confidence == null ? "Não disponível" : Math.round(line.confidence * 100) + "%"}</td>
+                <td><button type="button" onClick={() => startEdit(line)} disabled={preview.importacao.status === "confirmada" || !line.id}>Editar</button></td>
+              </>}
             </tr>)}</tbody>
           </table>
         </div>
