@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Sem permissão para visualizar movimentações." }, { status: 403 });
   try {
     const q = request.nextUrl.searchParams;
-    const filters = ["select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,categoria_id,projeto_atividade,observacoes,status_identificacao,status,origem,registrado_por,confirmado_por,confirmado_em,responsavel_user_id,criado_em,atualizado_em,vp_contas_bancarias(nome,banco),vp_categorias_financeiras(nome),responsavel:vp_perfis!vp_movimentacoes_responsavel_user_id_fkey(nome_exibicao)"];
+    const filters = ["select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,categoria_id,projeto_atividade,observacoes,status_identificacao,status,origem,registrado_por,confirmado_por,confirmado_em,responsavel_user_id,criado_em,atualizado_em,vp_contas_bancarias(nome,banco),vp_categorias_financeiras(nome)"];
     if (q.get("inicio")) filters.push("data_movimento=gte." + encodeURIComponent(q.get("inicio")!));
     if (q.get("fim")) filters.push("data_movimento=lte." + encodeURIComponent(q.get("fim")!));
     if (q.get("conta")) filters.push("conta_id=eq." + encodeURIComponent(q.get("conta")!));
