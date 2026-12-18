@@ -75,7 +75,7 @@ export async function GET() {
   try {
     const [sales, movements, links] = await Promise.all([
       getTotemSales(),
-      dbRequest(ctx.apiUrl, ctx.token, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,valor,tipo,status&tipo=eq.receita&status=eq.confirmada&order=data_movimento.desc&limit=300"),
+      dbRequest(ctx.apiUrl, ctx.token, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,valor,tipo,status,incluir_conciliacao_totem&tipo=eq.receita&status=eq.confirmada&incluir_conciliacao_totem=eq.true&order=data_movimento.desc&limit=300"),
       dbRequest(ctx.apiUrl, ctx.token, "/vp_vinculos_vendas?select=id,movimentacao_id,registro_origem_id,valor_venda,valor_conciliado,status&status=neq.desfeito"),
     ]);
 
@@ -121,13 +121,13 @@ export async function POST(request: NextRequest) {
     }
 
     const [movementRows, saleRows, existingRows] = await Promise.all([
-      dbRequest(ctx.apiUrl, ctx.token, "/vp_movimentacoes?select=id,valor,tipo,status&id=eq." + encodeURIComponent(movementId)),
+      dbRequest(ctx.apiUrl, ctx.token, "/vp_movimentacoes?select=id,valor,tipo,status,incluir_conciliacao_totem&id=eq." + encodeURIComponent(movementId)),
       getTotemSales(),
       dbRequest(ctx.apiUrl, ctx.token, "/vp_vinculos_vendas?select=movimentacao_id,registro_origem_id,valor_conciliado&status=neq.desfeito"),
     ]);
     const movement = Array.isArray(movementRows) ? movementRows[0] : null;
     const sale = saleRows.find((item) => item.id === saleId);
-    if (!movement || movement.tipo !== "receita" || movement.status !== "confirmada") return NextResponse.json({ error: "A movimentação não está disponível para conciliação." }, { status: 404 });
+    if (!movement || movement.tipo !== "receita" || movement.status !== "confirmada" || movement.incluir_conciliacao_totem !== true) return NextResponse.json({ error: "A movimentação não está disponível para conciliação." }, { status: 404 });
     if (!sale) return NextResponse.json({ error: "A venda não foi encontrada no Totem." }, { status: 404 });
 
     const saleLinked = (existingRows || []).filter((item: { registro_origem_id: string }) => item.registro_origem_id === saleId).reduce((sum: number, item: { valor_conciliado: number | string }) => sum + Number(item.valor_conciliado || 0), 0);
