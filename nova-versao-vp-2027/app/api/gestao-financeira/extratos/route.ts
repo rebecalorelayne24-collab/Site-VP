@@ -246,12 +246,23 @@ export async function POST(request: NextRequest) {
     const hash = createHash("sha256").update(buffer).digest("hex");
     const duplicates = await db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,status&hash_arquivo=eq." + hash + "&limit=1");
     let reusableImport: { id: string; nome_arquivo: string; status: string } | null = null;
+    let skipLineInsert = false;
     if (Array.isArray(duplicates) && duplicates.length) {
       const previous = duplicates[0] as { id: string; nome_arquivo: string; status: string };
       const previousLines = await db(ctx, "/vp_linhas_extrato?select=id&importacao_id=eq." + encodeURIComponent(previous.id) + "&limit=1");
       if (previous.status === "em_conferencia" && Array.isArray(previousLines) && previousLines.length === 0) {
         // Recover an import header left behind when a previous line batch failed.
         reusableImport = previous;
+      } else if (format === "pdf" && previous.status === "em_conferencia") {
+        // Allow a safe PDF re-read to enrich an existing pending import with daily
+        // balances, without inserting the transaction rows a second time.
+        const previousBalances = await db(ctx, "/vp_saldos_diarios_extrato?select=id&importacao_id=eq." + encodeURIComponent(previous.id) + "&limit=1");
+        if (Array.isArray(previousBalances) && previousBalances.length === 0) {
+          reusableImport = previous;
+          skipLineInsert = true;
+        } else {
+          return NextResponse.json({ error: "Este mesmo arquivo já foi enviado anteriormente (" + previous.nome_arquivo + ").", duplicateImportId: previous.id }, { status: 409 });
+        }
       } else {
         return NextResponse.json({ error: "Este mesmo arquivo já foi enviado anteriormente (" + previous.nome_arquivo + ").", duplicateImportId: previous.id }, { status: 409 });
       }
@@ -279,7 +290,11 @@ export async function POST(request: NextRequest) {
       identificador_bancario: line.fitId || null, valor: line.amount, tipo: line.type, saldo_apos: line.balance ?? null,
       hash_linha: lineHashes[index], status: "pendente",
     }));
-    await db(ctx, "/vp_linhas_extrato", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(lineRows) });
+    if (!skipLineInsert) {
+      await db(ctx, "/vp_linhas_extrato", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(lineRows) });
+    } else if (dailyBalances.length) {
+      await db(ctx, "/vp_importacoes_extrato?id=eq." + encodeURIComponent(imported.id), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ saldo_final: dailyBalances[dailyBalances.length - 1].balance }) });
+    }
     if (dailyBalances.length) {
       await db(ctx, "/vp_saldos_diarios_extrato?on_conflict=importacao_id,data_saldo", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(dailyBalances.map(item => ({ importacao_id: imported.id, data_saldo: item.date, saldo_fechamento: item.balance }))) });
     }
