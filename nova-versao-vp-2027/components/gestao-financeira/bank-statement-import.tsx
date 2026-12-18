@@ -18,6 +18,7 @@ export default function BankStatementImport() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [humanReviewConfirmed, setHumanReviewConfirmed] = useState(false);
 
   async function loadAccounts() {
     const response = await fetch("/api/gestao-financeira/extratos", { cache: "no-store" });
@@ -31,7 +32,7 @@ export default function BankStatementImport() {
 
   async function readStatement() {
     if (!file) { setError("Selecione um extrato para continuar."); return; }
-    setLoading(true); setError(""); setMessage(""); setPreview(null);
+    setLoading(true); setError(""); setMessage(""); setPreview(null); setHumanReviewConfirmed(false);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -92,6 +93,7 @@ export default function BankStatementImport() {
       </div>
       {!accounts.length && <p className="statement-warning">Ainda não há contas bancárias cadastradas. Você pode fazer a leitura agora e vincular a conta depois; o lançamento só poderá ser confirmado após selecionar uma conta.</p>}
       {preview && <>
+        <div className="statement-warning" role="note"><strong>Conferência humana obrigatória</strong><p>A leitura foi realizada por inteligência artificial e deve ser tratada como uma prévia. A assessora responsável precisa conferir o banco, a conta, o período, os saldos, todas as datas, descrições e valores, além de verificar possíveis movimentações ausentes ou duplicadas. A IA pode interpretar algum dado incorretamente. Só confirme depois de comparar as informações com o extrato original.</p></div>
         <div className="statement-preview-heading">
           <div><strong>{preview.importacao.nome_arquivo}</strong><span>{preview.count} movimentações · {date(preview.importacao.periodo_inicio)} a {date(preview.importacao.periodo_fim)}</span></div>
           <span className="finance-count">Em conferência</span>
@@ -121,15 +123,17 @@ export default function BankStatementImport() {
           ) : (
             <>
               <p className="finance-help">Revise as movimentações acima. Ao confirmar, elas serão registradas na conta selecionada e passarão a compor os saldos e relatórios financeiros.</p>
+              <label className="statement-human-review"><input type="checkbox" checked={humanReviewConfirmed} onChange={e => setHumanReviewConfirmed(e.target.checked)} /> Declaro que conferi as informações deste extrato com o arquivo original e verifiquei datas, descrições, valores, saldos e possíveis duplicidades.</label>
               <button
                 type="button"
                 className="finance-confirm-button"
                 onClick={() => void confirmImport()}
-                disabled={confirming || !preview.fileArchived || !accountId || preview.conciliacao?.consistent === false}
+                disabled={confirming || !preview.fileArchived || !accountId || !humanReviewConfirmed || preview.conciliacao?.consistent === false}
               >
                 {confirming ? "Confirmando…" : "Confirmar extrato e lançar movimentações"}
               </button>
               {!accountId && <p className="statement-warning">Selecione uma conta bancária para habilitar a confirmação.</p>}
+              {!humanReviewConfirmed && <p className="statement-warning">Marque a confirmação de revisão humana para habilitar o lançamento.</p>}
             </>
           )}
         </div>
