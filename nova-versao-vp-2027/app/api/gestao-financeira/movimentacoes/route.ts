@@ -99,7 +99,8 @@ export async function PATCH(request: NextRequest) {
       if (current.origem !== "manual" && (b.data_movimento || b.tipo || b.valor !== undefined)) return NextResponse.json({ error: "Data, tipo e valor de lançamentos importados são preservados conforme o extrato original. Edite apenas a classificação." }, { status: 409 });
       const finalidade = clean(b.finalidade);
       if (!finalidade) return NextResponse.json({ error: "A finalidade não pode ficar vazia." }, { status: 400 });
-      patch.finalidade = finalidade;\n      patch.status_identificacao = "identificada";
+      patch.finalidade = finalidade;
+      patch.status_identificacao = "identificada";
       patch.categoria_id = clean(b.categoria_id) || null;
       patch.projeto_atividade = clean(b.projeto_atividade) || null;
       patch.observacoes = clean(b.observacoes) || null;
