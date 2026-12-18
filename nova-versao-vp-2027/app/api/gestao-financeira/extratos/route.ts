@@ -157,9 +157,9 @@ async function parsePdf(buffer: Buffer): Promise<ParsedPdfResult> {
     // Keep these values separate from individual transactions.
     for (const row of rows) {
       const rowText = row.items.map((item) => item.text).join(" ");
-      if (!/saldo\\s+ao\\s+final\\s+do\\s+dia/i.test(rowText)) continue;
+      if (!/saldo\s+ao\s+final\s+do\s+dia/i.test(rowText)) continue;
       const date = parseLongDate(rowText);
-      const match = rowText.match(/saldo\\s+ao\\s+final\\s+do\\s+dia\\s*:?\\s*R\\$\\s*([\\d.]+,\\d{2})/i);
+      const match = rowText.match(/saldo\s+ao\s+final\s+do\s+dia\s*:?\s*R\$\s*([\d.]+,\d{2})/i);
       const balance = match ? amountValue(match[1]) : null;
       if (date && balance !== null) dailyBalances.push({ date, balance });
     }
