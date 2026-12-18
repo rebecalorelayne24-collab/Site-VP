@@ -123,7 +123,7 @@ type ParsedPdfResult = {
   reconciliation: { expectedClosing: number | null; statedClosing: number | null; difference: number | null; consistent: boolean | null };
 };
 
-async function fetchWithTransientRetry(url: string, init: RequestInit, provider: string): Promise<Response> {
+async function fetchWithTransientRetry(url: string, init: RequestInit): Promise<Response> {
   const retryableStatuses = new Set([429, 500, 502, 503, 504]);
   for (let attempt = 0; attempt < 3; attempt++) {
     const response = await fetch(url, init);
@@ -252,7 +252,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
         cache: "no-store",
         signal: AbortSignal.timeout(120000),
       };
-  const response = await fetchWithTransientRetry(requestUrl, requestInit, provider);
+  const response = await fetchWithTransientRetry(requestUrl, requestInit);
 
   const responseText = await response.text();
   if (!response.ok) {
