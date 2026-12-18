@@ -405,6 +405,9 @@ export async function PATCH(request: NextRequest) {
       if (Array.isArray(matches) && matches[0]) {
         categoriaId = matches[0].id;
       } else {
+        if (!ctx.allowed("editar")) {
+          return NextResponse.json({ error: "Esta categoria ainda não existe. Peça à Vice-Presidente para cadastrá-la ou ajuste sua permissão de edição." }, { status: 403 });
+        }
         const createdCategory = await db(ctx, "/vp_categorias_financeiras", {
           method: "POST", headers: { Prefer: "return=representation" },
           body: JSON.stringify({ nome: categoriaNome, tipo, ativa: true, ordem: 999 }),
