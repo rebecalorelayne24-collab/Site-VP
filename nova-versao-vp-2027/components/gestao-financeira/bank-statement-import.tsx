@@ -48,13 +48,14 @@ export default function BankStatementImport() {
 
   useEffect(() => { loadAccounts().catch(e => setError(e instanceof Error ? e.message : "Erro ao carregar contas.")); }, []);
 
-  async function readStatement() {
-    if (!file) { setError("Selecione um extrato para continuar."); return; }
+  async function readStatement(reprocess = false) {
+    if (!file) { setError("Selecione novamente o mesmo arquivo para fazer uma nova leitura."); return; }
     setLoading(true); setError(""); setMessage(""); setPreview(null); setHumanReviewConfirmed(false);
     try {
       const form = new FormData();
       form.append("file", file);
       if (accountId) form.append("accountId", accountId);
+      if (reprocess) form.append("reprocess", "true");
       const response = await fetch("/api/gestao-financeira/extratos", { method: "POST", body: form });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Não foi possível ler o extrato.");
@@ -144,7 +145,8 @@ export default function BankStatementImport() {
         <label className="statement-field">Arquivo do extrato
           <input type="file" accept=".pdf,.csv,.ofx,application/pdf,text/csv,application/x-ofx" onChange={e => { setFile(e.target.files?.[0] || null); setPreview(null); }} />
         </label>
-        <button className="finance-confirm-button" onClick={() => void readStatement()} disabled={loading || !file}>{loading ? "Lendo arquivo…" : "Ler extrato"}</button>
+        <button className="finance-confirm-button" onClick={() => void readStatement(false)} disabled={loading || !file}>{loading ? "Lendo arquivo…" : "Ler extrato"}</button>
+        {preview && preview.importacao.status !== "confirmada" && <button type="button" className="finance-secondary-button" onClick={() => void readStatement(true)} disabled={loading || !file} title="Refaz a leitura do mesmo PDF e preserva a classificação já preenchida">{loading ? "Refazendo leitura…" : "Ler novamente o mesmo arquivo"}</button>}
       </div>
       {!accounts.length && <p className="statement-warning">Ainda não há contas bancárias cadastradas. Você pode fazer a leitura agora e vincular a conta depois; o lançamento só poderá ser confirmado após selecionar uma conta.</p>}
       {preview && <>
