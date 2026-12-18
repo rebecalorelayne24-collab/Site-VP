@@ -436,7 +436,11 @@ export async function PATCH(request: NextRequest) {
     });
     return NextResponse.json({ ok: true, linha: Array.isArray(updated) ? updated[0] : null, message: "Movimentação e classificação salvas para conferência." });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível salvar a correção." }, { status: 422 });
+    console.error("[financeiro][extratos][PATCH] Falha ao salvar classificação:", error);
+    return NextResponse.json({
+      error: error instanceof Error ? error.message : "Não foi possível salvar a correção.",
+      stage: "salvar_classificacao",
+    }, { status: 422 });
   }
 }
 
