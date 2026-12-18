@@ -6,6 +6,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type ParsedLine = { date: string; time?: string | null; paymentMethod?: string | null; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; fitId?: string | null };
+type ParsedDailyBalance = { date: string; balance: number };
+type ParsedPdfResult = { lines: ParsedLine[]; dailyBalances: ParsedDailyBalance[] };
 
 async function context() {
   const { data: session } = await auth.getSession();
@@ -103,11 +105,12 @@ function parseOfx(text: string): ParsedLine[] {
   return result;
 }
 
-async function parsePdf(buffer: Buffer): Promise<ParsedLine[]> {
+async function parsePdf(buffer: Buffer): Promise<ParsedPdfResult> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: true });
   const pdf = await task.promise;
   const result: ParsedLine[] = [];
+  const dailyBalances: ParsedDailyBalance[] = [];
   const monthMap: Record<string, string> = {
     janeiro: "01", fevereiro: "02", marco: "03", março: "03", abril: "04",
     maio: "05", junho: "06", julho: "07", agosto: "08", setembro: "09",
@@ -150,6 +153,17 @@ async function parsePdf(buffer: Buffer): Promise<ParsedLine[]> {
       const date = parseLongDate(text);
       return date ? [{ y: row.y, date }] : [];
     });
+    // PicPay prints each daily closing balance in a separate heading row.
+    // Keep these values separate from individual transactions.
+    for (const row of rows) {
+      const rowText = row.items.map((item) => item.text).join(" ");
+      if (!/saldo\\s+ao\\s+final\\s+do\\s+dia/i.test(rowText)) continue;
+      const date = parseLongDate(rowText);
+      const match = rowText.match(/saldo\\s+ao\\s+final\\s+do\\s+dia\\s*:?\\s*R\\$\\s*([\\d.]+,\\d{2})/i);
+      const balance = match ? amountValue(match[1]) : null;
+      if (date && balance !== null) dailyBalances.push({ date, balance });
+    }
+
     const transactionRows = rows.filter((row) =>
       row.items.some((item) => item.x < 95 && /^\d{2}:\d{2}$/.test(item.text))
     );
@@ -202,7 +216,8 @@ async function parsePdf(buffer: Buffer): Promise<ParsedLine[]> {
     if (allText.length < 40) throw new Error("Este PDF parece ser digitalizado como imagem. A leitura OCR ainda não está habilitada para este arquivo; não vamos importar dados incompletos.");
     throw new Error("Consegui ler o texto do PDF, mas não reconheci com segurança as colunas de data, descrição e valor. Nenhuma movimentação foi importada.");
   }
-  return result;
+  const uniqueBalances = Array.from(new Map(dailyBalances.map((item) => [item.date, item])).values()).sort((a, b) => a.date.localeCompare(b.date));
+  return { lines: result, dailyBalances: uniqueBalances };
 }
 
 export async function GET() {
@@ -241,7 +256,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Este mesmo arquivo já foi enviado anteriormente (" + previous.nome_arquivo + ").", duplicateImportId: previous.id }, { status: 409 });
       }
     }
-    const raw = format === "pdf" ? await parsePdf(buffer) : format === "ofx" ? parseOfx(buffer.toString("latin1")) : parseCsv(buffer.toString("utf8"));
+    const parsedPdf = format === "pdf" ? await parsePdf(buffer) : null;
+    const raw = parsedPdf ? parsedPdf.lines : format === "ofx" ? parseOfx(buffer.toString("latin1")) : parseCsv(buffer.toString("utf8"));
+    const dailyBalances = parsedPdf?.dailyBalances || [];
     if (!raw.length) return NextResponse.json({ error: "Nenhuma movimentação válida foi encontrada no arquivo." }, { status: 422 });
     if (raw.length > 3000) return NextResponse.json({ error: "O extrato contém mais de 3.000 movimentações. Divida o período em arquivos menores." }, { status: 413 });
     const accountId = String(form.get("accountId") || "") || null;
@@ -250,7 +267,7 @@ export async function POST(request: NextRequest) {
     const dates = raw.map(x => x.date).sort();
     const importRows = reusableImport ? null : await db(ctx, "/vp_importacoes_extrato", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({
       conta_id: accountId, nome_arquivo: file.name, mime_type: file.type || null, tamanho_bytes: file.size,
-      periodo_inicio: dates[0], periodo_fim: dates[dates.length - 1], formato: format, status: "em_conferencia",
+      periodo_inicio: dates[0], periodo_fim: dates[dates.length - 1], saldo_final: dailyBalances.length ? dailyBalances[dailyBalances.length - 1].balance : null, formato: format, status: "em_conferencia",
       hash_arquivo: hash, importado_por: ctx.session.user.id,
     }) });
     const imported = reusableImport || (Array.isArray(importRows) ? importRows[0] : importRows);
@@ -263,11 +280,14 @@ export async function POST(request: NextRequest) {
       hash_linha: lineHashes[index], status: "pendente",
     }));
     await db(ctx, "/vp_linhas_extrato", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(lineRows) });
+    if (dailyBalances.length) {
+      await db(ctx, "/vp_saldos_diarios_extrato", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(dailyBalances.map(item => ({ importacao_id: imported.id, data_saldo: item.date, saldo_fechamento: item.balance }))) });
+    }
     await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
       entidade: "vp_importacoes_extrato", entidade_id: imported.id, acao: "extrato_enviado_para_conferencia",
       ator_user_id: ctx.session.user.id, detalhes: { nome_arquivo: file.name, quantidade_linhas: raw.length, hash_arquivo: hash },
     }) });
-    return NextResponse.json({ importacao: imported, linhas: raw.map((line, index) => ({ ...line, id: null, hash: lineHashes[index], possibleDuplicate: false })), count: raw.length, fileArchived: false,
+    return NextResponse.json({ importacao: imported, linhas: raw.map((line, index) => ({ ...line, id: null, hash: lineHashes[index], possibleDuplicate: false })), saldosDiarios: dailyBalances, count: raw.length, fileArchived: false,
       notice: format === "pdf" ? "PDF com texto extraído. Confira cada lançamento antes de confirmar." : "Dados extraídos. Confira cada lançamento antes de confirmar." });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível ler o extrato." }, { status: 422 });
