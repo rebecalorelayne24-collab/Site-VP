@@ -458,13 +458,13 @@ export async function POST(request: NextRequest) {
     if (!format) return NextResponse.json({ error: "Formato não aceito. Envie PDF, CSV ou OFX." }, { status: 400 });
     const buffer = Buffer.from(await file.arrayBuffer());
     const hash = createHash("sha256").update(buffer).digest("hex");
-    const duplicates = await db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,status,drive_file_id&hash_arquivo=eq." + hash + "&limit=1");
-    let reusableImport: { id: string; nome_arquivo: string; status: string; drive_file_id?: string | null } | null = null;
+    const duplicates = await db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,status,drive_file_id,conta_id&hash_arquivo=eq." + hash + "&limit=1");
+    let reusableImport: { id: string; nome_arquivo: string; status: string; drive_file_id?: string | null; conta_id?: string | null } | null = null;
     let skipLineInsert = false;
     let reprocessExistingLines = false;
     const requestedReprocess = form.get("reprocess") === "true";
     if (Array.isArray(duplicates) && duplicates.length) {
-      const previous = duplicates[0] as { id: string; nome_arquivo: string; status: string; drive_file_id?: string | null };
+      const previous = duplicates[0] as { id: string; nome_arquivo: string; status: string; drive_file_id?: string | null; conta_id?: string | null };
       if (previous.status === "confirmada") {
         return NextResponse.json({ error: "Este extrato já foi confirmado. A leitura não pode ser refeita para evitar um segundo lançamento.", duplicateImportId: previous.id }, { status: 409 });
       }
