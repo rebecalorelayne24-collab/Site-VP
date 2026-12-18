@@ -244,7 +244,7 @@ export async function POST(request: NextRequest) {
     if (!format) return NextResponse.json({ error: "Formato não aceito. Envie PDF, CSV ou OFX." }, { status: 400 });
     const buffer = Buffer.from(await file.arrayBuffer());
     const hash = createHash("sha256").update(buffer).digest("hex");
-    const duplicates = await db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,status&hash_arquivo=eq." + hash + "&limit=1");
+    const duplicates = await db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,status,drive_file_id&hash_arquivo=eq." + hash + "&limit=1");
     let reusableImport: { id: string; nome_arquivo: string; status: string } | null = null;
     let skipLineInsert = false;
     if (Array.isArray(duplicates) && duplicates.length) {
@@ -297,6 +297,7 @@ export async function POST(request: NextRequest) {
         fileName: file.name,
         mimeType: file.type || (format === "pdf" ? "application/pdf" : format === "csv" ? "text/csv" : "application/x-ofx"),
         base64: buffer.toString("base64"),
+        fileHash: hash,
         periodStart: dates[0],
         periodEnd: dates[dates.length - 1],
         bankName: String(form.get("bankName") || "Banco não identificado"),
