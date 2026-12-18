@@ -463,9 +463,15 @@ export async function POST(request: NextRequest) {
       identificador_bancario: line.fitId || null, valor: line.amount, tipo: line.type, saldo_apos: line.balance ?? null,
       hash_linha: lineHashes[index], confianca_leitura: typeof (line as any).confidence === "number" ? (line as any).confidence : null, status: "pendente",
     }));
+    let persistedLines: any[] = [];
     if (!skipLineInsert) {
-      await db(ctx, "/vp_linhas_extrato", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(lineRows) });
-    } else if (dailyBalances.length) {
+      persistedLines = await db(ctx, "/vp_linhas_extrato?select=id,data_movimento,horario_movimento,forma_pagamento,descricao_original,valor,tipo,saldo_apos,confianca_leitura,hash_linha,status&order=data_movimento.asc", {
+        method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(lineRows),
+      });
+    } else {
+      persistedLines = await db(ctx, "/vp_linhas_extrato?select=id,data_movimento,horario_movimento,forma_pagamento,descricao_original,valor,tipo,saldo_apos,confianca_leitura,hash_linha,status&importacao_id=eq." + encodeURIComponent(imported.id) + "&order=data_movimento.asc");
+    }
+    if (skipLineInsert && dailyBalances.length) {
       await db(ctx, "/vp_importacoes_extrato?id=eq." + encodeURIComponent(imported.id), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ saldo_final: dailyBalances[dailyBalances.length - 1].balance }) });
     }
     if (dailyBalances.length) {
