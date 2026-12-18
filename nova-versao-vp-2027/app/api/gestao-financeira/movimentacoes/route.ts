@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     const movement = Array.isArray(rows) ? rows[0] : rows;
     await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
       entidade: "vp_movimentacoes", entidade_id: movement.id, acao: "movimentacao_manual_cadastrada",
-      ator_user_id: ctx.session.user.id, detalhes: { tipo, valor, conta_id: accountId, finalidade: purpose },
+      ator_user_id: ctx.session.user.id, detalhes: { tipo: type, valor: Math.round(value * 100) / 100, conta_id: accountId, finalidade: purpose },
     }) });
     return NextResponse.json({ ok: true, movement });
   } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível cadastrar a movimentação." }, { status: 422 }); }
@@ -99,7 +99,7 @@ export async function PATCH(request: NextRequest) {
       if (current.origem !== "manual" && (b.data_movimento || b.tipo || b.valor !== undefined)) return NextResponse.json({ error: "Data, tipo e valor de lançamentos importados são preservados conforme o extrato original. Edite apenas a classificação." }, { status: 409 });
       const finalidade = clean(b.finalidade);
       if (!finalidade) return NextResponse.json({ error: "A finalidade não pode ficar vazia." }, { status: 400 });
-      patch.finalidade = finalidade;
+      patch.finalidade = finalidade;\n      patch.status_identificacao = "identificada";
       patch.categoria_id = clean(b.categoria_id) || null;
       patch.projeto_atividade = clean(b.projeto_atividade) || null;
       patch.observacoes = clean(b.observacoes) || null;
