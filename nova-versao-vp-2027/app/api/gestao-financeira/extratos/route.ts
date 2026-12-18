@@ -420,7 +420,7 @@ export async function PATCH(request: NextRequest) {
       const profiles = await db(ctx, "/vp_perfis?select=user_id,status&user_id=eq." + encodeURIComponent(responsavelUserId) + "&limit=1");
       if (!Array.isArray(profiles) || profiles[0]?.status !== "ativo") return NextResponse.json({ error: "A pessoa responsável selecionada não está ativa." }, { status: 400 });
     }
-    const updated = await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(lineId) + "&importacao_id=eq." + encodeURIComponent(importId), {
+    const updated = await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(lineId) + "&importacao_id=eq." + encodeURIComponent(importId) + "&status=eq.pendente", {
       method: "PATCH", headers: { Prefer: "return=representation" },
       body: JSON.stringify({
         data_movimento: date, descricao_original: description, valor: Math.round(amount * 100) / 100, tipo: type,
@@ -428,6 +428,7 @@ export async function PATCH(request: NextRequest) {
         observacoes_conferencia: observacoes || null, responsavel_user_id: responsavelUserId,
       }),
     });
+    if (!Array.isArray(updated) || !updated.length) throw new Error("O banco não confirmou a gravação. Atualize a página e tente salvar novamente.");
     await db(ctx, "/vp_financeiro_historico", {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ entidade: "vp_linhas_extrato", entidade_id: lineId, acao: "linha_extrato_corrigida", ator_user_id: ctx.session.user.id,
@@ -456,24 +457,29 @@ export async function POST(request: NextRequest) {
     const duplicates = await db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,status,drive_file_id&hash_arquivo=eq." + hash + "&limit=1");
     let reusableImport: { id: string; nome_arquivo: string; status: string; drive_file_id?: string | null } | null = null;
     let skipLineInsert = false;
+    let reprocessExistingLines = false;
+    const requestedReprocess = form.get("reprocess") === "true";
     if (Array.isArray(duplicates) && duplicates.length) {
       const previous = duplicates[0] as { id: string; nome_arquivo: string; status: string; drive_file_id?: string | null };
-      const previousLines = await db(ctx, "/vp_linhas_extrato?select=id&importacao_id=eq." + encodeURIComponent(previous.id) + "&limit=1");
+      if (previous.status === "confirmada") {
+        return NextResponse.json({ error: "Este extrato já foi confirmado. A leitura não pode ser refeita para evitar um segundo lançamento.", duplicateImportId: previous.id }, { status: 409 });
+      }
+      const previousLines = await db(ctx, "/vp_linhas_extrato?select=id,status&importacao_id=eq." + encodeURIComponent(previous.id) + "&order=criado_em.asc,id.asc");
       if (previous.status === "em_conferencia" && Array.isArray(previousLines) && previousLines.length === 0) {
         // Recover an import header left behind when a previous line batch failed.
         reusableImport = previous;
-      } else if (format === "pdf" && previous.status === "em_conferencia") {
-        // Allow a safe PDF re-read to enrich an existing pending import with daily
-        // balances, without inserting the transaction rows a second time.
-        const previousBalances = await db(ctx, "/vp_saldos_diarios_extrato?select=id&importacao_id=eq." + encodeURIComponent(previous.id) + "&limit=1");
-        if (Array.isArray(previousBalances) && previousBalances.length === 0) {
-          reusableImport = previous;
-          skipLineInsert = true;
-        } else {
-          return NextResponse.json({ error: "Este mesmo arquivo já foi enviado anteriormente (" + previous.nome_arquivo + ").", duplicateImportId: previous.id }, { status: 409 });
+      } else if ((previous.status === "em_conferencia" || previous.status === "parcial") && requestedReprocess) {
+        if (!Array.isArray(previousLines) || previousLines.some((line: any) => line.status !== "pendente")) {
+          return NextResponse.json({ error: "Este extrato já possui movimentações vinculadas ou confirmadas. Não é seguro substituir a leitura.", duplicateImportId: previous.id }, { status: 409 });
         }
+        reusableImport = previous;
+        reprocessExistingLines = true;
       } else {
-        return NextResponse.json({ error: "Este mesmo arquivo já foi enviado anteriormente (" + previous.nome_arquivo + ").", duplicateImportId: previous.id }, { status: 409 });
+        return NextResponse.json({
+          error: "Este arquivo já está em conferência. Use “Ler novamente” para refazer a leitura sem criar outra importação nem duplicar lançamentos.",
+          duplicateImportId: previous.id,
+          canReprocess: previous.status === "em_conferencia" || previous.status === "parcial",
+        }, { status: 409 });
       }
     }
     const parsedPdf = format === "pdf" ? await parsePdfWithAI(buffer, file.name) : null;
@@ -543,12 +549,42 @@ export async function POST(request: NextRequest) {
       hash_linha: lineHashes[index], confianca_leitura: typeof (line as any).confidence === "number" ? (line as any).confidence : null, status: "pendente",
     }));
     let persistedLines: any[] = [];
-    if (!skipLineInsert) {
-      persistedLines = await db(ctx, "/vp_linhas_extrato?select=id,data_movimento,horario_movimento,forma_pagamento,descricao_original,valor,tipo,saldo_apos,confianca_leitura,hash_linha,status,finalidade,categoria_id,projeto_atividade,observacoes_conferencia,responsavel_user_id&order=data_movimento.asc", {
+    const lineSelect = "id,data_movimento,horario_movimento,forma_pagamento,descricao_original,valor,tipo,saldo_apos,confianca_leitura,hash_linha,status,finalidade,categoria_id,projeto_atividade,observacoes_conferencia,responsavel_user_id";
+    if (reprocessExistingLines) {
+      const existingLines = await db(ctx, "/vp_linhas_extrato?select=id,status&importacao_id=eq." + encodeURIComponent(imported.id) + "&order=criado_em.asc,id.asc");
+      if (!Array.isArray(existingLines) || existingLines.length !== lineRows.length) {
+        return NextResponse.json({ error: "A nova leitura encontrou uma quantidade diferente de movimentações. Para evitar associar classificações à linha errada, a leitura anterior foi preservada. Confira o PDF e solicite ajuda antes de substituir os dados.", previousCount: Array.isArray(existingLines) ? existingLines.length : 0, newCount: lineRows.length }, { status: 409 });
+      }
+      for (let index = 0; index < existingLines.length; index++) {
+        const existingLine = existingLines[index];
+        await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(existingLine.id) + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&status=eq.pendente", {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            data_movimento: lineRows[index].data_movimento,
+            horario_movimento: lineRows[index].horario_movimento,
+            forma_pagamento: lineRows[index].forma_pagamento,
+            descricao_original: lineRows[index].descricao_original,
+            identificador_bancario: lineRows[index].identificador_bancario,
+            valor: lineRows[index].valor,
+            tipo: lineRows[index].tipo,
+            saldo_apos: lineRows[index].saldo_apos,
+            hash_linha: lineRows[index].hash_linha,
+            confianca_leitura: lineRows[index].confianca_leitura,
+          }),
+        });
+      }
+      persistedLines = await db(ctx, "/vp_linhas_extrato?select=" + lineSelect + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&order=criado_em.asc,id.asc");
+      await db(ctx, "/vp_financeiro_historico", {
+        method: "POST", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ entidade: "vp_importacoes_extrato", entidade_id: imported.id, acao: "extrato_releitura_concluida", ator_user_id: ctx.session.user.id,
+          detalhes: { nome_arquivo: file.name, quantidade_linhas: raw.length, hash_arquivo: hash, classificacoes_preservadas: true } }),
+      });
+    } else if (!skipLineInsert) {
+      persistedLines = await db(ctx, "/vp_linhas_extrato?select=" + lineSelect + "&order=data_movimento.asc", {
         method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(lineRows),
       });
     } else {
-      persistedLines = await db(ctx, "/vp_linhas_extrato?select=id,data_movimento,horario_movimento,forma_pagamento,descricao_original,valor,tipo,saldo_apos,confianca_leitura,hash_linha,status&importacao_id=eq." + encodeURIComponent(imported.id) + "&order=data_movimento.asc");
+      persistedLines = await db(ctx, "/vp_linhas_extrato?select=" + lineSelect + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&order=data_movimento.asc");
     }
     if (skipLineInsert && dailyBalances.length) {
       await db(ctx, "/vp_importacoes_extrato?id=eq." + encodeURIComponent(imported.id), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ saldo_final: dailyBalances[dailyBalances.length - 1].balance }) });
