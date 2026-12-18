@@ -382,7 +382,7 @@ export async function PATCH(request: NextRequest) {
     const projetoAtividade = typeof body.projetoAtividade === "string" ? body.projetoAtividade.trim() : "";
     const observacoes = typeof body.observacoes === "string" ? body.observacoes.trim() : "";
     const responsavelUserId = typeof body.responsavelUserId === "string" && body.responsavelUserId ? body.responsavelUserId : null;
-    const categoriaId = typeof body.categoriaId === "string" && body.categoriaId ? body.categoriaId : null;
+    const categoriaNome = typeof body.categoriaNome === "string" ? body.categoriaNome.trim() : "";
     if (!importId || !lineId) return NextResponse.json({ error: "Importação ou movimentação não identificada." }, { status: 400 });
     if (!date || !description || description.length > 500 || !Number.isFinite(amount) || amount <= 0 || !["receita", "despesa"].includes(type)) {
       return NextResponse.json({ error: "Informe uma data válida, descrição e valor maior que zero." }, { status: 400 });
@@ -398,10 +398,19 @@ export async function PATCH(request: NextRequest) {
     if (finalidade.length > 1000 || projetoAtividade.length > 200 || observacoes.length > 2000) {
       return NextResponse.json({ error: "Revise os limites dos campos de finalidade, projeto e observações." }, { status: 400 });
     }
-    if (categoriaId) {
-      const categories = await db(ctx, "/vp_categorias_financeiras?select=id,tipo,ativa&id=eq." + encodeURIComponent(categoriaId) + "&limit=1");
-      if (!Array.isArray(categories) || !categories[0]?.ativa || (categories[0].tipo !== "ambos" && categories[0].tipo !== type)) {
-        return NextResponse.json({ error: "A categoria selecionada não está ativa ou não corresponde ao tipo da movimentação." }, { status: 400 });
+    let categoriaId: string | null = null;
+    if (categoriaNome) {
+      if (categoriaNome.length > 100) return NextResponse.json({ error: "O nome da categoria deve ter até 100 caracteres." }, { status: 400 });
+      const matches = await db(ctx, "/vp_categorias_financeiras?select=id,nome,tipo,ativa&nome=eq." + encodeURIComponent(categoriaNome) + "&tipo=in.(" + type + ",ambos)&ativa=eq.true&limit=1");
+      if (Array.isArray(matches) && matches[0]) {
+        categoriaId = matches[0].id;
+      } else {
+        const createdCategory = await db(ctx, "/vp_categorias_financeiras", {
+          method: "POST", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ nome: categoriaNome, tipo, ativa: true, ordem: 999 }),
+        });
+        categoriaId = Array.isArray(createdCategory) ? createdCategory[0]?.id || null : null;
+        if (!categoriaId) throw new Error("Não foi possível criar a categoria financeira informada.");
       }
     }
     if (responsavelUserId) {
@@ -419,7 +428,7 @@ export async function PATCH(request: NextRequest) {
     await db(ctx, "/vp_financeiro_historico", {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ entidade: "vp_linhas_extrato", entidade_id: lineId, acao: "linha_extrato_corrigida", ator_user_id: ctx.session.user.id,
-        detalhes: { importacao_id: importId, data_movimento: date, descricao_original: description, valor: Math.round(amount * 100) / 100, tipo: type, finalidade: finalidade || null, categoria_id: categoriaId, projeto_atividade: projetoAtividade || null, observacoes_conferencia: observacoes || null, responsavel_user_id: responsavelUserId } }),
+        detalhes: { importacao_id: importId, data_movimento: date, descricao_original: description, valor: Math.round(amount * 100) / 100, tipo: type, finalidade: finalidade || null, categoria_id: categoriaId, categoria_nome: categoriaNome || null, projeto_atividade: projetoAtividade || null, observacoes_conferencia: observacoes || null, responsavel_user_id: responsavelUserId } }),
     });
     return NextResponse.json({ ok: true, linha: Array.isArray(updated) ? updated[0] : null, message: "Movimentação e classificação salvas para conferência." });
   } catch (error) {
