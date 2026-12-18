@@ -111,7 +111,7 @@ async function parsePdf(buffer: Buffer): Promise<ParsedLine[]> {
   for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
     const page = await pdf.getPage(pageNo);
     const content = await page.getTextContent();
-    text += content.items.map((item: { str?: string }) => item.str || "").join(" ") + "\n";
+    text += content.items.map((item: { str?: string; type?: string }) => typeof item.str === "string" ? item.str : "").join(" ") + "\n";
   }
   if (text.replace(/\s/g, "").length < 40) throw new Error("Este PDF parece ser digitalizado como imagem. A leitura OCR ainda não está habilitada para este arquivo; não vamos importar dados incompletos.");
   const result: ParsedLine[] = [];
