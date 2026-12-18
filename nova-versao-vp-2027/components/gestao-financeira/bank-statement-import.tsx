@@ -40,8 +40,10 @@ export default function BankStatementImport() {
       setPreview(body.pendingImport);
       setHumanReviewConfirmed(false);
       if (body.pendingImport.importacao?.conta_id) setAccountId(body.pendingImport.importacao.conta_id);
+      else if (!accountId && body.accounts?.length) setAccountId(body.accounts[0].id);
+    } else if (!accountId && body.accounts?.length) {
+      setAccountId(body.accounts[0].id);
     }
-    if (!accountId && body.accounts?.length) setAccountId(body.accounts[0].id);
   }
 
   useEffect(() => { loadAccounts().catch(e => setError(e instanceof Error ? e.message : "Erro ao carregar contas.")); }, []);
