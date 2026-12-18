@@ -85,7 +85,11 @@ export default function BankStatementImport() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Não foi possível salvar a correção.");
       const amount = Math.round(Number(editDraft.amount.replace(",", ".")) * 100) / 100;
-      const linhas = preview.linhas.map(item => item.id === line.id ? { ...item, date: editDraft.date, description: editDraft.description.trim(), amount, type: editDraft.type, finalidade: editDraft.finalidade.trim() || null, categoria_id: categories.find(c => c.nome.toLowerCase() === editDraft.categoriaNome.trim().toLowerCase() && (c.tipo === editDraft.type || c.tipo === "ambos"))?.id || null, projeto_atividade: editDraft.projetoAtividade.trim() || null, observacoes_conferencia: editDraft.observacoes.trim() || null, responsavel_user_id: editDraft.responsavelUserId || null } : item);
+      const savedCategoryId = body.linha?.categoria_id || categories.find(c => c.nome.toLowerCase() === editDraft.categoriaNome.trim().toLowerCase() && (c.tipo === editDraft.type || c.tipo === "ambos"))?.id || null;
+      if (savedCategoryId && editDraft.categoriaNome.trim()) {
+        setCategories(previous => previous.some(c => c.id === savedCategoryId) ? previous : [...previous, { id: savedCategoryId, nome: editDraft.categoriaNome.trim(), tipo: editDraft.type }]);
+      }
+      const linhas = preview.linhas.map(item => item.id === line.id ? { ...item, date: editDraft.date, description: editDraft.description.trim(), amount, type: editDraft.type, finalidade: editDraft.finalidade.trim() || null, categoria_id: savedCategoryId, projeto_atividade: editDraft.projetoAtividade.trim() || null, observacoes_conferencia: editDraft.observacoes.trim() || null, responsavel_user_id: editDraft.responsavelUserId || null } : item);
       const credits = linhas.filter(item => item.type === "receita").reduce((sum, item) => sum + item.amount, 0);
       const debits = linhas.filter(item => item.type === "despesa").reduce((sum, item) => sum + item.amount, 0);
       const expectedClosing = preview.saldoInicial == null ? null : Math.round((preview.saldoInicial + credits - debits) * 100) / 100;
