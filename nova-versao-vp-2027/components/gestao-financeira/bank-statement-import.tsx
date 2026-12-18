@@ -18,7 +18,10 @@ export default function BankStatementImport() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const [humanReviewConfirmed, setHumanReviewConfirmed] = useState(false);\n  const [editingLineId, setEditingLineId] = useState<string | null>(null);\n  const [editDraft, setEditDraft] = useState<{ date: string; description: string; amount: string; type: "receita" | "despesa" } | null>(null);\n  const [savingLineId, setSavingLineId] = useState<string | null>(null);
+  const [humanReviewConfirmed, setHumanReviewConfirmed] = useState(false);
+  const [editingLineId, setEditingLineId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{ date: string; description: string; amount: string; type: "receita" | "despesa" } | null>(null);
+  const [savingLineId, setSavingLineId] = useState<string | null>(null);
 
   async function loadAccounts() {
     const response = await fetch("/api/gestao-financeira/extratos", { cache: "no-store" });
