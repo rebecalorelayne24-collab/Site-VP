@@ -486,7 +486,10 @@ export async function POST(request: NextRequest) {
         }, { status: 409 });
       }
     }
-    if (!ctx.allowed("cadastrar") && !(ctx.allowed("editar") && (reprocessExistingLines || reusableImport))) {\n      return NextResponse.json({ error: "Você pode reler uma importação em conferência, mas não tem permissão para iniciar uma nova importação." }, { status: 403 });\n    }\n    const parsedPdf = format === "pdf" ? await parsePdfWithAI(buffer, file.name) : null;
+    if (!ctx.allowed("cadastrar") && !(ctx.allowed("editar") && (reprocessExistingLines || reusableImport))) {
+      return NextResponse.json({ error: "Você pode reler uma importação em conferência, mas não tem permissão para iniciar uma nova importação." }, { status: 403 });
+    }
+    const parsedPdf = format === "pdf" ? await parsePdfWithAI(buffer, file.name) : null;
     const raw = parsedPdf ? parsedPdf.lines : format === "ofx" ? parseOfx(buffer.toString("latin1")) : parseCsv(buffer.toString("utf8"));
     const dailyBalances = parsedPdf?.dailyBalances || [];
     const statementMetadata = parsedPdf?.metadata || null;
