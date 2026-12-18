@@ -1,0 +1,182 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "node:crypto";
+import { auth } from "@/lib/auth/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type ParsedLine = { date: string; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; fitId?: string | null };
+
+async function context() {
+  const { data: session } = await auth.getSession();
+  if (!session?.user) return { response: NextResponse.json({ error: "Sessão expirada." }, { status: 401 }) };
+  const tokenMethod = (auth as unknown as { token: () => Promise<{ data?: { token?: string } | null; error?: unknown }> }).token;
+  const tokenResult = await tokenMethod();
+  const token = tokenResult.data?.token;
+  const apiUrl = process.env.NEON_DATA_API_URL;
+  if (tokenResult.error || !token || !apiUrl) return { response: NextResponse.json({ error: "Não foi possível validar o acesso ao banco." }, { status: 503 }) };
+  const headers = { Authorization: "Bearer " + token };
+  const profileResponse = await fetch(apiUrl + "/vp_perfis?select=status&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
+  const profiles = await profileResponse.json();
+  if (!profileResponse.ok || profiles?.[0]?.status !== "ativo") return { response: NextResponse.json({ error: "Perfil inativo ou não cadastrado." }, { status: 403 }) };
+  const permissionsResponse = await fetch(apiUrl + "/vp_permissoes?select=acao,permitido&modulo=eq.financeiro&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
+  const permissions = await permissionsResponse.json();
+  if (!permissionsResponse.ok) return { response: NextResponse.json({ error: "Não foi possível consultar as permissões." }, { status: 503 }) };
+  const isAdmin = ((session.user as { role?: string }).role || "user") === "admin";
+  const allowed = (action: string) => isAdmin || permissions.some((p: { acao: string; permitido: boolean }) => p.acao === action && p.permitido);
+  return { session, token, apiUrl, allowed };
+}
+
+async function db(ctx: { apiUrl: string; token: string }, path: string, init: RequestInit = {}) {
+  const response = await fetch(ctx.apiUrl + path, { ...init, cache: "no-store", headers: { Authorization: "Bearer " + ctx.token, "Content-Type": "application/json", ...(init.headers || {}) } });
+  const raw = await response.text();
+  if (!response.ok) throw new Error(raw || "Falha ao acessar o banco financeiro.");
+  return raw ? JSON.parse(raw) : null;
+}
+
+function parseDate(value: string): string | null {
+  const v = value.trim();
+  let m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) return m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
+  m = v.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$/);
+  if (m) return (m[3].length === 2 ? "20" + m[3] : m[3]) + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
+  return null;
+}
+
+function amountValue(value: string): number | null {
+  let s = value.trim().replace(/R\$|\s/g, "").replace(/[()]/g, "");
+  if (!s) return null;
+  if (s.includes(",") && s.includes(".")) s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  else if (s.includes(",")) s = s.replace(",", ".");
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+function parseCsv(text: string): ParsedLine[] {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(x => x.trim());
+  if (lines.length < 2) throw new Error("O CSV não contém linhas suficientes para leitura.");
+  const delimiter = [",", ";", "\t"].sort((a, b) => lines[0].split(b).length - lines[0].split(a).length)[0];
+  const split = (line: string) => {
+    const out: string[] = []; let current = ""; let quoted = false;
+    for (let i = 0; i < line.length; i++) { const c = line[i]; if (c === '"') { if (quoted && line[i + 1] === '"') { current += '"'; i++; } else quoted = !quoted; } else if (c === delimiter && !quoted) { out.push(current.trim()); current = ""; } else current += c; }
+    out.push(current.trim()); return out;
+  };
+  const headers = split(lines[0]).map(x => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+  const find = (terms: string[]) => headers.findIndex(h => terms.some(t => h.includes(t)));
+  const dateIdx = find(["data", "date", "dt"]);
+  const descIdx = find(["descricao", "historico", "memo", "description", "lancamento"]);
+  const amountIdx = find(["valor", "amount", "value"]);
+  const creditIdx = find(["credito", "credit", "entrada"]);
+  const debitIdx = find(["debito", "debit", "saida"]);
+  const balanceIdx = find(["saldo", "balance"]);
+  if (dateIdx < 0 || descIdx < 0 || (amountIdx < 0 && creditIdx < 0 && debitIdx < 0)) throw new Error("Não identifiquei as colunas de data, descrição e valor. Confira se o CSV contém cabeçalho.");
+  const result: ParsedLine[] = [];
+  for (const line of lines.slice(1)) {
+    const cells = split(line); const date = parseDate(cells[dateIdx] || ""); const description = cells[descIdx] || "";
+    let amount: number | null = amountIdx >= 0 ? amountValue(cells[amountIdx] || "") : null;
+    let type: "receita" | "despesa" = "receita";
+    if (creditIdx >= 0 || debitIdx >= 0) {
+      const credit = creditIdx >= 0 ? amountValue(cells[creditIdx] || "") : null;
+      const debit = debitIdx >= 0 ? amountValue(cells[debitIdx] || "") : null;
+      if (debit && debit !== 0) { amount = Math.abs(debit); type = "despesa"; } else { amount = credit; type = "receita"; }
+    } else if (amount !== null && amount < 0) type = "despesa";
+    if (!date || !description || amount === null || amount === 0) continue;
+    const balance = balanceIdx >= 0 ? amountValue(cells[balanceIdx] || "") : null;
+    result.push({ date, description, amount: Math.abs(amount), type, balance });
+  }
+  return result;
+}
+
+function parseOfx(text: string): ParsedLine[] {
+  const result: ParsedLine[] = [];
+  const blocks = text.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || [];
+  for (const block of blocks) {
+    const get = (tag: string) => (block.match(new RegExp("<" + tag + ">([^<\\r\\n]+)", "i")) || [])[1]?.trim() || "";
+    const rawDate = get("DTPOSTED").slice(0, 8);
+    const date = rawDate.length === 8 ? rawDate.slice(0,4) + "-" + rawDate.slice(4,6) + "-" + rawDate.slice(6,8) : null;
+    const amount = amountValue(get("TRNAMT"));
+    const description = get("MEMO") || get("NAME") || get("CHECKNUM") || "Movimentação OFX";
+    if (!date || amount === null || amount === 0) continue;
+    result.push({ date, description, amount: Math.abs(amount), type: amount < 0 ? "despesa" : "receita", fitId: get("FITID") || null });
+  }
+  if (!result.length) throw new Error("Não encontrei movimentações no OFX. Verifique se o arquivo é um extrato OFX válido.");
+  return result;
+}
+
+async function parsePdf(buffer: Buffer): Promise<ParsedLine[]> {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: true });
+  const pdf = await task.promise;
+  let text = "";
+  for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+    const page = await pdf.getPage(pageNo);
+    const content = await page.getTextContent();
+    text += content.items.map((item: { str?: string }) => item.str || "").join(" ") + "\n";
+  }
+  if (text.replace(/\s/g, "").length < 40) throw new Error("Este PDF parece ser digitalizado como imagem. A leitura OCR ainda não está habilitada para este arquivo; não vamos importar dados incompletos.");
+  const result: ParsedLine[] = [];
+  const pattern = /(\d{2}[/.]\d{2}[/.]\d{4})\s+(.{3,100}?)\s+(-?\s?R?\$?\s?-?[\d.]+,\d{2})\s*$/gm;
+  for (const match of text.matchAll(pattern)) {
+    const date = parseDate(match[1]); const amount = amountValue(match[3]);
+    if (date && amount !== null && amount !== 0) result.push({ date, description: match[2].trim(), amount: Math.abs(amount), type: amount < 0 ? "despesa" : "receita" });
+  }
+  if (!result.length) throw new Error("Consegui ler o texto do PDF, mas não reconheci com segurança o formato das movimentações. Use CSV/OFX ou aguarde o ajuste do leitor para o banco.");
+  return result;
+}
+
+export async function GET() {
+  const ctx = await context();
+  if ("response" in ctx) return ctx.response;
+  if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Você não tem permissão para visualizar a Gestão Financeira." }, { status: 403 });
+  try {
+    const accounts = await db(ctx, "/vp_contas_bancarias?select=id,nome,banco,agencia,numero_conta,ativa&ativa=eq.true&order=nome.asc");
+    return NextResponse.json({ accounts });
+  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Erro ao carregar contas." }, { status: 502 }); }
+}
+
+export async function POST(request: NextRequest) {
+  const ctx = await context();
+  if ("response" in ctx) return ctx.response;
+  if (!ctx.allowed("cadastrar")) return NextResponse.json({ error: "Você não tem permissão para importar extratos." }, { status: 403 });
+  try {
+    const form = await request.formData();
+    const file = form.get("file");
+    if (!(file instanceof File) || !file.size) return NextResponse.json({ error: "Selecione um arquivo de extrato." }, { status: 400 });
+    if (file.size > 12 * 1024 * 1024) return NextResponse.json({ error: "O arquivo deve ter no máximo 12 MB." }, { status: 400 });
+    const name = file.name.toLowerCase();
+    const format = name.endsWith(".ofx") ? "ofx" : name.endsWith(".csv") ? "csv" : name.endsWith(".pdf") ? "pdf" : null;
+    if (!format) return NextResponse.json({ error: "Formato não aceito. Envie PDF, CSV ou OFX." }, { status: 400 });
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const hash = createHash("sha256").update(buffer).digest("hex");
+    const duplicates = await db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,status&hash_arquivo=eq." + hash + "&limit=1");
+    if (Array.isArray(duplicates) && duplicates.length) return NextResponse.json({ error: "Este mesmo arquivo já foi enviado anteriormente (" + duplicates[0].nome_arquivo + ").", duplicateImportId: duplicates[0].id }, { status: 409 });
+    const raw = format === "pdf" ? await parsePdf(buffer) : format === "ofx" ? parseOfx(buffer.toString("latin1")) : parseCsv(buffer.toString("utf8"));
+    if (!raw.length) return NextResponse.json({ error: "Nenhuma movimentação válida foi encontrada no arquivo." }, { status: 422 });
+    if (raw.length > 3000) return NextResponse.json({ error: "O extrato contém mais de 3.000 movimentações. Divida o período em arquivos menores." }, { status: 413 });
+    const accountId = String(form.get("accountId") || "") || null;
+    const banks = await db(ctx, "/vp_contas_bancarias?select=id&ativa=eq.true" + (accountId ? "&id=eq." + encodeURIComponent(accountId) : ""));
+    if (accountId && (!Array.isArray(banks) || !banks.length)) return NextResponse.json({ error: "A conta selecionada não existe ou está inativa." }, { status: 400 });
+    const dates = raw.map(x => x.date).sort();
+    const importRows = await db(ctx, "/vp_importacoes_extrato", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({
+      conta_id: accountId, nome_arquivo: file.name, mime_type: file.type || null, tamanho_bytes: file.size,
+      periodo_inicio: dates[0], periodo_fim: dates[dates.length - 1], formato: format, status: "em_conferencia",
+      hash_arquivo: hash, importado_por: ctx.session.user.id,
+    }) });
+    const imported = Array.isArray(importRows) ? importRows[0] : importRows;
+    const lineHashes = raw.map(line => createHash("sha256").update([line.date, line.description.toLowerCase().trim(), line.type, line.amount.toFixed(2), line.fitId || ""].join("|")).digest("hex"));
+    const lineRows = raw.map((line, index) => ({
+      importacao_id: imported.id, data_movimento: line.date, descricao_original: line.description,
+      identificador_bancario: line.fitId || null, valor: line.amount, tipo: line.type, saldo_apos: line.balance ?? null,
+      hash_linha: lineHashes[index], status: "pendente",
+    }));
+    await db(ctx, "/vp_linhas_extrato", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(lineRows) });
+    await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
+      entidade: "vp_importacoes_extrato", entidade_id: imported.id, acao: "extrato_enviado_para_conferencia",
+      ator_user_id: ctx.session.user.id, detalhes: { nome_arquivo: file.name, quantidade_linhas: raw.length, hash_arquivo: hash },
+    }) });
+    return NextResponse.json({ importacao: imported, linhas: raw.map((line, index) => ({ ...line, id: null, hash: lineHashes[index], possibleDuplicate: false })), count: raw.length, fileArchived: false,
+      notice: format === "pdf" ? "PDF com texto extraído. Confira cada lançamento antes de confirmar." : "Dados extraídos. Confira cada lançamento antes de confirmar." });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível ler o extrato." }, { status: 422 });
+  }
+}
