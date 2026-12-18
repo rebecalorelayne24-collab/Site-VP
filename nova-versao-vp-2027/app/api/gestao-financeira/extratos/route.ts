@@ -281,7 +281,7 @@ export async function POST(request: NextRequest) {
     }));
     await db(ctx, "/vp_linhas_extrato", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(lineRows) });
     if (dailyBalances.length) {
-      await db(ctx, "/vp_saldos_diarios_extrato", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(dailyBalances.map(item => ({ importacao_id: imported.id, data_saldo: item.date, saldo_fechamento: item.balance }))) });
+      await db(ctx, "/vp_saldos_diarios_extrato?on_conflict=importacao_id,data_saldo", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(dailyBalances.map(item => ({ importacao_id: imported.id, data_saldo: item.date, saldo_fechamento: item.balance }))) });
     }
     await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
       entidade: "vp_importacoes_extrato", entidade_id: imported.id, acao: "extrato_enviado_para_conferencia",
