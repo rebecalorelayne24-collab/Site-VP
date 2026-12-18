@@ -337,8 +337,12 @@ export async function GET() {
   if ("response" in ctx) return ctx.response;
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Você não tem permissão para visualizar a Gestão Financeira." }, { status: 403 });
   try {
-    const accounts = await db(ctx, "/vp_contas_bancarias?select=id,nome,banco,agencia,numero_conta,ativa&ativa=eq.true&order=nome.asc");
-    return NextResponse.json({ accounts });
+    const [accounts, categories, profiles] = await Promise.all([
+      db(ctx, "/vp_contas_bancarias?select=id,nome,banco,agencia,numero_conta,ativa&ativa=eq.true&order=nome.asc"),
+      db(ctx, "/vp_categorias_financeiras?select=id,nome,tipo&ativa=eq.true&order=ordem.asc,nome.asc"),
+      db(ctx, "/vp_perfis?select=user_id,nome_exibicao,cargo&status=eq.ativo&order=nome_exibicao.asc"),
+    ]);
+    return NextResponse.json({ accounts, categories, profiles, currentUserId: ctx.session.user.id });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Erro ao carregar contas." }, { status: 502 }); }
 }
 
@@ -354,6 +358,11 @@ export async function PATCH(request: NextRequest) {
     const description = typeof body.description === "string" ? body.description.trim() : "";
     const amount = Number(body.amount);
     const type = body.type;
+    const finalidade = typeof body.finalidade === "string" ? body.finalidade.trim() : "";
+    const projetoAtividade = typeof body.projetoAtividade === "string" ? body.projetoAtividade.trim() : "";
+    const observacoes = typeof body.observacoes === "string" ? body.observacoes.trim() : "";
+    const responsavelUserId = typeof body.responsavelUserId === "string" && body.responsavelUserId ? body.responsavelUserId : null;
+    const categoriaId = typeof body.categoriaId === "string" && body.categoriaId ? body.categoriaId : null;
     if (!importId || !lineId) return NextResponse.json({ error: "Importação ou movimentação não identificada." }, { status: 400 });
     if (!date || !description || description.length > 500 || !Number.isFinite(amount) || amount <= 0 || !["receita", "despesa"].includes(type)) {
       return NextResponse.json({ error: "Informe uma data válida, descrição e valor maior que zero." }, { status: 400 });
@@ -366,16 +375,33 @@ export async function PATCH(request: NextRequest) {
     if (!Array.isArray(rows) || !rows[0] || rows[0].status !== "pendente") {
       return NextResponse.json({ error: "A movimentação não existe ou já foi vinculada/confirmada." }, { status: 409 });
     }
+    if (finalidade.length > 1000 || projetoAtividade.length > 200 || observacoes.length > 2000) {
+      return NextResponse.json({ error: "Revise os limites dos campos de finalidade, projeto e observações." }, { status: 400 });
+    }
+    if (categoriaId) {
+      const categories = await db(ctx, "/vp_categorias_financeiras?select=id,tipo,ativa&id=eq." + encodeURIComponent(categoriaId) + "&limit=1");
+      if (!Array.isArray(categories) || !categories[0]?.ativa || (categories[0].tipo !== "ambos" && categories[0].tipo !== type)) {
+        return NextResponse.json({ error: "A categoria selecionada não está ativa ou não corresponde ao tipo da movimentação." }, { status: 400 });
+      }
+    }
+    if (responsavelUserId) {
+      const profiles = await db(ctx, "/vp_perfis?select=user_id,status&user_id=eq." + encodeURIComponent(responsavelUserId) + "&limit=1");
+      if (!Array.isArray(profiles) || profiles[0]?.status !== "ativo") return NextResponse.json({ error: "A pessoa responsável selecionada não está ativa." }, { status: 400 });
+    }
     const updated = await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(lineId) + "&importacao_id=eq." + encodeURIComponent(importId), {
       method: "PATCH", headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ data_movimento: date, descricao_original: description, valor: Math.round(amount * 100) / 100, tipo: type }),
+      body: JSON.stringify({
+        data_movimento: date, descricao_original: description, valor: Math.round(amount * 100) / 100, tipo: type,
+        finalidade: finalidade || null, categoria_id: categoriaId, projeto_atividade: projetoAtividade || null,
+        observacoes_conferencia: observacoes || null, responsavel_user_id: responsavelUserId,
+      }),
     });
     await db(ctx, "/vp_financeiro_historico", {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ entidade: "vp_linhas_extrato", entidade_id: lineId, acao: "linha_extrato_corrigida", ator_user_id: ctx.session.user.id,
-        detalhes: { importacao_id: importId, data_movimento: date, descricao_original: description, valor: Math.round(amount * 100) / 100, tipo: type } }),
+        detalhes: { importacao_id: importId, data_movimento: date, descricao_original: description, valor: Math.round(amount * 100) / 100, tipo: type, finalidade: finalidade || null, categoria_id: categoriaId, projeto_atividade: projetoAtividade || null, observacoes_conferencia: observacoes || null, responsavel_user_id: responsavelUserId } }),
     });
-    return NextResponse.json({ ok: true, linha: Array.isArray(updated) ? updated[0] : null, message: "Movimentação corrigida e salva para conferência." });
+    return NextResponse.json({ ok: true, linha: Array.isArray(updated) ? updated[0] : null, message: "Movimentação e classificação salvas para conferência." });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível salvar a correção." }, { status: 422 });
   }
