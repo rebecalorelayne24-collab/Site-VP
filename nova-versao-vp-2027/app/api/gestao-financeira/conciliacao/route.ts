@@ -58,7 +58,7 @@ export async function GET() {
         .sort((a: any, b: any) => a.differenceDays - b.differenceDays);
       return { line, importacao: imported, candidates };
     });
-    return NextResponse.json({ suggestions, pendingLines: suggestions.length, canReconcile: ctx.allowed("editar") || ctx.allowed("cadastrar") });
+    return NextResponse.json({ suggestions, pendingLines: suggestions.length, canReconcile: ctx.allowed("editar") || ctx.allowed("conciliar") });
   } catch (e) {
     console.error("[financeiro][conciliacao] Falha ao carregar sugestões:", e);
     return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível carregar sugestões de conciliação." }, { status: 502 });
@@ -68,7 +68,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const ctx = await context();
   if ("response" in ctx) return ctx.response;
-  if (!ctx.allowed("editar") && !ctx.allowed("cadastrar")) return NextResponse.json({ error: "Você não tem permissão para confirmar conciliações." }, { status: 403 });
+  if (!ctx.allowed("editar") && !ctx.allowed("conciliar")) return NextResponse.json({ error: "Você não tem permissão para confirmar conciliações." }, { status: 403 });
   try {
     const body = await request.json();
     const lineId = typeof body.lineId === "string" ? body.lineId : "";
