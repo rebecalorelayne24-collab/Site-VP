@@ -1,0 +1,153 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Account = { id: string; nome: string; banco: string; ativa: boolean };
+type Category = { id: string; nome: string; tipo: string };
+type Profile = { user_id: string; nome_exibicao: string | null; cargo: string };
+type Movement = {
+  id: string; conta_id: string; data_movimento: string; descricao_bancaria: string | null;
+  finalidade: string | null; tipo: "receita" | "despesa"; valor: number | string;
+  categoria_id: string | null; projeto_atividade: string | null; observacoes: string | null;
+  status_identificacao: string; status: string; origem: string; responsavel_user_id: string | null;
+  criado_em: string; vp_contas_bancarias?: { nome: string; banco: string };
+  vp_categorias_financeiras?: { nome: string };
+};
+type Data = { movements: Movement[]; accounts: Account[]; categories: Category[]; profiles: Profile[]; canCreate: boolean; canEdit: boolean };
+const money = (v: number | string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v || 0));
+const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
+const blank = () => ({ conta_id: "", data_movimento: new Date().toISOString().slice(0,10), descricao_bancaria: "", finalidade: "", tipo: "despesa", valor: "", categoria_id: "", projeto_atividade: "", observacoes: "", responsavel_user_id: "" });
+
+export default function FinancialMovements() {
+  const [data, setData] = useState<Data | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [draft, setDraft] = useState(blank());
+  const [editing, setEditing] = useState<Movement | null>(null);
+  const [filters, setFilters] = useState({ inicio: "", fim: "", conta: "", tipo: "", status: "" });
+
+  async function load() {
+    setLoading(true); setError("");
+    try {
+      const params = new URLSearchParams();
+      Object.entries(filters).forEach(([k,v]) => { if (v) params.set(k,v); });
+      const r = await fetch("/api/gestao-financeira/movimentacoes?" + params.toString(), { cache: "no-store" });
+      const b = await r.json(); if (!r.ok) throw new Error(b.error || "Não foi possível carregar as movimentações.");
+      setData(b);
+    } catch(e) { setError(e instanceof Error ? e.message : "Erro ao carregar movimentações."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void load(); }, [filters.inicio, filters.fim, filters.conta, filters.tipo, filters.status]);
+
+  const totals = useMemo(() => {
+    const active = (data?.movements || []).filter(m => m.status === "confirmada");
+    return {
+      income: active.filter(m => m.tipo === "receita").reduce((s,m)=>s+Number(m.valor),0),
+      expense: active.filter(m => m.tipo === "despesa").reduce((s,m)=>s+Number(m.valor),0),
+      pending: (data?.movements || []).filter(m => m.status_identificacao === "aguardando_identificacao" && m.status === "confirmada").length,
+    };
+  }, [data]);
+
+  async function create() {
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const r = await fetch("/api/gestao-financeira/movimentacoes", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(draft) });
+      const b = await r.json(); if (!r.ok) throw new Error(b.error || "Não foi possível registrar.");
+      setMessage("Movimentação registrada e incluída no histórico financeiro.");
+      setDraft(blank()); setShowForm(false); await load();
+    } catch(e) { setError(e instanceof Error ? e.message : "Erro ao registrar movimentação."); }
+    finally { setSaving(false); }
+  }
+
+  async function saveEdit() {
+    if (!editing) return;
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const body = { id: editing.id, finalidade: editing.finalidade, categoria_id: editing.categoria_id, projeto_atividade: editing.projeto_atividade, observacoes: editing.observacoes, responsavel_user_id: editing.responsavel_user_id,
+        ...(editing.origem === "manual" ? { data_movimento: editing.data_movimento, tipo: editing.tipo, valor: Number(editing.valor), descricao_bancaria: editing.descricao_bancaria } : {}) };
+      const r = await fetch("/api/gestao-financeira/movimentacoes", { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
+      const b = await r.json(); if (!r.ok) throw new Error(b.error || "Não foi possível salvar.");
+      setMessage("Alterações salvas e registradas no histórico."); setEditing(null); await load();
+    } catch(e) { setError(e instanceof Error ? e.message : "Erro ao salvar."); }
+    finally { setSaving(false); }
+  }
+
+  async function reverse(item: Movement) {
+    if (!window.confirm("Confirma o estorno desta movimentação? Ela não será apagada; ficará marcada como estornada e deixará de compor os resultados financeiros.")) return;
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const r = await fetch("/api/gestao-financeira/movimentacoes", { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:item.id,acao:"estornar"}) });
+      const b = await r.json(); if (!r.ok) throw new Error(b.error || "Não foi possível estornar.");
+      setMessage("Movimentação estornada. O registro original foi preservado."); await load();
+    } catch(e) { setError(e instanceof Error ? e.message : "Erro ao estornar."); }
+    finally { setSaving(false); }
+  }
+
+  const categoryOptions = (type: string) => (data?.categories || []).filter(c => c.tipo === type || c.tipo === "ambos");
+  const personName = (id: string | null) => data?.profiles.find(p=>p.user_id===id)?.nome_exibicao || data?.profiles.find(p=>p.user_id===id)?.cargo || "Não definido";
+
+  return <section className="finance-panel movements-panel">
+    <div className="finance-panel-heading"><div><span className="eyebrow">CONTROLE FINANCEIRO</span><h2>Movimentações financeiras</h2></div><button className="finance-confirm-button" onClick={()=>{setDraft(blank());setShowForm(!showForm);setEditing(null);}} disabled={!data?.canCreate}>{showForm ? "Fechar cadastro" : "+ Nova movimentação"}</button></div>
+    <p className="finance-help">Centralize as entradas e saídas confirmadas de todas as contas. Os lançamentos importados preservam a data, o valor e a descrição do extrato original.</p>
+    {error && <div className="finance-alert error">{error}</div>}{message && <div className="finance-alert success">{message}</div>}
+    <div className="finance-summary">
+      <div><span>Receitas no filtro</span><strong className="statement-credit">{money(totals.income)}</strong></div>
+      <div><span>Despesas no filtro</span><strong className="statement-debit">{money(totals.expense)}</strong></div>
+      <div><span>Resultado no filtro</span><strong>{money(totals.income-totals.expense)}</strong></div>
+      <div><span>Aguardando identificação</span><strong>{totals.pending}</strong></div>
+    </div>
+    {showForm && <div className="finance-panel finance-confirm-panel">
+      <div className="finance-panel-heading"><div><span className="eyebrow">NOVO LANÇAMENTO</span><h3>Cadastrar movimentação manual</h3></div></div>
+      <div className="account-form">
+        <label>Conta bancária<select value={draft.conta_id} onChange={e=>setDraft({...draft,conta_id:e.target.value})}><option value="">Selecione uma conta</option>{data?.accounts.filter(a=>a.ativa).map(a=><option key={a.id} value={a.id}>{a.nome} · {a.banco}</option>)}</select></label>
+        <label>Data<input type="date" value={draft.data_movimento} onChange={e=>setDraft({...draft,data_movimento:e.target.value})}/></label>
+        <label>Tipo<select value={draft.tipo} onChange={e=>setDraft({...draft,tipo:e.target.value,categoria_id:""})}><option value="despesa">Saída / despesa</option><option value="receita">Entrada / receita</option></select></label>
+        <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={draft.valor} onChange={e=>setDraft({...draft,valor:e.target.value})} placeholder="0,00"/></label>
+        <label className="movement-wide">Descrição original / referência<input value={draft.descricao_bancaria} onChange={e=>setDraft({...draft,descricao_bancaria:e.target.value})} placeholder="Identificação do lançamento"/></label>
+        <label className="movement-wide">Finalidade (obrigatória)<input value={draft.finalidade} onChange={e=>setDraft({...draft,finalidade:e.target.value})} placeholder="O que foi pago ou recebido?"/></label>
+        <label>Categoria<select value={draft.categoria_id} onChange={e=>setDraft({...draft,categoria_id:e.target.value})}><option value="">Sem categoria</option>{categoryOptions(draft.tipo).map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+        <label>Projeto / atividade<input value={draft.projeto_atividade} onChange={e=>setDraft({...draft,projeto_atividade:e.target.value})}/></label>
+        <label>Responsável<select value={draft.responsavel_user_id} onChange={e=>setDraft({...draft,responsavel_user_id:e.target.value})}><option value="">Selecionar responsável</option>{data?.profiles.map(p=><option key={p.user_id} value={p.user_id}>{p.nome_exibicao || p.cargo}</option>)}</select></label>
+        <label className="movement-wide">Observações<textarea rows={2} value={draft.observacoes} onChange={e=>setDraft({...draft,observacoes:e.target.value})}/></label>
+      </div>
+      <div className="finance-confirm-footer"><span>O lançamento será confirmado imediatamente e entrará nos resultados financeiros.</span><button onClick={()=>void create()} disabled={saving}>{saving?"Registrando…":"Registrar movimentação"}</button></div>
+    </div>}
+    <div className="statement-upload-grid movement-filters">
+      <label className="statement-field">De<input type="date" value={filters.inicio} onChange={e=>setFilters({...filters,inicio:e.target.value})}/></label>
+      <label className="statement-field">Até<input type="date" value={filters.fim} onChange={e=>setFilters({...filters,fim:e.target.value})}/></label>
+      <label className="statement-field">Conta<select value={filters.conta} onChange={e=>setFilters({...filters,conta:e.target.value})}><option value="">Todas as contas</option>{data?.accounts.map(a=><option key={a.id} value={a.id}>{a.nome}</option>)}</select></label>
+      <label className="statement-field">Tipo<select value={filters.tipo} onChange={e=>setFilters({...filters,tipo:e.target.value})}><option value="">Entradas e saídas</option><option value="receita">Entradas</option><option value="despesa">Saídas</option></select></label>
+      <label className="statement-field">Situação<select value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="">Todas</option><option value="confirmada">Confirmadas</option><option value="rascunho">Rascunhos</option><option value="estornada">Estornadas</option></select></label>
+    </div>
+    {loading ? <div className="finance-empty">Carregando movimentações…</div> : !data?.movements.length ? <div className="finance-empty">Nenhuma movimentação encontrada para os filtros selecionados.</div> : <div className="statement-table-wrap"><table className="statement-table movement-table"><thead><tr><th>Data</th><th>Conta</th><th>Finalidade / descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th><th>Responsável</th><th>Status</th><th>Ações</th></tr></thead><tbody>{data.movements.map(item=><tr key={item.id}>
+      <td>{date(item.data_movimento)}</td><td>{item.vp_contas_bancarias?.nome || data.accounts.find(a=>a.id===item.conta_id)?.nome || "Conta"}</td>
+      <td><strong>{item.finalidade || "Aguardando identificação"}</strong>{item.descricao_bancaria && <small className="movement-description">{item.descricao_bancaria}</small>}{item.projeto_atividade && <small className="movement-description">Projeto: {item.projeto_atividade}</small>}</td>
+      <td>{data.categories.find(c=>c.id===item.categoria_id)?.nome || item.vp_categorias_financeiras?.nome || "Sem categoria"}</td>
+      <td>{item.tipo==="receita"?"Entrada":"Saída"}</td><td className={item.tipo==="receita"?"statement-credit":"statement-debit"}>{money(item.valor)}</td><td>{personName(item.responsavel_user_id)}</td>
+      <td><span className={item.status==="confirmada"?"account-active":item.status==="estornada"?"account-inactive":"finance-count"}>{item.status==="confirmada"?"Confirmada":item.status==="estornada"?"Estornada":"Rascunho"}</span></td>
+      <td><div className="movement-actions"><button type="button" className="admin-refresh" disabled={!data.canEdit || item.status==="estornada"} onClick={()=>setEditing({...item})}>Editar</button>{item.status==="confirmada" && <button type="button" className="admin-refresh" disabled={!data.canEdit || saving} onClick={()=>void reverse(item)}>Estornar</button>}</div></td>
+    </tr>)}</tbody></table></div>}
+    {editing && <div className="finance-panel finance-confirm-panel">
+      <div className="finance-panel-heading"><div><span className="eyebrow">REVISÃO DO LANÇAMENTO</span><h3>Editar movimentação</h3></div><button className="admin-refresh" onClick={()=>setEditing(null)}>Fechar</button></div>
+      <div className="account-form">
+        {editing.origem==="manual" && <>
+          <label>Data<input type="date" value={editing.data_movimento} onChange={e=>setEditing({...editing,data_movimento:e.target.value})}/></label>
+          <label>Tipo<select value={editing.tipo} onChange={e=>setEditing({...editing,tipo:e.target.value as "receita"|"despesa",categoria_id:null})}><option value="receita">Entrada</option><option value="despesa">Saída</option></select></label>
+          <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={String(editing.valor)} onChange={e=>setEditing({...editing,valor:e.target.value})}/></label>
+          <label>Descrição original<input value={editing.descricao_bancaria || ""} onChange={e=>setEditing({...editing,descricao_bancaria:e.target.value})}/></label>
+        </>}
+        <label className="movement-wide">Finalidade<input value={editing.finalidade || ""} onChange={e=>setEditing({...editing,finalidade:e.target.value})}/></label>
+        <label>Categoria<select value={editing.categoria_id || ""} onChange={e=>setEditing({...editing,categoria_id:e.target.value || null})}><option value="">Sem categoria</option>{categoryOptions(editing.tipo).map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+        <label>Projeto / atividade<input value={editing.projeto_atividade || ""} onChange={e=>setEditing({...editing,projeto_atividade:e.target.value})}/></label>
+        <label>Responsável<select value={editing.responsavel_user_id || ""} onChange={e=>setEditing({...editing,responsavel_user_id:e.target.value || null})}><option value="">Não definido</option>{data?.profiles.map(p=><option key={p.user_id} value={p.user_id}>{p.nome_exibicao || p.cargo}</option>)}</select></label>
+        <label className="movement-wide">Observações<textarea rows={2} value={editing.observacoes || ""} onChange={e=>setEditing({...editing,observacoes:e.target.value})}/></label>
+      </div>
+      {editing.origem!=="manual" && <p className="finance-help">Este lançamento veio de {editing.origem}. Data, valor e descrição original ficam protegidos para manter a fidelidade ao registro de origem.</p>}
+      <div className="finance-confirm-footer"><span>As alterações serão incluídas no histórico de auditoria.</span><button onClick={()=>void saveEdit()} disabled={saving}>{saving?"Salvando…":"Salvar alterações"}</button></div>
+    </div>}
+    <p className="finance-footnote">A lista apresenta até 500 movimentações por consulta. Estornos preservam o registro e o histórico; não apagam lançamentos bancários.</p>
+  </section>;
+}
