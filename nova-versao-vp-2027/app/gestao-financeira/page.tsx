@@ -3,6 +3,7 @@ import SalesReconciliation from "@/components/gestao-financeira/sales-reconcilia
 import BankStatementImport from "@/components/gestao-financeira/bank-statement-import";
 import BankAccountsManager from "@/components/gestao-financeira/bank-accounts-manager";
 import FinancialMovements from "@/components/gestao-financeira/financial-movements";
+import FinancialReconciliation from "@/components/gestao-financeira/financial-reconciliation";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function GestaoFinanceiraPage() {
           <div className="crumb"><a href="/">Vice-Presidência</a> <span>/</span> Gestão Financeira</div>
           <a className="finance-back" href="/">Voltar ao início</a>
         </header>
-        <div className="content"><BankAccountsManager /><FinancialMovements /><BankStatementImport /><SalesReconciliation /></div>
+        <div className="content"><BankAccountsManager /><FinancialMovements /><FinancialReconciliation /><BankStatementImport /><SalesReconciliation /></div>
       </section>
     </main>
   );
