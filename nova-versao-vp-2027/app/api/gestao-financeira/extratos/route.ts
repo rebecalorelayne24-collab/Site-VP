@@ -213,7 +213,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
     .flatMap((item: any) => item.content || [])
     .filter((item: any) => item.type === "output_text" && typeof item.text === "string")
     .map((item: any) => item.text)
-    .join("\n");
+    .join("\n") || payload.output_text || "";
   if (!outputText) throw new Error("A IA não retornou dados estruturados para este extrato.");
   const parsed = JSON.parse(outputText);
 
@@ -245,7 +245,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
   const metadata: StatementMetadata = {
     bankName: typeof parsed.bank_name === "string" ? parsed.bank_name : null,
     agency: typeof parsed.agency === "string" ? parsed.agency : null,
-    account: typeof parsed.account === "string" ? parsed.account : null,
+    account: typeof parsed.account === "string" ? (parsed.account.replace(/\D/g, "").length > 4 ? "••••" + parsed.account.replace(/\D/g, "").slice(-4) : parsed.account) : null,
     periodStart: typeof parsed.period_start === "string" ? parseDate(parsed.period_start) : null,
     periodEnd: typeof parsed.period_end === "string" ? parseDate(parsed.period_end) : null,
     openingBalance: parsed.opening_balance === null ? null : Number(parsed.opening_balance),
@@ -262,7 +262,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
   if (consistent === false) warnings.unshift("A soma do saldo inicial com as entradas e saídas não confere com o saldo final informado. Revise o extrato antes de confirmar.");
   if (lines.some(x => x.confidence < 0.85)) warnings.push("Há movimentações com confiança de leitura abaixo de 85%. Confira essas linhas com atenção.");
   if (Number(parsed.document_confidence) < 0.85) warnings.push("A confiança geral da leitura está abaixo de 85%. Confira o documento inteiro.");
-  if (!metadata.openingBalance || metadata.closingBalance === null) warnings.push("O saldo inicial ou final não foi identificado com segurança; a conciliação matemática ficou incompleta.");
+  if (metadata.openingBalance === null || metadata.closingBalance === null) warnings.push("O saldo inicial ou final não foi identificado com segurança; a conciliação matemática ficou incompleta.");
 
   return {
     lines,
