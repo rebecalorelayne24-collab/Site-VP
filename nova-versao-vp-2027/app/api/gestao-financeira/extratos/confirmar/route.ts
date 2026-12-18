@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     if (!importId) return NextResponse.json({ error: "Importação não identificada." }, { status: 400 });
     if (!accountId) return NextResponse.json({ error: "Selecione a conta bancária antes de confirmar." }, { status: 400 });
 
-    const imports = await db(ctx, "/vp_importacoes_extrato?select=id,status,conta_id,nome_arquivo,drive_file_id&id=eq." + encodeURIComponent(importId) + "&limit=1");
+    const imports = await db(ctx, "/vp_importacoes_extrato?select=id,status,conta_id,nome_arquivo,drive_file_id,saldo_inicial,saldo_final&id=eq." + encodeURIComponent(importId) + "&limit=1");
     const imported = Array.isArray(imports) ? imports[0] : null;
     if (!imported) return NextResponse.json({ error: "Importação não encontrada." }, { status: 404 });
     if (imported.status === "confirmada") return NextResponse.json({ ok: true, alreadyConfirmed: true, message: "Este extrato já foi confirmado." });
@@ -58,6 +58,17 @@ export async function POST(request: NextRequest) {
 
     const lines = await db(ctx, "/vp_linhas_extrato?select=id,data_movimento,descricao_original,valor,tipo,finalidade,categoria_id,projeto_atividade,status,movimentacao_id&importacao_id=eq." + encodeURIComponent(importId) + "&order=data_movimento.asc");
     if (!Array.isArray(lines) || !lines.length) return NextResponse.json({ error: "Não há movimentações para confirmar neste extrato." }, { status: 422 });
+
+    const openingBalance = imported.saldo_inicial === null || imported.saldo_inicial === undefined ? null : Number(imported.saldo_inicial);
+    const closingBalance = imported.saldo_final === null || imported.saldo_final === undefined ? null : Number(imported.saldo_final);
+    if (openingBalance !== null && closingBalance !== null) {
+      const credits = lines.filter((line: any) => line.tipo === "receita").reduce((sum: number, line: any) => sum + Number(line.valor || 0), 0);
+      const debits = lines.filter((line: any) => line.tipo === "despesa").reduce((sum: number, line: any) => sum + Number(line.valor || 0), 0);
+      const calculated = Math.round((openingBalance + credits - debits) * 100) / 100;
+      if (Math.abs(calculated - closingBalance) > 0.02) {
+        return NextResponse.json({ error: "A conferência financeira não fechou: saldo inicial + entradas − saídas = R$ " + calculated.toFixed(2) + ", mas o extrato informa R$ " + closingBalance.toFixed(2) + ". Revise as movimentações antes de confirmar." }, { status: 409 });
+      }
+    }
 
     const existing = await db(ctx, "/vp_movimentacoes?select=id,linha_extrato_id&importacao_id=eq." + encodeURIComponent(importId));
     const existingByLine = new Map<string, string>((Array.isArray(existing) ? existing : []).filter((row: { id: string; linha_extrato_id: string | null }) => !!row.linha_extrato_id).map((row: { id: string; linha_extrato_id: string | null }) => [row.linha_extrato_id as string, row.id]));
