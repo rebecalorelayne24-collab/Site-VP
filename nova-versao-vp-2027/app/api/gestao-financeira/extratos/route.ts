@@ -282,6 +282,43 @@ export async function POST(request: NextRequest) {
       hash_arquivo: hash, importado_por: ctx.session.user.id,
     }) });
     const imported = reusableImport || (Array.isArray(importRows) ? importRows[0] : importRows);
+    // Arquiva o extrato original antes de permitir a conferência/importação.
+    // Se o Drive falhar, interrompe o processo e não grava as linhas.
+    const driveUrl = process.env.GOOGLE_APPS_SCRIPT_URL;
+    const driveSecret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
+    if (!driveUrl || !driveSecret) throw new Error("Integração com Google Drive não configurada. O extrato não foi importado.");
+    if (file.size > 8 * 1024 * 1024) throw new Error("Para arquivar com segurança no Google Drive, o extrato deve ter no máximo 8 MB.");
+    const driveResponse = await fetch(driveUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "uploadStatement",
+        secret: driveSecret,
+        fileName: file.name,
+        mimeType: file.type || (format === "pdf" ? "application/pdf" : format === "csv" ? "text/csv" : "application/x-ofx"),
+        base64: buffer.toString("base64"),
+        periodStart: dates[0],
+        periodEnd: dates[dates.length - 1],
+        bankName: String(form.get("bankName") || "Banco não identificado"),
+        accountName: String(form.get("accountName") || "Conta não identificada"),
+      }),
+      cache: "no-store",
+    });
+    const driveText = await driveResponse.text();
+    let driveResult: { ok?: boolean; error?: string; fileId?: string; webViewLink?: string; folderId?: string } = {};
+    try { driveResult = JSON.parse(driveText); } catch { throw new Error("O Google Drive retornou uma resposta inválida. O extrato não foi importado."); }
+    if (!driveResponse.ok || !driveResult.ok || !driveResult.fileId) {
+      throw new Error("Não foi possível arquivar o extrato original no Google Drive: " + (driveResult.error || "falha na integração."));
+    }
+    await db(ctx, "/vp_importacoes_extrato?id=eq." + encodeURIComponent(imported.id), {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        drive_file_id: driveResult.fileId,
+        drive_web_view_link: driveResult.webViewLink || null,
+        drive_folder_id: driveResult.folderId || null,
+        arquivo_arquivado_em: new Date().toISOString(),
+      }),
+    });
     // Include the row position so two genuinely identical transactions in one
     // statement remain separate entries instead of violating the per-import unique key.
     const lineHashes = raw.map((line, index) => createHash("sha256").update([line.date, line.description.toLowerCase().trim(), line.type, line.amount.toFixed(2), line.fitId || "", String(index)].join("|")).digest("hex"));
@@ -302,7 +339,7 @@ export async function POST(request: NextRequest) {
       entidade: "vp_importacoes_extrato", entidade_id: imported.id, acao: "extrato_enviado_para_conferencia",
       ator_user_id: ctx.session.user.id, detalhes: { nome_arquivo: file.name, quantidade_linhas: raw.length, hash_arquivo: hash },
     }) });
-    return NextResponse.json({ importacao: imported, linhas: raw.map((line, index) => ({ ...line, id: null, hash: lineHashes[index], possibleDuplicate: false })), saldosDiarios: dailyBalances, count: raw.length, fileArchived: false,
+    return NextResponse.json({ importacao: imported, linhas: raw.map((line, index) => ({ ...line, id: null, hash: lineHashes[index], possibleDuplicate: false })), saldosDiarios: dailyBalances, count: raw.length, fileArchived: true, driveFileUrl: driveResult.webViewLink || null,
       notice: format === "pdf" ? "PDF com texto extraído. Confira cada lançamento antes de confirmar." : "Dados extraídos. Confira cada lançamento antes de confirmar." });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível ler o extrato." }, { status: 422 });
