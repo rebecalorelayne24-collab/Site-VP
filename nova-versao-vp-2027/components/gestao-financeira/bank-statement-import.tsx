@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 type Account = { id: string; nome: string; banco: string; agencia: string | null; numero_conta: string | null };
 type PreviewLine = { date: string; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; hash: string; possibleDuplicate: boolean };
-type Preview = { importacao: { id: string; nome_arquivo: string; periodo_inicio: string; periodo_fim: string }; linhas: PreviewLine[]; saldosDiarios: { date: string; balance: number }[]; count: number; fileArchived: boolean; notice: string };
+type Preview = { importacao: { id: string; nome_arquivo: string; periodo_inicio: string; periodo_fim: string; status?: string }; linhas: PreviewLine[]; saldosDiarios: { date: string; balance: number }[]; count: number; fileArchived: boolean; notice: string };
 
 const money = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0);
 const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
@@ -17,6 +17,7 @@ export default function BankStatementImport() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
   async function loadAccounts() {
     const response = await fetch("/api/gestao-financeira/extratos", { cache: "no-store" });
@@ -42,6 +43,31 @@ export default function BankStatementImport() {
       setMessage(body.notice || "Arquivo lido. Confira os dados.");
     } catch (e) { setError(e instanceof Error ? e.message : "Erro ao ler o arquivo."); }
     finally { setLoading(false); }
+  }
+
+
+  async function confirmImport() {
+    if (!preview?.importacao?.id) return;
+    if (!accountId) { setError("Selecione a conta bancária antes de confirmar."); return; }
+    if (!preview.fileArchived) { setError("O arquivo original precisa estar arquivado no Drive antes da confirmação."); return; }
+    const approved = window.confirm("Confirma o lançamento de " + preview.count + " movimentações na Gestão Financeira? Essa ação registrará os lançamentos no financeiro.");
+    if (!approved) return;
+    setConfirming(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/gestao-financeira/extratos/confirmar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ importacaoId: preview.importacao.id, accountId }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Não foi possível confirmar o extrato.");
+      setPreview({ ...preview, importacao: { ...preview.importacao, status: "confirmada" } });
+      setMessage(body.message || "Extrato confirmado com sucesso.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro ao confirmar o extrato.");
+    } finally {
+      setConfirming(false);
+    }
   }
 
   return (
@@ -83,6 +109,24 @@ export default function BankStatementImport() {
               <td className={line.type === "receita" ? "statement-credit" : "statement-debit"}>{money(line.amount)}</td><td>{line.balance == null ? "—" : money(line.balance)}</td>
             </tr>)}</tbody>
           </table>
+        </div>
+        <div className="statement-confirmation">
+          {preview.importacao.status === "confirmada" ? (
+            <div className="finance-alert success">Este extrato já foi confirmado e suas movimentações foram lançadas.</div>
+          ) : (
+            <>
+              <p className="finance-help">Revise as movimentações acima. Ao confirmar, elas serão registradas na conta selecionada e passarão a compor os saldos e relatórios financeiros.</p>
+              <button
+                type="button"
+                className="finance-confirm-button"
+                onClick={() => void confirmImport()}
+                disabled={confirming || !preview.fileArchived || !accountId}
+              >
+                {confirming ? "Confirmando…" : "Confirmar extrato e lançar movimentações"}
+              </button>
+              {!accountId && <p className="statement-warning">Selecione uma conta bancária para habilitar a confirmação.</p>}
+            </>
+          )}
         </div>
       </>}
     </section>
