@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     if (!importId) return NextResponse.json({ error: "Importação não identificada." }, { status: 400 });
     if (!accountId) return NextResponse.json({ error: "Selecione a conta bancária antes de confirmar." }, { status: 400 });
 
-    const imports = await db(ctx, "/vp_importacoes_extrato?select=id,status,conta_id,nome_arquivo,drive_file_id& id=eq." .replace("& ", "&") + encodeURIComponent(importId) + "&limit=1");
+    const imports = await db(ctx, "/vp_importacoes_extrato?select=id,status,conta_id,nome_arquivo,drive_file_id&id=eq." + encodeURIComponent(importId) + "&limit=1");
     const imported = Array.isArray(imports) ? imports[0] : null;
     if (!imported) return NextResponse.json({ error: "Importação não encontrada." }, { status: 404 });
     if (imported.status === "confirmada") return NextResponse.json({ ok: true, alreadyConfirmed: true, message: "Este extrato já foi confirmado." });
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     if (!Array.isArray(lines) || !lines.length) return NextResponse.json({ error: "Não há movimentações para confirmar neste extrato." }, { status: 422 });
 
     const existing = await db(ctx, "/vp_movimentacoes?select=id,linha_extrato_id&importacao_id=eq." + encodeURIComponent(importId));
-    const existingByLine = new Map((Array.isArray(existing) ? existing : []).map((row: { id: string; linha_extrato_id: string | null }) => [row.linha_extrato_id, row.id]));
+    const existingByLine = new Map<string, string>((Array.isArray(existing) ? existing : []).filter((row: { id: string; linha_extrato_id: string | null }) => !!row.linha_extrato_id).map((row: { id: string; linha_extrato_id: string | null }) => [row.linha_extrato_id as string, row.id]));
 
     const pending = lines.filter((line: any) => line.status === "pendente" && !existingByLine.has(line.id));
     let created: any[] = [];
