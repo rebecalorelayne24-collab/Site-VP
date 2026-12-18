@@ -559,6 +559,14 @@ export async function POST(request: NextRequest) {
       if (!Array.isArray(existingLines) || existingLines.length !== lineRows.length) {
         return NextResponse.json({ error: "A nova leitura encontrou uma quantidade diferente de movimentações. Para evitar associar classificações à linha errada, a leitura anterior foi preservada. Confira o PDF e solicite ajuda antes de substituir os dados.", previousCount: Array.isArray(existingLines) ? existingLines.length : 0, newCount: lineRows.length }, { status: 409 });
       }
+      // Move all existing hashes out of the way first. Otherwise swapping/reordering
+      // two rows can hit the UNIQUE(importacao_id, hash_linha) constraint mid-update.
+      for (const existingLine of existingLines) {
+        await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(existingLine.id) + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&status=eq.pendente", {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ hash_linha: "reprocess-temp-" + createHash("sha256").update(existingLine.id + "|" + Date.now()).digest("hex") }),
+        });
+      }
       for (let index = 0; index < existingLines.length; index++) {
         const existingLine = existingLines[index];
         await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(existingLine.id) + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&status=eq.pendente", {
