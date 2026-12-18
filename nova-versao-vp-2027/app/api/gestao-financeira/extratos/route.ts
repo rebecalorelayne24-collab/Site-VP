@@ -107,20 +107,95 @@ async function parsePdf(buffer: Buffer): Promise<ParsedLine[]> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: true });
   const pdf = await task.promise;
-  let text = "";
+  const result: ParsedLine[] = [];
+  const monthMap: Record<string, string> = {
+    janeiro: "01", fevereiro: "02", marco: "03", março: "03", abril: "04",
+    maio: "05", junho: "06", julho: "07", agosto: "08", setembro: "09",
+    outubro: "10", novembro: "11", dezembro: "12",
+  };
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const parseLongDate = (value: string): string | null => {
+    const match = normalize(value).match(/\b(\d{1,2})\s+de\s+([a-z]+)\s+(?:de\s+)?(\d{4})\b/);
+    if (!match) return null;
+    const month = monthMap[match[2]];
+    return month ? match[3] + "-" + month + "-" + match[1].padStart(2, "0") : null;
+  };
+
   for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
     const page = await pdf.getPage(pageNo);
     const content = await page.getTextContent();
-    text += content.items.map((item) => "str" in item && typeof item.str === "string" ? item.str : "").join(" ") + "\n";
+    const items = content.items.flatMap((item) => {
+      if (!("str" in item) || typeof item.str !== "string" || !item.str.trim()) return [];
+      const transform = item.transform;
+      return [{ text: item.str.trim(), x: transform[4], y: transform[5] }];
+    });
+    if (!items.length) continue;
+
+    // Rebuild visual text rows from PDF coordinates instead of flattening columns.
+    items.sort((a, b) => b.y - a.y || a.x - b.x);
+    const rows: { y: number; items: typeof items }[] = [];
+    for (const item of items) {
+      let row = rows.find((candidate) => Math.abs(candidate.y - item.y) <= 2.2);
+      if (!row) {
+        row = { y: item.y, items: [] };
+        rows.push(row);
+      }
+      row.items.push(item);
+    }
+    for (const row of rows) row.items.sort((a, b) => a.x - b.x);
+    rows.sort((a, b) => b.y - a.y);
+
+    const dateHeaders = rows.flatMap((row) => {
+      const text = row.items.map((item) => item.text).join(" ");
+      const date = parseLongDate(text);
+      return date ? [{ y: row.y, date }] : [];
+    });
+    const transactionRows = rows.filter((row) =>
+      row.items.some((item) => item.x < 95 && /^\d{2}:\d{2}$/.test(item.text))
+    );
+
+    for (const row of transactionRows) {
+      const timeItem = row.items.find((item) => item.x < 95 && /^\d{2}:\d{2}$/.test(item.text));
+      if (!timeItem) continue;
+      const typeItem = row.items.find((item) => item.x >= 110 && item.x < 190 && /^Pix\s+(recebido|enviado)$/i.test(item.text));
+      const amountItem = row.items.find((item) => item.x >= 480 && /[+−-]?\s*R\$\s*[\d.]+,\d{2}/.test(item.text));
+      if (!typeItem || !amountItem) continue;
+
+      // PicPay wraps counterpart names onto a second visual row. Collect only
+      // the name column close to this transaction's baseline, never adjacent rows.
+      const nameLines = rows
+        .filter((candidate) => Math.abs(candidate.y - row.y) <= 12 && candidate.items.some((item) => item.x >= 225 && item.x < 355))
+        .sort((a, b) => b.y - a.y)
+        .map((candidate) => candidate.items
+          .filter((item) => item.x >= 225 && item.x < 355)
+          .map((item) => item.text)
+          .join(" "))
+        .filter(Boolean);
+      const description = nameLines.join(" ").replace(/\s+/g, " ").trim();
+      const dateHeader = dateHeaders
+        .filter((header) => header.y >= row.y - 1)
+        .sort((a, b) => a.y - b.y)[0];
+      const date = dateHeader?.date;
+      const rawAmount = amountItem.text.replace(/[−]/g, "-").replace(/[+]/g, "").trim();
+      const amount = amountValue(rawAmount);
+      if (!date || !description || amount === null || amount === 0) continue;
+
+      result.push({
+        date,
+        description,
+        amount: Math.abs(amount),
+        type: /^Pix\s+enviado$/i.test(typeItem.text) ? "despesa" : "receita",
+      });
+    }
   }
-  if (text.replace(/\s/g, "").length < 40) throw new Error("Este PDF parece ser digitalizado como imagem. A leitura OCR ainda não está habilitada para este arquivo; não vamos importar dados incompletos.");
-  const result: ParsedLine[] = [];
-  const pattern = /(\d{2}[/.]\d{2}[/.]\d{4})\s+(.{3,100}?)\s+(-?\s?R?\$?\s?-?[\d.]+,\d{2})\s*$/gm;
-  for (const match of text.matchAll(pattern)) {
-    const date = parseDate(match[1]); const amount = amountValue(match[3]);
-    if (date && amount !== null && amount !== 0) result.push({ date, description: match[2].trim(), amount: Math.abs(amount), type: amount < 0 ? "despesa" : "receita" });
+
+  if (result.length === 0) {
+    const page = await pdf.getPage(1);
+    const content = await page.getTextContent();
+    const allText = content.items.map((item) => "str" in item ? item.str : "").join(" ").replace(/\s/g, "");
+    if (allText.length < 40) throw new Error("Este PDF parece ser digitalizado como imagem. A leitura OCR ainda não está habilitada para este arquivo; não vamos importar dados incompletos.");
+    throw new Error("Consegui ler o texto do PDF, mas não reconheci com segurança as colunas de data, descrição e valor. Nenhuma movimentação foi importada.");
   }
-  if (!result.length) throw new Error("Consegui ler o texto do PDF, mas não reconheci com segurança o formato das movimentações. Use CSV/OFX ou aguarde o ajuste do leitor para o banco.");
   return result;
 }
 
