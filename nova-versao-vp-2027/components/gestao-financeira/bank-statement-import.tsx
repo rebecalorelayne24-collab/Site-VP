@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 type Account = { id: string; nome: string; banco: string; agencia: string | null; numero_conta: string | null };
 type PreviewLine = { date: string; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; hash: string; possibleDuplicate: boolean };
-type Preview = { importacao: { id: string; nome_arquivo: string; periodo_inicio: string; periodo_fim: string }; linhas: PreviewLine[]; count: number; fileArchived: boolean; notice: string };
+type Preview = { importacao: { id: string; nome_arquivo: string; periodo_inicio: string; periodo_fim: string }; linhas: PreviewLine[]; saldosDiarios: { date: string; balance: number }[]; count: number; fileArchived: boolean; notice: string };
 
 const money = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0);
 const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
@@ -71,6 +71,10 @@ export default function BankStatementImport() {
           <span className="finance-count">Em conferência</span>
         </div>
         {!preview.fileArchived && <p className="statement-warning">A leitura foi registrada para conferência, mas o arquivo original ainda não foi arquivado no Drive. Não confirme a importação até concluirmos essa etapa de armazenamento.</p>}
+        {!!preview.saldosDiarios?.length && <div className="statement-daily-balances">
+          <div className="statement-preview-heading"><div><strong>Saldos de fechamento diário</strong><span>{preview.saldosDiarios.length} registros identificados no extrato</span></div></div>
+          <div className="statement-table-wrap"><table className="statement-table"><thead><tr><th>Data</th><th>Saldo ao final do dia</th></tr></thead><tbody>{preview.saldosDiarios.map(item => <tr key={item.date}><td>{date(item.date)}</td><td>{money(item.balance)}</td></tr>)}</tbody></table></div>
+        </div>}
         <div className="statement-table-wrap">
           <table className="statement-table">
             <thead><tr><th>Data</th><th>Descrição original</th><th>Tipo</th><th>Valor</th><th>Saldo após</th></tr></thead>
