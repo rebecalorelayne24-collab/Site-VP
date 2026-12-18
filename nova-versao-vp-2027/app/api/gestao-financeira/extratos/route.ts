@@ -592,32 +592,26 @@ export async function POST(request: NextRequest) {
       if (existingByKey.size) {
         return NextResponse.json({ error: "Nem todas as movimentações anteriores foram identificadas na nova leitura. A leitura anterior foi preservada." }, { status: 409 });
       }
-      // Move all hashes to temporary unique values before assigning the new hashes.
-      for (const existingLine of matchedLines) {
-        const temp = await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(existingLine.id) + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&status=eq.pendente", {
-          method: "PATCH", headers: { Prefer: "return=representation" },
-          body: JSON.stringify({ hash_linha: "reprocess-temp-" + createHash("sha256").update(existingLine.id + "|" + hash).digest("hex") }),
-        });
-        if (!Array.isArray(temp) || temp.length !== 1) throw new Error("Não foi possível preparar com segurança as linhas para releitura. Nenhuma nova classificação foi aplicada.");
-      }
-      for (let index = 0; index < matchedLines.length; index++) {
-        const existingLine = matchedLines[index];
-        const updatedLine = await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(existingLine.id) + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&status=eq.pendente", {
-          method: "PATCH", headers: { Prefer: "return=representation" },
-          body: JSON.stringify({
-            data_movimento: lineRows[index].data_movimento,
-            horario_movimento: lineRows[index].horario_movimento,
-            forma_pagamento: lineRows[index].forma_pagamento,
-            descricao_original: lineRows[index].descricao_original,
-            identificador_bancario: lineRows[index].identificador_bancario,
-            valor: lineRows[index].valor,
-            tipo: lineRows[index].tipo,
-            saldo_apos: lineRows[index].saldo_apos,
-            hash_linha: lineRows[index].hash_linha,
-            confianca_leitura: lineRows[index].confianca_leitura,
-          }),
-        });
-        if (!Array.isArray(updatedLine) || updatedLine.length !== 1) throw new Error("A releitura foi interrompida porque o banco não confirmou a atualização de todas as movimentações.");
+      const atomicUpdates = matchedLines.map((existingLine, index) => ({
+        id: existingLine.id,
+        data_movimento: lineRows[index].data_movimento,
+        horario_movimento: lineRows[index].horario_movimento,
+        forma_pagamento: lineRows[index].forma_pagamento,
+        descricao_original: lineRows[index].descricao_original,
+        identificador_bancario: lineRows[index].identificador_bancario,
+        valor: lineRows[index].valor,
+        tipo: lineRows[index].tipo,
+        saldo_apos: lineRows[index].saldo_apos,
+        hash_linha: lineRows[index].hash_linha,
+        confianca_leitura: lineRows[index].confianca_leitura,
+      }));
+      const reprocessedCount = await db(ctx, "/rpc/vp_reprocess_statement_lines", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ p_importacao_id: imported.id, p_lines: atomicUpdates }),
+      });
+      if (Number(reprocessedCount) !== lineRows.length) {
+        throw new Error("O banco não confirmou a atualização integral das movimentações. A leitura anterior foi preservada.");
       }
       persistedLines = await db(ctx, "/vp_linhas_extrato?select=" + lineSelect + "&importacao_id=eq." + encodeURIComponent(imported.id) + "&order=criado_em.asc,id.asc");
       await db(ctx, "/vp_financeiro_historico", {
