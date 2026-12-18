@@ -224,7 +224,17 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const hash = createHash("sha256").update(buffer).digest("hex");
     const duplicates = await db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,status&hash_arquivo=eq." + hash + "&limit=1");
-    if (Array.isArray(duplicates) && duplicates.length) return NextResponse.json({ error: "Este mesmo arquivo já foi enviado anteriormente (" + duplicates[0].nome_arquivo + ").", duplicateImportId: duplicates[0].id }, { status: 409 });
+    let reusableImport: { id: string; nome_arquivo: string; status: string } | null = null;
+    if (Array.isArray(duplicates) && duplicates.length) {
+      const previous = duplicates[0] as { id: string; nome_arquivo: string; status: string };
+      const previousLines = await db(ctx, "/vp_linhas_extrato?select=id&importacao_id=eq." + encodeURIComponent(previous.id) + "&limit=1");
+      if (previous.status === "em_conferencia" && Array.isArray(previousLines) && previousLines.length === 0) {
+        // Recover an import header left behind when a previous line batch failed.
+        reusableImport = previous;
+      } else {
+        return NextResponse.json({ error: "Este mesmo arquivo já foi enviado anteriormente (" + previous.nome_arquivo + ").", duplicateImportId: previous.id }, { status: 409 });
+      }
+    }
     const raw = format === "pdf" ? await parsePdf(buffer) : format === "ofx" ? parseOfx(buffer.toString("latin1")) : parseCsv(buffer.toString("utf8"));
     if (!raw.length) return NextResponse.json({ error: "Nenhuma movimentação válida foi encontrada no arquivo." }, { status: 422 });
     if (raw.length > 3000) return NextResponse.json({ error: "O extrato contém mais de 3.000 movimentações. Divida o período em arquivos menores." }, { status: 413 });
@@ -232,13 +242,15 @@ export async function POST(request: NextRequest) {
     const banks = await db(ctx, "/vp_contas_bancarias?select=id&ativa=eq.true" + (accountId ? "&id=eq." + encodeURIComponent(accountId) : ""));
     if (accountId && (!Array.isArray(banks) || !banks.length)) return NextResponse.json({ error: "A conta selecionada não existe ou está inativa." }, { status: 400 });
     const dates = raw.map(x => x.date).sort();
-    const importRows = await db(ctx, "/vp_importacoes_extrato", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({
+    const importRows = reusableImport ? null : await db(ctx, "/vp_importacoes_extrato", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({
       conta_id: accountId, nome_arquivo: file.name, mime_type: file.type || null, tamanho_bytes: file.size,
       periodo_inicio: dates[0], periodo_fim: dates[dates.length - 1], formato: format, status: "em_conferencia",
       hash_arquivo: hash, importado_por: ctx.session.user.id,
     }) });
-    const imported = Array.isArray(importRows) ? importRows[0] : importRows;
-    const lineHashes = raw.map(line => createHash("sha256").update([line.date, line.description.toLowerCase().trim(), line.type, line.amount.toFixed(2), line.fitId || ""].join("|")).digest("hex"));
+    const imported = reusableImport || (Array.isArray(importRows) ? importRows[0] : importRows);
+    // Include the row position so two genuinely identical transactions in one
+    // statement remain separate entries instead of violating the per-import unique key.
+    const lineHashes = raw.map((line, index) => createHash("sha256").update([line.date, line.description.toLowerCase().trim(), line.type, line.amount.toFixed(2), line.fitId || "", String(index)].join("|")).digest("hex"));
     const lineRows = raw.map((line, index) => ({
       importacao_id: imported.id, data_movimento: line.date, descricao_original: line.description,
       identificador_bancario: line.fitId || null, valor: line.amount, tipo: line.type, saldo_apos: line.balance ?? null,
