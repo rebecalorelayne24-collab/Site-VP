@@ -362,3 +362,29 @@ a { color: inherit; text-decoration: none; }
 .statement-credit { color: #34754d !important; font-weight: 700; }
 .statement-debit { color: #9c4562 !important; font-weight: 700; }
 @media (max-width: 760px) { .statement-upload-grid { grid-template-columns: 1fr; } .statement-preview-heading { align-items: flex-start; flex-direction: column; } .statement-table { min-width: 640px; } }
+
+
+/* Gestão Financeira — contas bancárias */
+.finance-workspace .content { display: flex; flex-direction: column; gap: 16px; }
+.finance-panel { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
+.finance-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.finance-panel-heading h2 { margin:5px 0 0; color:#422d36; font:700 17px 'Manrope',sans-serif; }
+.finance-help { color:#8b7b82; font-size:11px; line-height:1.6; }
+.finance-alert { margin:12px 0; padding:11px 13px; border-radius:9px; font-size:11px; line-height:1.5; }
+.finance-alert.error { background:#fff1f3; border:1px solid #f0cbd4; color:#96344f; }
+.finance-alert.success { background:#eff8f1; border:1px solid #cde7d5; color:#316b45; }
+.account-form { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:11px; margin-top:16px; }
+.account-form label { display:flex; flex-direction:column; gap:6px; color:#59414b; font-size:10px; font-weight:700; }
+.account-form input,.account-form select { width:100%; height:39px; padding:0 10px; border:1px solid #eadbe1; border-radius:8px; background:#fff; color:var(--ink); font:inherit; font-size:11px; }
+.account-form button { align-self:end; min-height:39px; }
+.account-list { margin-top:20px; }
+.account-list h3 { margin:0 0 9px; color:#49343d; font:700 13px 'Manrope',sans-serif; }
+.account-row { display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid #f5edf0; }
+.account-row > div { min-width:0; flex:1; }
+.account-row strong,.account-row span,.account-row small { display:block; }
+.account-row strong { color:#49343d; font-size:11px; }
+.account-row span,.account-row small { margin-top:4px; color:#96848c; font-size:9px; }
+.account-row .account-active { color:#36764b; font-weight:700; }
+.account-row .account-inactive { color:#9a8990; font-weight:700; }
+@media(max-width:900px){.account-form{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:560px){.account-form{grid-template-columns:1fr;}.account-row{align-items:flex-start;flex-wrap:wrap;}.account-row>div{flex-basis:100%;}}
