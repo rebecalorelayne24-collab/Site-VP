@@ -1,5 +1,6 @@
 import { requireModulePermission } from "@/lib/auth/permissions";
 import SalesReconciliation from "@/components/gestao-financeira/sales-reconciliation";
+import BankStatementImport from "@/components/gestao-financeira/bank-statement-import";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export default async function GestaoFinanceiraPage() {
           <div className="crumb"><a href="/">Vice-Presidência</a> <span>/</span> Gestão Financeira</div>
           <a className="finance-back" href="/">Voltar ao início</a>
         </header>
-        <div className="content"><SalesReconciliation /></div>
+        <div className="content"><BankStatementImport /><SalesReconciliation /></div>
       </section>
     </main>
   );
