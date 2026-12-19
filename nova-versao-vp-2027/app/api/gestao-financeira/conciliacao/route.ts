@@ -31,7 +31,7 @@ async function db(ctx: { apiUrl: string; token: string }, path: string, init: Re
 }
 const day = (value: string) => Math.round((Date.parse(value + "T12:00:00Z")) / 86400000);
 const TOTEM_URL = process.env.TOTEM_SUPABASE_URL || "https://mkdpcaugxhvtkfwqaxdk.supabase.co";
-const TOTEM_ANON_KEY = process.env.TOTEM_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhbGciOiJIUzI1NiIsInR5cCI6IkFub24iLCJpYXQiOjE3ODc4OTIyNzEsImV4cCI6MjEwMzQ2ODI3MX0.Dni86LzXc2A5oi5H1a5OpoWJMruwwp8I0M8HujAxEJY";
+const TOTEM_ANON_KEY = process.env.TOTEM_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHBjYXVneGh2dGtmd3FheGRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc4OTIyNzEsImV4cCI6MjEwMzQ2ODI3MX0.Dni86LzXc2A5oi5H1a5OpoWJMruwwp8I0M8HujAxEJY";
 async function getTotemSales() {
   const response = await fetch(TOTEM_URL + "/rest/v1/vendas?select=id,created_at,categoria,descricao,forma_pagamento,membro,valor,cliente_nome,payload,device_name&order=created_at.desc&limit=500", {
     headers: { apikey: TOTEM_ANON_KEY, Authorization: "Bearer " + TOTEM_ANON_KEY }, cache: "no-store",
