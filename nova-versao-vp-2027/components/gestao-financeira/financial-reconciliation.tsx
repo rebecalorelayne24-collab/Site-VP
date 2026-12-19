@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 type Candidate = {
   id: string; data_movimento: string; descricao_bancaria: string | null; finalidade: string | null;
   tipo: "receita" | "despesa"; valor: number | string; differenceDays: number;
+  sourceType?: "manual" | "venda" | "reembolso"; sourceId?: string; sourceLabel?: string;
 };
 type Suggestion = {
   line: { id: string; importacao_id: string; data_movimento: string; descricao_original: string; valor: number | string; tipo: "receita" | "despesa"; status: string };
@@ -37,15 +38,15 @@ export default function FinancialReconciliation() {
   useEffect(() => { void load(); }, []);
 
   async function link(item: Suggestion) {
-    const movementId = selected[item.line.id] || item.candidates[0]?.id;
-    if (!movementId) return;
-    const candidate = item.candidates.find(x => x.id === movementId);
-    if (!candidate || !window.confirm("Vincular esta movimentação manual à linha do extrato? O lançamento manual será preservado e o extrato não criará um segundo lançamento.")) return;
+    const candidateId = selected[item.line.id] || item.candidates[0]?.id;
+    if (!candidateId) return;
+    const candidate = item.candidates.find(x => x.id === candidateId);
+    if (!candidate || !window.confirm("Confirmar o vínculo com " + (candidate.sourceLabel || "a movimentação manual") + "? O sistema registrará a origem e evitará contabilizar o mesmo valor duas vezes.")) return;
     setBusy(item.line.id); setError(""); setMessage("");
     try {
       const response = await fetch("/api/gestao-financeira/conciliacao", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lineId: item.line.id, movementId }),
+        body: JSON.stringify({ lineId: item.line.id, movementId: candidate.sourceType === "manual" ? candidate.sourceId : undefined, sourceType: candidate.sourceType || "manual", sourceId: candidate.sourceId || candidate.id }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Não foi possível vincular.");
@@ -65,7 +66,7 @@ export default function FinancialReconciliation() {
       <div><span className="eyebrow">CONFERÊNCIA E AUDITORIA</span><h2>Conciliação bancária</h2></div>
       <button type="button" className="admin-refresh" onClick={() => void load()} disabled={loading}>Atualizar</button>
     </div>
-    <p className="finance-help">Confira os lançamentos dos extratos com os registros já existentes. O sistema sugere correspondências pela mesma conta, tipo e valor, com diferença máxima de dois dias. Nenhum vínculo é feito automaticamente.</p>
+    <p className="finance-help">Confira os lançamentos dos extratos com movimentações manuais, vendas do Totem e reembolsos pagos. O sistema sugere correspondências por tipo, valor exato e diferença máxima de dois dias. Nenhum vínculo é feito automaticamente.</p>
     {error && <div className="finance-alert error">{error}</div>}
     {message && <div className="finance-alert success">{message}</div>}
     {loading ? <div className="finance-empty">Carregando conciliação bancária…</div> : <>
@@ -89,11 +90,11 @@ export default function FinancialReconciliation() {
             </div>
             <div className="reconciliation-arrow">↔</div>
             <div className="reconciliation-side">
-              <span className="eyebrow">MOVIMENTAÇÃO MANUAL SUGERIDA</span>
+              <span className="eyebrow">{candidate?.sourceLabel || "CORRESPONDÊNCIA SUGERIDA"}</span>
               <select aria-label="Escolher movimentação correspondente" value={chosen} onChange={e => setSelected(previous => ({ ...previous, [item.line.id]: e.target.value }))}>
                 {item.candidates.map(c => <option key={c.id} value={c.id}>{date(c.data_movimento)} · {c.finalidade || c.descricao_bancaria || "Sem descrição"} · {money(c.valor)}{c.differenceDays ? " · " + c.differenceDays + " dia(s) de diferença" : " · mesma data"}</option>)}
               </select>
-              {candidate && <span>{candidate.differenceDays === 0 ? "Datas iguais" : "Diferença de " + candidate.differenceDays + " dia(s)"} · conta, tipo e valor conferem</span>}
+              {candidate && <span>{candidate.differenceDays === 0 ? "Datas iguais" : "Diferença de " + candidate.differenceDays + " dia(s)"} · tipo e valor conferem</span>}
             </div>
             <div className="reconciliation-action">
               <button type="button" className="finance-confirm-button" disabled={!data?.canReconcile || busy === item.line.id} onClick={() => void link(item)}>
