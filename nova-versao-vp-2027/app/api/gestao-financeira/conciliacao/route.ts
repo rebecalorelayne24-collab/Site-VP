@@ -37,7 +37,7 @@ export async function GET() {
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Sem permissão para visualizar a conciliação." }, { status: 403 });
   try {
     const [imports, movements] = await Promise.all([
-      db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,conta_id,status,periodo_inicio,periodo_fim&status=in.(em_conferencia,parcial)&conta_id=not.is.null&order=criado_em.desc&limit=100"),
+      db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,conta_id,status,periodo_inicio,periodo_fim&status=in.(em_conferencia,parcial,confirmada)&conta_id=not.is.null&order=criado_em.desc&limit=100"),
       db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem,linha_extrato_id&origem=eq.manual&status=eq.confirmada&linha_extrato_id=is.null&order=data_movimento.desc&limit=1000"),
     ]);
     const importList = Array.isArray(imports) ? imports : [];
@@ -45,8 +45,14 @@ export async function GET() {
     const ids = importList.map((item: any) => item.id);
     let lines: any[] = [];
     if (ids.length) {
-      lines = await db(ctx, "/vp_linhas_extrato?select=id,importacao_id,data_movimento,descricao_original,valor,tipo,status,movimentacao_id&importacao_id=in.(" + ids.map((id: string) => encodeURIComponent(id)).join(",") + ")&status=eq.pendente&order=data_movimento.asc&limit=3000");
+      lines = await db(ctx, "/vp_linhas_extrato?select=id,importacao_id,data_movimento,descricao_original,valor,tipo,status,movimentacao_id&importacao_id=in.(" + ids.map((id: string) => encodeURIComponent(id)).join(",") + ")&status=in.(pendente,vinculada)&order=data_movimento.asc&limit=3000");
     }
+    const linkedIds = (Array.isArray(lines) ? lines : []).filter((line: any) => line.status === "vinculada" && line.movimentacao_id).map((line: any) => line.movimentacao_id);
+    let linkedMovements: any[] = [];
+    if (linkedIds.length) {
+      linkedMovements = await db(ctx, "/vp_movimentacoes?select=id,finalidade,descricao_bancaria,valor,tipo,data_movimento,status& id=in.(" + linkedIds.map((id: string) => encodeURIComponent(id)).join(",") + ")".replace("& ", "&"));
+    }
+    const linkedById = new Map((Array.isArray(linkedMovements) ? linkedMovements : []).map((movement: any) => [movement.id, movement]));
     const importById = new Map(importList.map((item: any) => [item.id, item]));
     const suggestions = (Array.isArray(lines) ? lines : []).map((line: any) => {
       const imported: any = importById.get(line.importacao_id);
@@ -56,9 +62,9 @@ export async function GET() {
           && Math.abs(day(movement.data_movimento) - day(line.data_movimento)) <= 2)
         .map((movement: any) => ({ ...movement, differenceDays: Math.abs(day(movement.data_movimento) - day(line.data_movimento)) }))
         .sort((a: any, b: any) => a.differenceDays - b.differenceDays);
-      return { line, importacao: imported, candidates };
+      return { line, importacao: imported, candidates, linkedMovement: line.status === "vinculada" ? linkedById.get(line.movimentacao_id) || null : null };
     });
-    return NextResponse.json({ suggestions, pendingLines: suggestions.length, canReconcile: ctx.allowed("editar") || ctx.allowed("conciliar") });
+    return NextResponse.json({ suggestions: suggestions.filter((item: any) => item.line.status === "pendente"), reconciled: suggestions.filter((item: any) => item.line.status === "vinculada"), pendingLines: suggestions.filter((item: any) => item.line.status === "pendente").length, canReconcile: ctx.allowed("editar") || ctx.allowed("conciliar") });
   } catch (e) {
     console.error("[financeiro][conciliacao] Falha ao carregar sugestões:", e);
     return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível carregar sugestões de conciliação." }, { status: 502 });
