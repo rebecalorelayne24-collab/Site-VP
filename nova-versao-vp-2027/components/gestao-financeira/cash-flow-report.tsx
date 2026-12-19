@@ -5,21 +5,19 @@ import { useEffect, useMemo, useState } from "react";
 type Account = { id:string; nome:string; banco:string; saldo_inicial:number|string; data_saldo_inicial:string|null };
 type Category = { id:string; nome:string };
 type Movement = { id:string; conta_id:string; data_movimento:string; finalidade:string|null; descricao_bancaria:string|null; tipo:"receita"|"despesa"; valor:number|string; categoria_id:string|null; projeto_atividade:string|null; status:string; status_identificacao:string; origem:string; vp_contas_bancarias?:{nome:string;banco:string}; vp_categorias_financeiras?:{nome:string} };
-type ReportData = { accounts:Account[]; categories:Category[]; movements:Movement[]; openingBalances:Record<string,number>; pending:Movement[]; canView:boolean };
+type ReportData = { accounts:Account[]; categories:Category[]; movements:Movement[]; openingBalances:Record<string,number>; pending:Movement[] };
 const money=(v:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(v);
 const date=(v:string)=>v?new Date(v+"T12:00:00").toLocaleDateString("pt-BR"):"—";
 const localDate=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const monthStart=()=>{const d=new Date();return localDate(new Date(d.getFullYear(),d.getMonth(),1))};
+const monthStart=()=>{const d=new Date();return localDate(new Date(d.getFullYear(),d.getMonth(),1));};
 const today=()=>localDate(new Date());
 
 export default function CashFlowReport(){
- const [start,setStart]=useState(monthStart),[end,setEnd]=useState(today),[account,setAccount]=useState(""),[data,setData]=useState<ReportData|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[generated,setGenerated]=useState(false);
+ const [start,setStart]=useState(monthStart),[end,setEnd]=useState(today),[account,setAccount]=useState(""),[project,setProject]=useState(""),[status,setStatus]=useState("todos"),[data,setData]=useState<ReportData|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[generated,setGenerated]=useState(false);
  async function load(){
-  const normalize=(value:string)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(value))return value;const br=value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return br?br[3]+"-"+br[2]+"-"+br[1]:"";};
-  const normalizedStart=normalize(start),normalizedEnd=normalize(end);
-  if(!normalizedStart||!normalizedEnd||normalizedStart>normalizedEnd){setError("Informe um período válido. Confira as datas inicial e final.");return;}
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||start>end){setError("Informe um período válido. Confira as datas inicial e final.");return;}
   setLoading(true);setError("");setGenerated(false);
-  try{const q=new URLSearchParams({inicio:normalizedStart,fim:normalizedEnd});if(account)q.set("conta",account);
+  try{const q=new URLSearchParams({inicio:start,fim:end});if(account)q.set("conta",account);
    const r=await fetch("/api/gestao-financeira/fluxo-caixa?"+q.toString(),{cache:"no-store"});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível gerar o relatório.");
    setData(b);setGenerated(true);
   }catch(e){setError(e instanceof Error?e.message:"Erro ao gerar relatório.");}finally{setLoading(false);}
@@ -28,13 +26,19 @@ export default function CashFlowReport(){
  const confirmed=(data?.movements||[]).filter(m=>m.status==="confirmada");
  const income=confirmed.filter(m=>m.tipo==="receita").reduce((s,m)=>s+Number(m.valor),0);
  const expense=confirmed.filter(m=>m.tipo==="despesa").reduce((s,m)=>s+Number(m.valor),0);
- const opening=Object.values(data?.openingBalances||{}).reduce((s,v)=>s+v,0);
- const closing=opening+income-expense;
- const accountRows=(data?.accounts||[]).filter(a=>!account||a.id===account).map(a=>{const rows=confirmed.filter(m=>m.conta_id===a.id);const inc=rows.filter(m=>m.tipo==="receita").reduce((s,m)=>s+Number(m.valor),0);const out=rows.filter(m=>m.tipo==="despesa").reduce((s,m)=>s+Number(m.valor),0);return {id:a.id,name:a.nome,bank:a.banco,opening:data?.openingBalances[a.id]||0,income:inc,expense:out,closing:(data?.openingBalances[a.id]||0)+inc-out};});
- const byCategory=useMemo(()=>{const map=new Map<string,{income:number;expense:number}>();for(const m of confirmed.filter(item=>item.status_identificacao!=="aguardando_identificacao")){const name=data?.categories.find(c=>c.id===m.categoria_id)?.nome||m.vp_categorias_financeiras?.nome||"Sem categoria";const x=map.get(name)||{income:0,expense:0};x[m.tipo==="receita"?"income":"expense"]+=Number(m.valor);map.set(name,x);}return [...map.entries()].sort((a,b)=>(b[1].income+b[1].expense)-(a[1].income+a[1].expense));},[data]);
+ const opening=Object.values(data?.openingBalances||{}).reduce((s,v)=>s+v,0),closing=opening+income-expense;
+ const accountRows=(data?.accounts||[]).map(a=>{const rows=confirmed.filter(m=>m.conta_id===a.id);const inc=rows.filter(m=>m.tipo==="receita").reduce((s,m)=>s+Number(m.valor),0);const out=rows.filter(m=>m.tipo==="despesa").reduce((s,m)=>s+Number(m.valor),0);return{id:a.id,name:a.nome,bank:a.banco,opening:data?.openingBalances[a.id]||0,income:inc,expense:out,closing:(data?.openingBalances[a.id]||0)+inc-out};});
+ const projects=useMemo(()=>[...new Set((data?.movements||[]).map(m=>m.projeto_atividade?.trim()).filter((v):v is string=>!!v))].sort((a,b)=>a.localeCompare(b,"pt-BR")),[data]);
+ const detailRows=(data?.movements||[]).filter(m=>(!project||m.projeto_atividade===project)&&(status==="todos"||m.status===status));
+ const projectRows=useMemo(()=>{const map=new Map<string,{income:number;expense:number;count:number}>();for(const m of confirmed){const name=m.projeto_atividade?.trim()||"Não informado";const v=map.get(name)||{income:0,expense:0,count:0};v[m.tipo==="receita"?"income":"expense"]+=Number(m.valor);v.count++;map.set(name,v);}return [...map.entries()].sort((a,b)=>(b[1].income+b[1].expense)-(a[1].income+a[1].expense));},[data]);
+ const categoryRows=useMemo(()=>{const map=new Map<string,{income:number;expense:number}>();for(const m of confirmed){const name=data?.categories.find(c=>c.id===m.categoria_id)?.nome||"Sem categoria";const v=map.get(name)||{income:0,expense:0};v[m.tipo==="receita"?"income":"expense"]+=Number(m.valor);map.set(name,v);}return [...map.entries()].sort((a,b)=>(b[1].income+b[1].expense)-(a[1].income+a[1].expense));},[data]);
+ const averageIncome=confirmed.filter(m=>m.tipo==="receita").length?income/confirmed.filter(m=>m.tipo==="receita").length:0;
+ const margin=income?((income-expense)/income)*100:0;
+ const health=income-expense>0?"Resultado operacional positivo":income-expense<0?"Atenção: resultado operacional negativo":"Resultado operacional equilibrado";
+ const maxBar=Math.max(income,expense,1);
  return <section className="finance-panel cash-report-panel">
-  <div className="finance-panel-heading"><div><span className="eyebrow">RELATÓRIOS FINANCEIROS</span><h2>Fluxo de caixa — relatório do período</h2></div><button className="finance-confirm-button no-print" onClick={()=>window.print()} disabled={!generated||loading}>Imprimir / salvar PDF</button></div>
-  <p className="finance-help">Gere um documento com a movimentação consolidada das contas, entradas, saídas, saldos e pendências. Somente movimentações confirmadas compõem os totais.</p>
+  <div className="finance-panel-heading"><div><span className="eyebrow">RELATÓRIOS FINANCEIROS</span><h2>Fluxo de caixa — relatório gerencial</h2></div><button className="finance-confirm-button no-print" onClick={()=>window.print()} disabled={!generated||loading}>Imprimir / salvar PDF</button></div>
+  <p className="finance-help">Documento estruturado em Dashboard Executivo, Resumo por Projeto/Atividade e Base do Fluxo de Caixa. Os indicadores consideram apenas movimentações confirmadas; rascunhos e estornos permanecem identificados na base.</p>
   {error&&<div className="finance-alert error">{error}</div>}
   <div className="statement-upload-grid cash-report-filters no-print">
    <label className="statement-field">Data inicial<input type="date" value={start} onChange={e=>{setStart(e.target.value);setError("");}}/></label>
@@ -44,21 +48,36 @@ export default function CashFlowReport(){
   </div>
   {loading&&!data?<div className="finance-empty">Preparando relatório…</div>:generated&&data&&<>
    <div className="cash-report-document" id="cash-flow-print">
-    <header className="cash-report-title"><span>FARMÁCIA JR. · VICE-PRESIDÊNCIA</span><h2>Relatório de fluxo de caixa</h2><p>Período: {date(start)} a {date(end)} · {accountRows.length===1?accountRows[0].name:"Consolidado de todas as contas"}</p></header>
-    <div className="cash-report-summary">
-     <div><span>Saldo inicial</span><strong>{money(opening)}</strong></div><div><span>Total de entradas</span><strong className="statement-credit">{money(income)}</strong></div><div><span>Total de saídas</span><strong className="statement-debit">{money(expense)}</strong></div><div><span>Resultado do período</span><strong>{money(income-expense)}</strong></div><div><span>Saldo final</span><strong>{money(closing)}</strong></div>
-    </div>
-    <h3>Resumo por conta bancária</h3>
-    <div className="statement-table-wrap cash-report-table"><table className="statement-table"><thead><tr><th>Conta</th><th>Saldo inicial</th><th>Entradas</th><th>Saídas</th><th>Saldo final</th></tr></thead><tbody>{accountRows.map(a=><tr key={a.id}><td><strong>{a.name}</strong><small>{a.bank}</small></td><td>{money(a.opening)}</td><td className="statement-credit">{money(a.income)}</td><td className="statement-debit">{money(a.expense)}</td><td><strong>{money(a.closing)}</strong></td></tr>)}</tbody></table></div>
-    <h3>Movimentações por categoria</h3>
-    <div className="statement-table-wrap cash-report-table"><table className="statement-table"><thead><tr><th>Categoria</th><th>Entradas</th><th>Saídas</th><th>Resultado</th></tr></thead><tbody>{byCategory.map(([name,v])=><tr key={name}><td>{name}</td><td className="statement-credit">{money(v.income)}</td><td className="statement-debit">{money(v.expense)}</td><td>{money(v.income-v.expense)}</td></tr>)}{!byCategory.length&&<tr><td colSpan={4}>Nenhuma movimentação confirmada no período.</td></tr>}</tbody></table></div>
-    <h3>Detalhamento das movimentações confirmadas</h3>
-    <div className="statement-table-wrap cash-report-table"><table className="statement-table"><thead><tr><th>Data</th><th>Conta</th><th>Finalidade / descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th></tr></thead><tbody>{confirmed.map(m=><tr key={m.id}><td>{date(m.data_movimento)}</td><td>{m.vp_contas_bancarias?.nome||data.accounts.find(a=>a.id===m.conta_id)?.nome||"—"}</td><td><strong>{m.finalidade||"Aguardando identificação"}</strong>{m.descricao_bancaria&&<small>{m.descricao_bancaria}</small>}</td><td>{data.categories.find(c=>c.id===m.categoria_id)?.nome||m.vp_categorias_financeiras?.nome||"Sem categoria"}</td><td>{m.tipo==="receita"?"Entrada":"Saída"}</td><td className={m.tipo==="receita"?"statement-credit":"statement-debit"}>{money(Number(m.valor))}</td></tr>)}</tbody></table></div>
-    <h3>Pendências de identificação</h3>
-    <p className="cash-report-pending">{data.pending.length?data.pending.length+" movimentação(ões) confirmada(s) aguardam identificação e não entram nos totais por categoria.":"Não há movimentações aguardando identificação no período."}</p>
-    {data.pending.length>0&&<ul>{data.pending.map(m=><li key={m.id}>{date(m.data_movimento)} · {m.descricao_bancaria||"Sem descrição"} · {money(Number(m.valor))}</li>)}</ul>}
-    <div className="cash-report-observations"><strong>Observações / análise da Vice-Presidência</strong><p>________________________________________________________________________________</p><p>________________________________________________________________________________</p><p>________________________________________________________________________________</p></div>
-    <footer className="cash-report-footer">Documento gerado pelo sistema da Vice-Presidência da Farmácia Jr. · {new Date().toLocaleString("pt-BR")}</footer>
+    <section className="cash-report-page">
+     <header className="cash-report-title"><span>FARMÁCIA JR. · VICE-PRESIDÊNCIA</span><h2>Dashboard Executivo</h2><p>Relatório de fluxo de caixa · {date(start)} a {date(end)} · {accountRows.length===1?accountRows[0].name:"Consolidado de todas as contas"}</p></header>
+     <div className="cash-report-summary">
+      <div><span>Total de receitas confirmadas</span><strong className="statement-credit">{money(income)}</strong></div><div><span>Total de despesas confirmadas</span><strong className="statement-debit">{money(expense)}</strong></div><div><span>Saldo operacional</span><strong>{money(income-expense)}</strong></div><div><span>Registros confirmados</span><strong>{confirmed.length}</strong></div><div><span>Ticket médio de receita</span><strong>{money(averageIncome)}</strong></div><div><span>Margem operacional</span><strong>{margin.toLocaleString("pt-BR",{maximumFractionDigits:1})}%</strong></div><div><span>Saldo inicial consolidado</span><strong>{money(opening)}</strong></div><div><span>Saldo final estimado</span><strong>{money(closing)}</strong></div>
+     </div>
+     <div className="cash-report-health"><strong>Análise automática:</strong> {health}. {expense>income?"As despesas superaram as receitas no período; recomenda-se revisar os principais grupos de gastos.":income===0&&expense===0?"Não houve movimentações confirmadas suficientes para avaliar o resultado.":"Acompanhe a evolução das receitas e despesas e compare com o orçamento aprovado."}</div>
+     <h3>Entradas x saídas</h3>
+     <div className="cash-report-chart"><div className="cash-report-bar-row"><span>Receitas</span><div><i className="income" style={{width:`${income/maxBar*100}%`}}/></div><strong>{money(income)}</strong></div><div className="cash-report-bar-row"><span>Despesas</span><div><i className="expense" style={{width:`${expense/maxBar*100}%`}}/></div><strong>{money(expense)}</strong></div></div>
+     <h3>Resumo por conta bancária</h3>
+     <div className="statement-table-wrap cash-report-table"><table className="statement-table"><thead><tr><th>Conta</th><th>Saldo inicial</th><th>Entradas</th><th>Saídas</th><th>Saldo final</th></tr></thead><tbody>{accountRows.map(a=><tr key={a.id}><td><strong>{a.name}</strong><small>{a.bank}</small></td><td>{money(a.opening)}</td><td className="statement-credit">{money(a.income)}</td><td className="statement-debit">{money(a.expense)}</td><td><strong>{money(a.closing)}</strong></td></tr>)}</tbody></table></div>
+     <p className="cash-report-note">O saldo final é calculado pelo saldo inicial cadastrado, ajustado pelas movimentações confirmadas anteriores ao período e pelas entradas/saídas confirmadas dentro do período.</p>
+    </section>
+    <section className="cash-report-page">
+     <header className="cash-report-title"><span>FARMÁCIA JR. · VICE-PRESIDÊNCIA</span><h2>Resumo por Projeto / Atividade</h2><p>Período: {date(start)} a {date(end)}</p></header>
+     <p className="cash-report-note">A Gestão Financeira atual possui o campo “Projeto / atividade”, mas não possui um campo próprio de Diretoria. Por isso, este resumo usa o valor efetivamente cadastrado nesse campo, sem presumir que ele representa uma diretoria.</p>
+     <div className="statement-table-wrap cash-report-table"><table className="statement-table"><thead><tr><th>Projeto / atividade</th><th>Receitas</th><th>Despesas</th><th>Saldo líquido</th><th>Registros</th></tr></thead><tbody>{projectRows.map(([name,v])=><tr key={name}><td>{name}</td><td className="statement-credit">{money(v.income)}</td><td className="statement-debit">{money(v.expense)}</td><td>{money(v.income-v.expense)}</td><td>{v.count}</td></tr>)}{!projectRows.length&&<tr><td colSpan={5}>Nenhuma movimentação confirmada no período.</td></tr>}</tbody></table></div>
+     <h3>Resumo por categoria</h3>
+     <div className="statement-table-wrap cash-report-table"><table className="statement-table"><thead><tr><th>Categoria</th><th>Receitas</th><th>Despesas</th><th>Saldo líquido</th></tr></thead><tbody>{categoryRows.map(([name,v])=><tr key={name}><td>{name}</td><td className="statement-credit">{money(v.income)}</td><td className="statement-debit">{money(v.expense)}</td><td>{money(v.income-v.expense)}</td></tr>)}{!categoryRows.length&&<tr><td colSpan={4}>Nenhuma movimentação confirmada no período.</td></tr>}</tbody></table></div>
+     <h3>Observações / análise da Vice-Presidência</h3><div className="cash-report-observations"><p>________________________________________________________________________________________________</p><p>________________________________________________________________________________________________</p><p>________________________________________________________________________________________________</p></div>
+    </section>
+    <section className="cash-report-page">
+     <header className="cash-report-title"><span>FARMÁCIA JR. · VICE-PRESIDÊNCIA</span><h2>Base do Fluxo de Caixa</h2><p>Período: {date(start)} a {date(end)}</p></header>
+     <div className="cash-report-inline-filters no-print">
+      <label>Projeto / atividade<select value={project} onChange={e=>setProject(e.target.value)}><option value="">Todos</option>{projects.map(p=><option key={p} value={p}>{p}</option>)}</select></label>
+      <label>Situação do lançamento<select value={status} onChange={e=>setStatus(e.target.value)}><option value="todos">Todas</option><option value="confirmada">Confirmadas</option><option value="rascunho">Rascunhos</option><option value="estornada">Estornadas</option></select></label>
+     </div>
+     <div className="statement-table-wrap cash-report-table"><table className="statement-table"><thead><tr><th>Data</th><th>Projeto / atividade</th><th>Tipo</th><th>Categoria</th><th>Descrição / finalidade</th><th>Valor registrado</th><th>Conta bancária</th><th>Situação</th></tr></thead><tbody>{detailRows.map(m=><tr key={m.id}><td>{date(m.data_movimento)}</td><td>{m.projeto_atividade||"Não informado"}</td><td>{m.tipo==="receita"?"Receita":"Despesa"}</td><td>{data.categories.find(c=>c.id===m.categoria_id)?.nome||"Sem categoria"}</td><td><strong>{m.finalidade||"Aguardando identificação"}</strong>{m.descricao_bancaria&&<small>{m.descricao_bancaria}</small>}</td><td className={m.tipo==="receita"?"statement-credit":"statement-debit"}>{money(Number(m.valor))}</td><td>{m.vp_contas_bancarias?.nome||data.accounts.find(a=>a.id===m.conta_id)?.nome||"—"}</td><td>{m.status==="confirmada"?"Confirmada":m.status==="estornada"?"Estornada":"Rascunho"}{m.status_identificacao==="aguardando_identificacao"?" · Identificação pendente":""}</td></tr>)}{!detailRows.length&&<tr><td colSpan={8}>Nenhum registro para os filtros selecionados.</td></tr>}</tbody></table></div>
+     <div className="cash-report-document-notes"><strong>Documentação e Onvio</strong><p>O cadastro financeiro atual não disponibiliza, nesta consulta, campos estruturados de taxas, valor bruto, valor líquido separado, nota fiscal ou situação contábil no Onvio. O valor exibido é o valor efetivamente registrado na movimentação bancária. Esses dados não são estimados nem preenchidos automaticamente.</p><strong>Pendências de identificação</strong><p>{data.pending.length?data.pending.length+" movimentação(ões) confirmada(s) aguardam identificação.":"Não há movimentações aguardando identificação no período."}</p></div>
+     <footer className="cash-report-footer">Documento gerado pelo sistema da Vice-Presidência da Farmácia Jr. · {new Date().toLocaleString("pt-BR")}</footer>
+    </section>
    </div>
   </>}
  </section>;
