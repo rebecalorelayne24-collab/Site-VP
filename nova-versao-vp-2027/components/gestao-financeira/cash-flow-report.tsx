@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { downloadCashFlowExcel } from "./cash-flow-excel";
 
 type Account = { id:string; nome:string; banco:string; saldo_inicial:number|string; data_saldo_inicial:string|null };
 type Category = { id:string; nome:string };
@@ -37,7 +38,7 @@ export default function CashFlowReport(){
  const health=income-expense>0?"Resultado operacional positivo":income-expense<0?"Atenção: resultado operacional negativo":"Resultado operacional equilibrado";
  const maxBar=Math.max(income,expense,1);
  return <section className="finance-panel cash-report-panel">
-  <div className="finance-panel-heading"><div><span className="eyebrow">RELATÓRIOS FINANCEIROS</span><h2>Fluxo de caixa — relatório gerencial</h2></div><button className="finance-confirm-button no-print" onClick={()=>window.print()} disabled={!generated||loading}>Imprimir / salvar PDF</button></div>
+  <div className="finance-panel-heading"><div><span className="eyebrow">RELATÓRIOS FINANCEIROS</span><h2>Fluxo de caixa — relatório gerencial</h2></div><div className="cash-report-actions no-print"><button className="finance-refresh" onClick={()=>{if(data)void downloadCashFlowExcel(data,start,end);}} disabled={!generated||loading}>Baixar relatório Excel</button><button className="finance-confirm-button" onClick={()=>window.print()} disabled={!generated||loading}>Imprimir / salvar PDF</button></div></div>
   <p className="finance-help">Documento estruturado em Dashboard Executivo, Resumo por Projeto/Atividade e Base do Fluxo de Caixa. Os indicadores consideram apenas movimentações confirmadas; rascunhos e estornos permanecem identificados na base.</p>
   {error&&<div className="finance-alert error">{error}</div>}
   <div className="statement-upload-grid cash-report-filters no-print">
