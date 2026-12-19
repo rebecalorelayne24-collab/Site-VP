@@ -45,13 +45,15 @@ export async function GET() {
   if ("response" in ctx) return ctx.response;
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Sem permissão para visualizar a conciliação." }, { status: 403 });
   try {
-    const [imports, movements, reimbursements, sales] = await Promise.all([
+    const [imports, movements, reimbursements, sales, markedMovements] = await Promise.all([
       db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,conta_id,status,periodo_inicio,periodo_fim&status=in.(em_conferencia,parcial,confirmada)&conta_id=not.is.null&order=criado_em.desc&limit=100"),
       db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem,linha_extrato_id&origem=eq.manual&status=eq.confirmada&linha_extrato_id=is.null&order=data_movimento.desc&limit=1000"),
       db(ctx, "/vp_reembolsos?select=id,codigo,membro_nome,descricao,valor_solicitado,valor_aprovado,data_pagamento,status&status=eq.pago&order=data_pagamento.desc&limit=500"),
       getTotemSales(),
+      db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem,incluir_conciliacao_totem&incluir_conciliacao_totem=eq.true&tipo=eq.receita&status=eq.confirmada&order=data_movimento.desc&limit=500"),
     ]);
     const importList = Array.isArray(imports) ? imports : [];
+    const markedList = Array.isArray(markedMovements) ? markedMovements : [];
     const movementList = Array.isArray(movements) ? movements : [];
     const ids = importList.map((item: any) => item.id);
     let lines: any[] = [];
@@ -83,7 +85,19 @@ export async function GET() {
       const candidates = [...manualCandidates, ...reimbursementCandidates, ...saleCandidates].sort((a: any, b: any) => a.differenceDays - b.differenceDays);
       return { line, importacao: imported, candidates, linkedMovement: line.status === "vinculada" ? linkedById.get(line.movimentacao_id) || null : null };
     });
-    return NextResponse.json({ suggestions: suggestions.filter((item: any) => item.line.status === "pendente"), reconciled: suggestions.filter((item: any) => item.line.status === "vinculada"), pendingLines: suggestions.filter((item: any) => item.line.status === "pendente").length, canReconcile: ctx.allowed("editar") || ctx.allowed("conciliar") });
+    const totemSuggestions = markedList.map((movement: any) => {
+      const candidates = (Array.isArray(sales) ? sales : []).filter((sale: any) =>
+        Math.round(Number(sale.valor) * 100) === Math.round(Number(movement.valor) * 100) &&
+        Math.abs(day(String(sale.created_at).slice(0,10)) - day(movement.data_movimento)) <= 2
+      ).map((sale: any) => ({
+        id: "venda:" + sale.id, sourceId: sale.id, sourceType: "venda_existente", sourceLabel: "Venda do Totem",
+        data_movimento: String(sale.created_at).slice(0,10), descricao_bancaria: sale.descricao || sale.categoria || "Venda do Totem",
+        finalidade: sale.cliente_nome || sale.membro || sale.categoria || "Venda do Totem", tipo: "receita",
+        valor: Number(sale.valor), differenceDays: Math.abs(day(String(sale.created_at).slice(0,10)) - day(movement.data_movimento))
+      }));
+      return { movement, candidates: candidates.sort((x: any, y: any) => x.differenceDays - y.differenceDays) };
+    });
+    return NextResponse.json({ suggestions: suggestions.filter((item: any) => item.line.status === "pendente"), reconciled: suggestions.filter((item: any) => item.line.status === "vinculada"), totemSuggestions, pendingLines: suggestions.filter((item: any) => item.line.status === "pendente").length, canReconcile: ctx.allowed("editar") || ctx.allowed("conciliar") });
   } catch (e) {
     console.error("[financeiro][conciliacao] Falha ao carregar sugestões:", e);
     return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível carregar sugestões de conciliação." }, { status: 502 });
@@ -100,6 +114,32 @@ export async function POST(request: NextRequest) {
     const movementId = typeof body.movementId === "string" ? body.movementId : "";
     const sourceType = typeof body.sourceType === "string" ? body.sourceType : "manual";
     const sourceId = typeof body.sourceId === "string" ? body.sourceId : "";
+    if (sourceType === "venda_existente") {
+      if (!movementId || !sourceId) return NextResponse.json({ error: "Movimentação ou venda não identificada." }, { status: 400 });
+      const rows = await db(ctx, "/vp_movimentacoes?select=id,data_movimento,tipo,valor,status,incluir_conciliacao_totem&id=eq." + encodeURIComponent(movementId) + "&limit=1");
+      const movement = Array.isArray(rows) ? rows[0] : null;
+      if (!movement || movement.status !== "confirmada" || movement.tipo !== "receita" || movement.incluir_conciliacao_totem !== true) return NextResponse.json({ error: "A movimentação não está marcada para conciliação com o Totem." }, { status: 409 });
+      const sales = await getTotemSales();
+      const sale = sales.find((item: any) => item.id === sourceId);
+      if (!sale || Math.round(Number(sale.valor) * 100) !== Math.round(Number(movement.valor) * 100) || Math.abs(day(String(sale.created_at).slice(0,10)) - day(movement.data_movimento)) > 2) return NextResponse.json({ error: "A venda do Totem não corresponde à movimentação selecionada." }, { status: 409 });
+      const links = await db(ctx, "/vp_vinculos_vendas?select=id,movimentacao_id,valor_conciliado&registro_origem_id=eq." + encodeURIComponent(sourceId) + "&status=neq.desfeito");
+      const linked = Array.isArray(links) ? links : [];
+      const alreadyLinked = linked.reduce((sum: number, item: any) => sum + Number(item.valor_conciliado || 0), 0);
+      if (alreadyLinked + 0.009 >= Number(sale.valor)) return NextResponse.json({ error: "Esta venda já está totalmente conciliada." }, { status: 409 });
+      if (linked.some((item: any) => item.movimentacao_id === movement.id)) return NextResponse.json({ error: "Esta movimentação já está vinculada a essa venda." }, { status: 409 });
+      await db(ctx, "/vp_vinculos_vendas", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
+        movimentacao_id: movement.id, sistema_origem: "app_vendas", tabela_origem: "vendas", registro_origem_id: sale.id,
+        valor_venda: Number(sale.valor), valor_conciliado: Number(movement.valor), data_venda: sale.created_at,
+        descricao_venda: sale.descricao || "", categoria_venda: sale.categoria || "Outro",
+        detalhes_venda: { forma_pagamento: sale.forma_pagamento, membro: sale.membro, cliente_nome: sale.cliente_nome, device_name: sale.device_name, produtos: sale.payload },
+        status: "conciliado", vinculado_por: ctx.session.user.id
+      }) });
+      await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
+        entidade: "vp_movimentacoes", entidade_id: movement.id, acao: "movimentacao_existente_vinculada_venda_totem",
+        ator_user_id: ctx.session.user.id, detalhes: { source_id: sale.id, valor: Number(movement.valor), sem_criar_nova_movimentacao: true }
+      }) });
+      return NextResponse.json({ ok: true, movementId: movement.id, message: "Venda do Totem vinculada à movimentação existente. Nenhum lançamento financeiro novo foi criado." });
+    }
     if (!lineId) return NextResponse.json({ error: "Selecione a linha do extrato." }, { status: 400 });
     if (sourceType === "manual") {
       if (!movementId) return NextResponse.json({ error: "Selecione a movimentação correspondente." }, { status: 400 });
