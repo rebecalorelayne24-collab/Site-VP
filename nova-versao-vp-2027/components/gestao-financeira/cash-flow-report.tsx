@@ -15,7 +15,7 @@ const today=()=>localDate(new Date());
 export default function CashFlowReport(){
  const [start,setStart]=useState(monthStart),[end,setEnd]=useState(today),[account,setAccount]=useState(""),[data,setData]=useState<ReportData|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[generated,setGenerated]=useState(false);
  async function load(){
-  const normalize=(value:string)=>{if(/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return value;const br=value.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);return br?br[3]+"-"+br[2]+"-"+br[1]:"";};
+  const normalize=(value:string)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(value))return value;const br=value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return br?br[3]+"-"+br[2]+"-"+br[1]:"";};
   const normalizedStart=normalize(start),normalizedEnd=normalize(end);
   if(!normalizedStart||!normalizedEnd||normalizedStart>normalizedEnd){setError("Informe um período válido. Confira as datas inicial e final.");return;}
   setLoading(true);setError("");setGenerated(false);
