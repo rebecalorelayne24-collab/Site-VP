@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
         || !source.data_pagamento || Math.abs(day(String(source.data_pagamento).slice(0,10)) - day(line.data_movimento)) > 2) {
         return NextResponse.json({ error: "O reembolso não corresponde mais a esta linha do extrato." }, { status: 409 });
       }
-      const existing = await db(ctx, "/vp_movimentacoes?select=id&id=eq." + encodeURIComponent(sourceId) + "&origem=eq.reembolso&limit=1");
+      const existing = await db(ctx, "/vp_movimentacoes?select=id&referencia_origem=eq." + encodeURIComponent(sourceId) + "&origem=eq.reembolso&limit=1");
       if (Array.isArray(existing) && existing.length) return NextResponse.json({ error: "Este reembolso já está vinculado a uma movimentação financeira." }, { status: 409 });
     } else {
       const sales = await getTotemSales();
