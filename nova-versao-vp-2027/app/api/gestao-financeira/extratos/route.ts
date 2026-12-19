@@ -138,7 +138,7 @@ async function fetchWithTransientRetry(url: string, init: RequestInit): Promise<
 }
 
 function parseStructuredModelJson(value: string): any {
-  const trimmed = value.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const trimmed = value.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
   const start = trimmed.indexOf("{");
   const end = trimmed.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("A IA não retornou um objeto JSON completo para este extrato.");
@@ -146,8 +146,7 @@ function parseStructuredModelJson(value: string): any {
     .replace(/([{,]\s*)([A-Za-z_$][A-Za-z0-9_$-]*)(\s*:)/g, '$1"$2"$3')
     .replace(/,\s*([}\]])/g, "$1");
 
-  // Gemini occasionally emits literal control characters or stray backslashes
-  // inside bank descriptions. Repair only JSON string escaping; never alter values.
+  // Repair invalid escaping and unescaped quotation marks inside model-generated strings.
   let normalized = "";
   let inString = false;
   let escaped = false;
@@ -160,34 +159,37 @@ function parseStructuredModelJson(value: string): any {
     }
     if (escaped) {
       if ('"\\/bfnrtu'.includes(char)) normalized += char;
-      else normalized += "\\\\" + char;
+      else normalized += "\\" + char;
       escaped = false;
       continue;
     }
-    if (char === "\\\\") {
+    if (char === "\\") {
+      normalized += char;
       escaped = true;
       continue;
     }
     if (char === '"') {
-      normalized += char;
-      inString = false;
+      let next = i + 1;
+      while (next < candidate.length && /\s/.test(candidate[next])) next++;
+      const following = candidate[next];
+      if (following === "," || following === "}" || following === "]" || following === ":" || next >= candidate.length) {
+        normalized += char;
+        inString = false;
+      } else {
+        normalized += '\\"';
+      }
       continue;
     }
     const code = char.charCodeAt(0);
-    if (code < 0x20) {
-      normalized += code === 10 ? "\\n" : code === 13 ? "\\r" : code === 9 ? "\\t" : " ";
-    } else {
-      normalized += char;
-    }
+    if (code < 0x20) normalized += code === 10 ? "\\n" : code === 13 ? "\\r" : code === 9 ? "\\t" : " ";
+    else normalized += char;
   }
-  if (escaped) normalized += "\\\\";
   try {
     return JSON.parse(normalized);
   } catch {
     throw new Error("A IA retornou a leitura do PDF em um formato inválido. Nenhuma movimentação foi importada. Tente novamente; se persistir, envie o extrato em PDF novamente ou em CSV/OFX.");
   }
 }
-
 function toGeminiSchema(value: any): any {
   if (Array.isArray(value)) return value.map(toGeminiSchema);
   if (!value || typeof value !== "object") return value;
