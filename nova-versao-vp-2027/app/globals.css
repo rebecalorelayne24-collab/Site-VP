@@ -482,3 +482,30 @@ a { color: inherit; text-decoration: none; }
  .cash-report-table .statement-table tr { break-inside:avoid; }
  .cash-report-summary>div { break-inside:avoid; }
 }
+
+
+/* Relatório de fluxo de caixa — modelo gerencial em três páginas */
+.cash-report-page { break-after:page; page-break-after:always; }
+.cash-report-page:last-child { break-after:auto; page-break-after:auto; }
+.cash-report-health { margin:14px 0; padding:12px 14px; border:1px solid #eadbe1; border-radius:9px; background:#fff8fa; color:#684653; font-size:10px; line-height:1.55; }
+.cash-report-chart { display:flex; flex-direction:column; gap:13px; padding:13px 15px; border:1px solid #eee5e9; border-radius:9px; }
+.cash-report-bar-row { display:grid; grid-template-columns:72px minmax(100px,1fr) 125px; gap:12px; align-items:center; color:#6d5962; font-size:9px; }
+.cash-report-bar-row>div { height:13px; overflow:hidden; border-radius:10px; background:#f5edf0; }
+.cash-report-bar-row i { display:block; height:100%; min-width:0; border-radius:10px; }
+.cash-report-bar-row i.income { background:#6b9b78; }
+.cash-report-bar-row i.expense { background:#bd6684; }
+.cash-report-bar-row strong { text-align:right; color:#49343d; font-size:9px; }
+.cash-report-note { color:#8a7880; font-size:9px; line-height:1.55; }
+.cash-report-inline-filters { display:flex; flex-wrap:wrap; gap:12px; margin:14px 0; }
+.cash-report-inline-filters label { display:flex; flex-direction:column; gap:5px; min-width:190px; color:#59414b; font-size:9px; font-weight:700; }
+.cash-report-inline-filters select { min-height:34px; padding:6px 9px; border:1px solid #eadbe1; border-radius:7px; background:#fff; color:var(--ink); font:inherit; }
+.cash-report-document-notes { margin-top:18px; color:#75636b; font-size:9px; line-height:1.55; }
+.cash-report-document-notes p { margin:5px 0 13px; }
+@media print {
+ .cash-report-page { min-height:180mm; break-after:page; page-break-after:always; }
+ .cash-report-page:last-child { break-after:auto; page-break-after:auto; }
+ .cash-report-inline-filters { display:none!important; }
+ .cash-report-table .statement-table { font-size:8px; }
+ .cash-report-table .statement-table th,.cash-report-table .statement-table td { padding:6px; }
+ .cash-report-chart,.cash-report-health { break-inside:avoid; }
+}
