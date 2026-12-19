@@ -23,7 +23,7 @@ export async function GET(request:NextRequest){
   const admin=(session.user as {role?:string}).role==="admin"||profiles[0].cargo==="vice_presidente";
   if(!admin&&!permissions.some((p:{acao:string;permitido:boolean})=>p.acao==="visualizar"&&p.permitido))return NextResponse.json({error:"Sem permissão para visualizar o fluxo de caixa."},{status:403});
   const q=request.nextUrl.searchParams,start=q.get("inicio")||"",end=q.get("fim")||"",accountId=q.get("conta")||"";
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||start>end)return NextResponse.json({error:"Informe um período válido."},{status:400});
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end)return NextResponse.json({error:"Informe um período válido."},{status:400});
   const [accounts,categories,allMovements]=await Promise.all([
    db(apiUrl,token,"/vp_contas_bancarias?select=id,nome,banco,saldo_inicial,data_saldo_inicial,ativa&order=nome.asc"),
    db(apiUrl,token,"/vp_categorias_financeiras?select=id,nome"),
