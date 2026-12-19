@@ -142,10 +142,45 @@ function parseStructuredModelJson(value: string): any {
   const start = trimmed.indexOf("{");
   const end = trimmed.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("A IA não retornou um objeto JSON completo para este extrato.");
-  const candidate = trimmed.slice(start, end + 1);
-  const normalized = candidate
+  const candidate = trimmed.slice(start, end + 1)
     .replace(/([{,]\s*)([A-Za-z_$][A-Za-z0-9_$-]*)(\s*:)/g, '$1"$2"$3')
     .replace(/,\s*([}\]])/g, "$1");
+
+  // Gemini occasionally emits literal control characters or stray backslashes
+  // inside bank descriptions. Repair only JSON string escaping; never alter values.
+  let normalized = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < candidate.length; i++) {
+    const char = candidate[i];
+    if (!inString) {
+      normalized += char;
+      if (char === '"') inString = true;
+      continue;
+    }
+    if (escaped) {
+      if ('"\\/bfnrtu'.includes(char)) normalized += char;
+      else normalized += "\\\\" + char;
+      escaped = false;
+      continue;
+    }
+    if (char === "\\\\") {
+      escaped = true;
+      continue;
+    }
+    if (char === '"') {
+      normalized += char;
+      inString = false;
+      continue;
+    }
+    const code = char.charCodeAt(0);
+    if (code < 0x20) {
+      normalized += code === 10 ? "\\n" : code === 13 ? "\\r" : code === 9 ? "\\t" : " ";
+    } else {
+      normalized += char;
+    }
+  }
+  if (escaped) normalized += "\\\\";
   try {
     return JSON.parse(normalized);
   } catch {
