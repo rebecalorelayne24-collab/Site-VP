@@ -137,6 +137,22 @@ async function fetchWithTransientRetry(url: string, init: RequestInit): Promise<
   throw new Error("Não foi possível concluir a leitura por IA.");
 }
 
+function parseStructuredModelJson(value: string): any {
+  const trimmed = value.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("A IA não retornou um objeto JSON completo para este extrato.");
+  const candidate = trimmed.slice(start, end + 1);
+  const normalized = candidate
+    .replace(/([{,]\s*)([A-Za-z_$][A-Za-z0-9_$-]*)(\s*:)/g, '$1"$2"$3')
+    .replace(/,\s*([}\]])/g, "$1");
+  try {
+    return JSON.parse(normalized);
+  } catch {
+    throw new Error("A IA retornou a leitura do PDF em um formato inválido. Nenhuma movimentação foi importada. Tente novamente; se persistir, envie o extrato em PDF novamente ou em CSV/OFX.");
+  }
+}
+
 function toGeminiSchema(value: any): any {
   if (Array.isArray(value)) return value.map(toGeminiSchema);
   if (!value || typeof value !== "object") return value;
@@ -273,7 +289,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
     ? (payload.candidates?.[0]?.content?.parts || []).filter((item: any) => typeof item.text === "string").map((item: any) => item.text).join("\n")
     : (payload.output || []).flatMap((item: any) => item.content || []).filter((item: any) => item.type === "output_text" && typeof item.text === "string").map((item: any) => item.text).join("\n") || payload.output_text || "";
   if (!outputText) throw new Error("A IA não retornou dados estruturados para este extrato.");
-  const parsed = JSON.parse(outputText);
+  const parsed = parseStructuredModelJson(outputText);
 
   const lines: (ParsedLine & { confidence: number })[] = (Array.isArray(parsed.transactions) ? parsed.transactions : []).map((item: any, index: number) => {
     const date = typeof item.date === "string" ? parseDate(item.date) : null;
