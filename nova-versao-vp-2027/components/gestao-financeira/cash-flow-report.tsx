@@ -15,9 +15,11 @@ const today=()=>localDate(new Date());
 export default function CashFlowReport(){
  const [start,setStart]=useState(monthStart),[end,setEnd]=useState(today),[account,setAccount]=useState(""),[data,setData]=useState<ReportData|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[generated,setGenerated]=useState(false);
  async function load(){
-  if(!start||!end||start>end){setError("Informe um período válido.");return;}
+  const normalize=(value:string)=>{if(/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return value;const br=value.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);return br?br[3]+"-"+br[2]+"-"+br[1]:"";};
+  const normalizedStart=normalize(start),normalizedEnd=normalize(end);
+  if(!normalizedStart||!normalizedEnd||normalizedStart>normalizedEnd){setError("Informe um período válido. Confira as datas inicial e final.");return;}
   setLoading(true);setError("");setGenerated(false);
-  try{const q=new URLSearchParams({inicio:start,fim:end});if(account)q.set("conta",account);
+  try{const q=new URLSearchParams({inicio:normalizedStart,fim:normalizedEnd});if(account)q.set("conta",account);
    const r=await fetch("/api/gestao-financeira/fluxo-caixa?"+q.toString(),{cache:"no-store"});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível gerar o relatório.");
    setData(b);setGenerated(true);
   }catch(e){setError(e instanceof Error?e.message:"Erro ao gerar relatório.");}finally{setLoading(false);}
@@ -35,8 +37,8 @@ export default function CashFlowReport(){
   <p className="finance-help">Gere um documento com a movimentação consolidada das contas, entradas, saídas, saldos e pendências. Somente movimentações confirmadas compõem os totais.</p>
   {error&&<div className="finance-alert error">{error}</div>}
   <div className="statement-upload-grid cash-report-filters no-print">
-   <label className="statement-field">Data inicial<input type="date" value={start} onChange={e=>setStart(e.target.value)}/></label>
-   <label className="statement-field">Data final<input type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label>
+   <label className="statement-field">Data inicial<input type="date" value={start} onChange={e=>{setStart(e.target.value);setError("");}}/></label>
+   <label className="statement-field">Data final<input type="date" value={end} onChange={e=>{setEnd(e.target.value);setError("");}}/></label>
    <label className="statement-field">Conta<select value={account} onChange={e=>setAccount(e.target.value)}><option value="">Todas as contas</option>{(data?.accounts||[]).map(a=><option key={a.id} value={a.id}>{a.nome} · {a.banco}</option>)}</select></label>
    <button className="finance-refresh" onClick={()=>void load()} disabled={loading}>{loading?"Gerando…":"Gerar relatório"}</button>
   </div>
