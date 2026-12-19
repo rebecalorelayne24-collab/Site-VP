@@ -14,7 +14,8 @@ type Suggestion = {
   linkedMovement?: { id: string; finalidade: string | null; descricao_bancaria: string | null; valor: number | string; tipo: string; data_movimento: string; status: string } | null;
 };
 type TotemSuggestion = { movement: { id: string; data_movimento: string; descricao_bancaria: string | null; finalidade: string | null; valor: number | string }; candidates: Candidate[] };
-type Data = { suggestions: Suggestion[]; reconciled: Suggestion[]; totemSuggestions: TotemSuggestion[]; pendingLines: number; canReconcile: boolean };
+type ReconciledTotem = { link: { id: string; data_venda: string; descricao_venda: string | null; valor_venda: number | string; valor_conciliado: number | string; registro_origem_id: string }; movement: { id: string; data_movimento: string; finalidade: string | null; descricao_bancaria: string | null; valor: number | string; tipo: string } };
+type Data = { suggestions: Suggestion[]; reconciled: Suggestion[]; reconciledTotem: ReconciledTotem[]; totemSuggestions: TotemSuggestion[]; pendingLines: number; canReconcile: boolean };
 const money = (v: number | string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v || 0));
 const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
 
@@ -82,6 +83,7 @@ export default function FinancialReconciliation() {
   const suggested = data?.suggestions.filter(item => item.candidates.length) || [];
   const unmatched = data?.suggestions.filter(item => !item.candidates.length) || [];
   const reconciled = data?.reconciled || [];
+  const reconciledTotem = data?.reconciledTotem || [];
 
   return <section className="finance-panel reconciliation-panel">
     <div className="finance-panel-heading">
@@ -157,14 +159,24 @@ export default function FinancialReconciliation() {
       </>}
 
       <div className="finance-panel-heading"><div><span className="eyebrow">ETAPA 2</span><h3>Conciliações concluídas</h3></div></div>
-      {!reconciled.length ? <div className="finance-empty">As linhas conciliadas aparecerão aqui depois da confirmação de um vínculo ou da confirmação do extrato.</div> : <div className="statement-table-wrap"><table className="statement-table"><thead><tr><th>Data</th><th>Extrato</th><th>Movimentação vinculada</th><th>Tipo</th><th>Valor</th><th>Status</th></tr></thead><tbody>{reconciled.map(item => <tr key={item.line.id}>
-        <td>{date(item.line.data_movimento)}</td>
-        <td><strong>{item.line.descricao_original}</strong><small className="movement-description">{item.importacao?.nome_arquivo || "Extrato"}</small></td>
-        <td>{item.linkedMovement?.finalidade || item.linkedMovement?.descricao_bancaria || "Movimentação vinculada"} </td>
-        <td>{item.line.tipo === "receita" ? "Entrada" : "Saída"}</td>
-        <td>{money(item.line.valor)}</td>
-        <td><span className="account-active">Conciliado</span></td>
-      </tr>)}</tbody></table></div>}
+      {!reconciled.length && !reconciledTotem.length ? <div className="finance-empty">As linhas conciliadas e os vínculos com vendas do Totem aparecerão aqui depois da confirmação.</div> : <div className="statement-table-wrap"><table className="statement-table"><thead><tr><th>Data</th><th>Origem</th><th>Movimentação vinculada</th><th>Tipo</th><th>Valor</th><th>Status</th></tr></thead><tbody>
+        {reconciled.map(item => <tr key={item.line.id}>
+          <td>{date(item.line.data_movimento)}</td>
+          <td><strong>{item.line.descricao_original}</strong><small className="movement-description">{item.importacao?.nome_arquivo || "Extrato bancário"}</small></td>
+          <td>{item.linkedMovement?.finalidade || item.linkedMovement?.descricao_bancaria || "Movimentação vinculada"}</td>
+          <td>{item.line.tipo === "receita" ? "Entrada" : "Saída"}</td>
+          <td>{money(item.line.valor)}</td>
+          <td><span className="account-active">Conciliado</span></td>
+        </tr>)}
+        {reconciledTotem.map(item => <tr key={"totem-link-" + item.link.id}>
+          <td>{date(item.link.data_venda || item.movement.data_movimento)}</td>
+          <td><strong>Venda do Totem</strong><small className="movement-description">{item.link.descricao_venda || "Venda vinculada manualmente"}</small></td>
+          <td>{item.movement.finalidade || item.movement.descricao_bancaria || "Recebimento existente"}</td>
+          <td>Entrada</td>
+          <td>{money(item.link.valor_conciliado)}</td>
+          <td><span className="account-active">Conciliado com Totem</span></td>
+        </tr>)}
+      </tbody></table></div>}
       {!data?.canReconcile && <p className="statement-warning">Seu perfil pode consultar as sugestões, mas não tem permissão para confirmar vínculos.</p>}
     </>}
     <p className="finance-footnote">Cada vínculo registra usuário, data e dados de origem no histórico financeiro. O lançamento original é preservado e não é duplicado.</p>
