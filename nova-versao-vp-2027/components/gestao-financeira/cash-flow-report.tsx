@@ -8,8 +8,9 @@ type Movement = { id:string; conta_id:string; data_movimento:string; finalidade:
 type ReportData = { accounts:Account[]; categories:Category[]; movements:Movement[]; openingBalances:Record<string,number>; pending:Movement[]; canView:boolean };
 const money=(v:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(v);
 const date=(v:string)=>v?new Date(v+"T12:00:00").toLocaleDateString("pt-BR"):"—";
-const monthStart=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).toISOString().slice(0,10)};
-const today=()=>new Date().toISOString().slice(0,10);
+const localDate=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const monthStart=()=>{const d=new Date();return localDate(new Date(d.getFullYear(),d.getMonth(),1))};
+const today=()=>localDate(new Date());
 
 export default function CashFlowReport(){
  const [start,setStart]=useState(monthStart),[end,setEnd]=useState(today),[account,setAccount]=useState(""),[data,setData]=useState<ReportData|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[generated,setGenerated]=useState(false);
