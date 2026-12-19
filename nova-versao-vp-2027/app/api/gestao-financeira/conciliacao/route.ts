@@ -45,12 +45,13 @@ export async function GET() {
   if ("response" in ctx) return ctx.response;
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Sem permissão para visualizar a conciliação." }, { status: 403 });
   try {
-    const [imports, movements, reimbursements, sales, markedMovements] = await Promise.all([
+    const [imports, movements, reimbursements, sales, markedMovements, totemLinks] = await Promise.all([
       db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,conta_id,status,periodo_inicio,periodo_fim&status=in.(em_conferencia,parcial,confirmada)&conta_id=not.is.null&order=criado_em.desc&limit=100"),
       db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem,linha_extrato_id&origem=eq.manual&status=eq.confirmada&linha_extrato_id=is.null&order=data_movimento.desc&limit=1000"),
       db(ctx, "/vp_reembolsos?select=id,codigo,membro_nome,descricao,valor_solicitado,valor_aprovado,data_pagamento,status&status=eq.pago&order=data_pagamento.desc&limit=500"),
       getTotemSales(),
       db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem,incluir_conciliacao_totem&incluir_conciliacao_totem=eq.true&tipo=eq.receita&status=eq.confirmada&order=data_movimento.desc&limit=500"),
+      db(ctx, "/vp_vinculos_vendas?select=id,movimentacao_id,registro_origem_id,data_venda,descricao_venda,valor_venda,valor_conciliado,status&status=eq.conciliado&order=data_venda.desc&limit=1000"),
     ]);
     const importList = Array.isArray(imports) ? imports : [];
     const markedList = Array.isArray(markedMovements) ? markedMovements : [];
@@ -85,7 +86,19 @@ export async function GET() {
       const candidates = [...manualCandidates, ...reimbursementCandidates, ...saleCandidates].sort((a: any, b: any) => a.differenceDays - b.differenceDays);
       return { line, importacao: imported, candidates, linkedMovement: line.status === "vinculada" ? linkedById.get(line.movimentacao_id) || null : null };
     });
-    const totemSuggestions = markedList.map((movement: any) => {
+    const savedTotemLinks = Array.isArray(totemLinks) ? totemLinks : [];
+    const linkedExistingIds = [...new Set(savedTotemLinks.map((link: any) => link.movimentacao_id).filter(Boolean))];
+    let existingTotemMovements: any[] = [];
+    if (linkedExistingIds.length) {
+      existingTotemMovements = await db(ctx, "/vp_movimentacoes?select=id,finalidade,descricao_bancaria,valor,tipo,data_movimento,status&id=in.(" + linkedExistingIds.map((id: string) => encodeURIComponent(id)).join(",") + ")");
+    }
+    const existingTotemMovementById = new Map((Array.isArray(existingTotemMovements) ? existingTotemMovements : []).map((movement: any) => [movement.id, movement]));
+    const reconciledTotem = savedTotemLinks.map((link: any) => ({
+      link,
+      movement: existingTotemMovementById.get(link.movimentacao_id) || null,
+    })).filter((item: any) => item.movement);
+    const reconciledTotemMovementIds = new Set(reconciledTotem.map((item: any) => item.movement.id));
+    const totemSuggestions = markedList.filter((movement: any) => !reconciledTotemMovementIds.has(movement.id)).map((movement: any) => {
       const candidates = (Array.isArray(sales) ? sales : []).filter((sale: any) =>
         Math.round(Number(sale.valor) * 100) === Math.round(Number(movement.valor) * 100) &&
         Math.abs(day(String(sale.created_at).slice(0,10)) - day(movement.data_movimento)) <= 2
@@ -97,7 +110,7 @@ export async function GET() {
       }));
       return { movement, candidates: candidates.sort((x: any, y: any) => x.differenceDays - y.differenceDays) };
     });
-    return NextResponse.json({ suggestions: suggestions.filter((item: any) => item.line.status === "pendente"), reconciled: suggestions.filter((item: any) => item.line.status === "vinculada"), totemSuggestions, pendingLines: suggestions.filter((item: any) => item.line.status === "pendente").length, canReconcile: ctx.allowed("editar") || ctx.allowed("conciliar") });
+    return NextResponse.json({ suggestions: suggestions.filter((item: any) => item.line.status === "pendente"), reconciled: suggestions.filter((item: any) => item.line.status === "vinculada"), reconciledTotem, totemSuggestions, pendingLines: suggestions.filter((item: any) => item.line.status === "pendente").length, canReconcile: ctx.allowed("editar") || ctx.allowed("conciliar") });
   } catch (e) {
     console.error("[financeiro][conciliacao] Falha ao carregar sugestões:", e);
     return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível carregar sugestões de conciliação." }, { status: 502 });
