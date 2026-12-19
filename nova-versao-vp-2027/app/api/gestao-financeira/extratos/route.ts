@@ -186,8 +186,24 @@ function parseStructuredModelJson(value: string): any {
   }
   try {
     return JSON.parse(normalized);
-  } catch {
-    throw new Error("A IA retornou a leitura do PDF em um formato inválido. Nenhuma movimentação foi importada. Tente novamente; se persistir, envie o extrato em PDF novamente ou em CSV/OFX.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "JSON inválido";
+    const positionMatch = message.match(/position (\d+)/i);
+    const position = positionMatch ? Number(positionMatch[1]) : -1;
+    const before = position >= 0 ? normalized.slice(0, position) : "";
+    const line = position >= 0 ? before.split("\\n").length : null;
+    const column = position >= 0 ? position - before.lastIndexOf("\\n") : null;
+    console.error("[financeiro][extratos][ai-json-invalid]", JSON.stringify({
+      parserMessage: message.slice(0, 180),
+      outputLength: value.length,
+      normalizedLength: normalized.length,
+      errorPosition: position,
+      errorLine: line,
+      errorColumn: column,
+      startsWithObject: normalized.trimStart().startsWith("{"),
+      endsWithObject: normalized.trimEnd().endsWith("}"),
+    }));
+    throw new Error("A IA retornou a leitura do PDF em um formato inválido. Nenhuma movimentação foi importada. O erro foi registrado para diagnóstico; tente novamente mais tarde ou envie o extrato em CSV/OFX.");
   }
 }
 function toGeminiSchema(value: any): any {
@@ -325,7 +341,22 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
   const outputText = provider === "gemini"
     ? (payload.candidates?.[0]?.content?.parts || []).filter((item: any) => typeof item.text === "string").map((item: any) => item.text).join("\n")
     : (payload.output || []).flatMap((item: any) => item.content || []).filter((item: any) => item.type === "output_text" && typeof item.text === "string").map((item: any) => item.text).join("\n") || payload.output_text || "";
-  if (!outputText) throw new Error("A IA não retornou dados estruturados para este extrato.");
+  if (!outputText) {
+    console.error("[financeiro][extratos][ai-empty-output]", JSON.stringify({
+      provider,
+      finishReason: payload.candidates?.[0]?.finishReason || payload.status || null,
+      promptFeedback: payload.promptFeedback?.blockReason || null,
+      candidateCount: Array.isArray(payload.candidates) ? payload.candidates.length : null,
+    }));
+    throw new Error("A IA não retornou dados estruturados para este extrato.");
+  }
+  console.info("[financeiro][extratos][ai-response]", JSON.stringify({
+    provider,
+    finishReason: payload.candidates?.[0]?.finishReason || payload.status || null,
+    outputLength: outputText.length,
+    promptTokenCount: payload.usageMetadata?.promptTokenCount ?? null,
+    candidatesTokenCount: payload.usageMetadata?.candidatesTokenCount ?? null,
+  }));
   const parsed = parseStructuredModelJson(outputText);
 
   const lines: (ParsedLine & { confidence: number })[] = (Array.isArray(parsed.transactions) ? parsed.transactions : []).map((item: any, index: number) => {
