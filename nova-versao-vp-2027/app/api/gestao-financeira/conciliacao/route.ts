@@ -45,10 +45,11 @@ export async function GET() {
   if ("response" in ctx) return ctx.response;
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Sem permissão para visualizar a conciliação." }, { status: 403 });
   try {
-    const [imports, movements, reimbursements, sales, markedMovements, totemLinks] = await Promise.all([
+    const [imports, movements, reimbursements, linkedReimbursementMovements, sales, markedMovements, totemLinks] = await Promise.all([
       db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,conta_id,status,periodo_inicio,periodo_fim&status=in.(em_conferencia,parcial,confirmada)&conta_id=not.is.null&order=criado_em.desc&limit=100"),
       db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem,linha_extrato_id&origem=eq.manual&status=eq.confirmada&linha_extrato_id=is.null&order=data_movimento.desc&limit=1000"),
       db(ctx, "/vp_reembolsos?select=id,codigo,membro_nome,descricao,valor_solicitado,valor_aprovado,data_pagamento,status&status=eq.pago&order=data_pagamento.desc&limit=500"),
+      db(ctx, "/vp_movimentacoes?select=id,referencia_origem&origem=eq.reembolso&status=eq.confirmada&limit=1000"),
       getTotemSales(),
       db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem,incluir_conciliacao_totem&incluir_conciliacao_totem=eq.true&tipo=eq.receita&status=eq.confirmada&order=data_movimento.desc&limit=500"),
       db(ctx, "/vp_vinculos_vendas?select=id,movimentacao_id,registro_origem_id,data_venda,descricao_venda,valor_venda,valor_conciliado,status&status=eq.conciliado&order=data_venda.desc&limit=1000"),
@@ -56,6 +57,11 @@ export async function GET() {
     const importList = Array.isArray(imports) ? imports : [];
     const markedList = Array.isArray(markedMovements) ? markedMovements : [];
     const movementList = Array.isArray(movements) ? movements : [];
+    const reconciledReimbursementIds = new Set(
+      (Array.isArray(linkedReimbursementMovements) ? linkedReimbursementMovements : [])
+        .map((movement: any) => movement.referencia_origem)
+        .filter(Boolean)
+    );
     const ids = importList.map((item: any) => item.id);
     let lines: any[] = [];
     if (ids.length) {
@@ -76,7 +82,8 @@ export async function GET() {
           && Math.abs(day(movement.data_movimento) - day(line.data_movimento)) <= 2)
         .map((movement: any) => ({ ...movement, sourceType: "manual", sourceId: movement.id, sourceLabel: "Movimentação manual", differenceDays: Math.abs(day(movement.data_movimento) - day(line.data_movimento)) }));
       const reimbursementCandidates = line.tipo === "despesa" ? (Array.isArray(reimbursements) ? reimbursements : [])
-        .filter((item: any) => Math.round(Number(item.valor_aprovado ?? item.valor_solicitado) * 100) === Math.round(Number(line.valor) * 100)
+        .filter((item: any) => !reconciledReimbursementIds.has(item.id)
+          && Math.round(Number(item.valor_aprovado ?? item.valor_solicitado) * 100) === Math.round(Number(line.valor) * 100)
           && item.data_pagamento && Math.abs(day(String(item.data_pagamento).slice(0,10)) - day(line.data_movimento)) <= 2)
         .map((item: any) => ({ id: "reembolso:" + item.id, sourceId: item.id, sourceType: "reembolso", sourceLabel: "Reembolso pago #" + item.codigo, data_movimento: String(item.data_pagamento).slice(0,10), descricao_bancaria: item.descricao, finalidade: item.membro_nome + " · " + item.descricao, tipo: "despesa", valor: Number(item.valor_aprovado ?? item.valor_solicitado), differenceDays: Math.abs(day(String(item.data_pagamento).slice(0,10)) - day(line.data_movimento)) })) : [];
       const saleCandidates = line.tipo === "receita" ? (Array.isArray(sales) ? sales : [])
