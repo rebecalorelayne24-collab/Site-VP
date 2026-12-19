@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type Candidate = {
   id: string; data_movimento: string; descricao_bancaria: string | null; finalidade: string | null;
   tipo: "receita" | "despesa"; valor: number | string; differenceDays: number;
-  sourceType?: "manual" | "venda" | "reembolso"; sourceId?: string; sourceLabel?: string;
+  sourceType?: "manual" | "venda" | "reembolso" | "venda_existente"; sourceId?: string; sourceLabel?: string;
 };
 type Suggestion = {
   line: { id: string; importacao_id: string; data_movimento: string; descricao_original: string; valor: number | string; tipo: "receita" | "despesa"; status: string };
@@ -13,7 +13,8 @@ type Suggestion = {
   candidates: Candidate[];
   linkedMovement?: { id: string; finalidade: string | null; descricao_bancaria: string | null; valor: number | string; tipo: string; data_movimento: string; status: string } | null;
 };
-type Data = { suggestions: Suggestion[]; reconciled: Suggestion[]; pendingLines: number; canReconcile: boolean };
+type TotemSuggestion = { movement: { id: string; data_movimento: string; descricao_bancaria: string | null; finalidade: string | null; valor: number | string }; candidates: Candidate[] };
+type Data = { suggestions: Suggestion[]; reconciled: Suggestion[]; totemSuggestions: TotemSuggestion[]; pendingLines: number; canReconcile: boolean };
 const money = (v: number | string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v || 0));
 const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
 
@@ -24,6 +25,7 @@ export default function FinancialReconciliation() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState<Record<string,string>>({});
+  const [selectedTotem, setSelectedTotem] = useState<Record<string,string>>({});
 
   async function load() {
     setLoading(true); setError("");
@@ -57,6 +59,26 @@ export default function FinancialReconciliation() {
     finally { setBusy(""); }
   }
 
+  async function linkExistingMovement(item: TotemSuggestion) {
+    const chosen = selectedTotem[item.movement.id] || item.candidates[0]?.id || "";
+    const candidate = item.candidates.find(x => x.id === chosen);
+    if (!candidate?.sourceId) return;
+    if (!window.confirm("Vincular esta movimentação já existente à venda selecionada do Totem? Nenhum novo lançamento financeiro será criado.")) return;
+    setBusy(item.movement.id); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/gestao-financeira/conciliacao", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceType: "venda_existente", movementId: item.movement.id, sourceId: candidate.sourceId })
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Não foi possível vincular a venda.");
+      setMessage(body.message || "Venda do Totem vinculada.");
+      setSelectedTotem(previous => { const next = { ...previous }; delete next[item.movement.id]; return next; });
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Erro ao vincular venda."); }
+    finally { setBusy(""); }
+  }
+
   const suggested = data?.suggestions.filter(item => item.candidates.length) || [];
   const unmatched = data?.suggestions.filter(item => !item.candidates.length) || [];
   const reconciled = data?.reconciled || [];
@@ -76,6 +98,34 @@ export default function FinancialReconciliation() {
         <div><span>Sem correspondência</span><strong>{unmatched.length}</strong></div>
         <div><span>Conciliados</span><strong>{reconciled.length}</strong></div>
       </div>
+
+      <div className="finance-panel-heading"><div><span className="eyebrow">ETAPA 1</span><h3>Movimentações marcadas para o Totem</h3></div></div>
+      {!data?.totemSuggestions?.length ? <div className="finance-empty">Nenhum recebimento foi marcado para conciliação com o Totem. Marque essa opção ao editar uma movimentação de entrada e salve.</div> : data.totemSuggestions.map(item => {
+        const chosen = selectedTotem[item.movement.id] || item.candidates[0]?.id || "";
+        const candidate = item.candidates.find(x => x.id === chosen);
+        return <div className="reconciliation-match" key={"totem-" + item.movement.id}>
+          <div className="reconciliation-side">
+            <span className="eyebrow">MOVIMENTAÇÃO FINANCEIRA EXISTENTE</span>
+            <strong>{item.movement.finalidade || item.movement.descricao_bancaria || "Recebimento"}</strong>
+            <span>{date(item.movement.data_movimento)} · Entrada · {money(item.movement.valor)}</span>
+          </div>
+          <div className="reconciliation-arrow">↔</div>
+          <div className="reconciliation-side">
+            <span className="eyebrow">VENDA CORRESPONDENTE NO TOTEM</span>
+            {candidate ? <>
+              <select aria-label="Escolher venda correspondente no Totem" value={chosen} onChange={e => setSelectedTotem(previous => ({ ...previous, [item.movement.id]: e.target.value }))}>
+                {item.candidates.map(x => <option key={x.id} value={x.id}>{date(x.data_movimento)} · {x.finalidade || x.descricao_bancaria || "Venda"} · {money(x.valor)}{x.differenceDays ? " · " + x.differenceDays + " dia(s)" : " · mesma data"}</option>)}
+              </select>
+              <span>{candidate.differenceDays === 0 ? "Datas iguais" : "Diferença de " + candidate.differenceDays + " dia(s)"} · valor confere</span>
+            </> : <span>Nenhuma venda com o mesmo valor e data próxima foi encontrada.</span>}
+          </div>
+          <div className="reconciliation-action">
+            <button type="button" className="finance-confirm-button" disabled={!data?.canReconcile || !candidate || busy === item.movement.id} onClick={() => void linkExistingMovement(item)}>
+              {busy === item.movement.id ? "Vinculando…" : "Vincular venda"}
+            </button>
+          </div>
+        </div>;
+      })}
 
       <div className="finance-panel-heading"><div><span className="eyebrow">ETAPA 1</span><h3>A conciliar · possíveis correspondências</h3></div></div>
       {!data?.suggestions.length ? <div className="finance-empty">Não há lançamentos pendentes. Quando um extrato for lido e associado a uma conta, as linhas aparecerão aqui.</div> : <>
