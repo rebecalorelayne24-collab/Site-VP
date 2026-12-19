@@ -50,7 +50,7 @@ export async function GET() {
     const linkedIds = (Array.isArray(lines) ? lines : []).filter((line: any) => line.status === "vinculada" && line.movimentacao_id).map((line: any) => line.movimentacao_id);
     let linkedMovements: any[] = [];
     if (linkedIds.length) {
-      linkedMovements = await db(ctx, "/vp_movimentacoes?select=id,finalidade,descricao_bancaria,valor,tipo,data_movimento,status& id=in.(" + linkedIds.map((id: string) => encodeURIComponent(id)).join(",") + ")".replace("& ", "&"));
+      linkedMovements = await db(ctx, "/vp_movimentacoes?select=id,finalidade,descricao_bancaria,valor,tipo,data_movimento,status&id=in.(" + linkedIds.map((id: string) => encodeURIComponent(id)).join(",") + ")");
     }
     const linkedById = new Map((Array.isArray(linkedMovements) ? linkedMovements : []).map((movement: any) => [movement.id, movement]));
     const importById = new Map(importList.map((item: any) => [item.id, item]));
