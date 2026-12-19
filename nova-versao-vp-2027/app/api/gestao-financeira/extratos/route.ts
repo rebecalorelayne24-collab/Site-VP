@@ -297,7 +297,7 @@ async function parsePdfWithAI(buffer: Buffer, filename: string): Promise<ParsedP
           ] }],
           generationConfig: {
             temperature: 0,
-            maxOutputTokens: 20000,
+            maxOutputTokens: 65536,
             responseMimeType: "application/json",
             responseSchema: toGeminiSchema(schema),
           },
