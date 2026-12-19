@@ -15,7 +15,7 @@ const today=()=>localDate(new Date());
 export default function CashFlowReport(){
  const [start,setStart]=useState(monthStart),[end,setEnd]=useState(today),[account,setAccount]=useState(""),[project,setProject]=useState(""),[status,setStatus]=useState("todos"),[data,setData]=useState<ReportData|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[generated,setGenerated]=useState(false);
  async function load(){
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||start>end){setError("Informe um período válido. Confira as datas inicial e final.");return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end){setError("Informe um período válido. Confira as datas inicial e final.");return;}
   setLoading(true);setError("");setGenerated(false);
   try{const q=new URLSearchParams({inicio:start,fim:end});if(account)q.set("conta",account);
    const r=await fetch("/api/gestao-financeira/fluxo-caixa?"+q.toString(),{cache:"no-store"});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível gerar o relatório.");
