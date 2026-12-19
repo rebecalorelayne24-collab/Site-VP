@@ -4,6 +4,13 @@ import { auth } from "@/lib/auth/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function normalizeDate(value:string){
+ const iso=value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ if(iso)return iso[1]+"-"+iso[2]+"-"+iso[3];
+ const br=value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+ if(br)return br[3]+"-"+br[2]+"-"+br[1];
+ return "";
+}
 async function db(apiUrl:string,token:string,path:string){
  const r=await fetch(apiUrl+path,{headers:{Authorization:"Bearer "+token},cache:"no-store"});
  const raw=await r.text();if(!r.ok)throw new Error(raw||"Falha ao consultar dados financeiros.");return raw?JSON.parse(raw):null;
@@ -22,7 +29,7 @@ export async function GET(request:NextRequest){
   if(profiles?.[0]?.status!=="ativo")return NextResponse.json({error:"Perfil inativo ou não cadastrado."},{status:403});
   const admin=(session.user as {role?:string}).role==="admin"||profiles[0].cargo==="vice_presidente";
   if(!admin&&!permissions.some((p:{acao:string;permitido:boolean})=>p.acao==="visualizar"&&p.permitido))return NextResponse.json({error:"Sem permissão para visualizar o fluxo de caixa."},{status:403});
-  const q=request.nextUrl.searchParams,start=q.get("inicio")||"",end=q.get("fim")||"",accountId=q.get("conta")||"";
+  const q=request.nextUrl.searchParams,start=normalizeDate(q.get("inicio")||""),end=normalizeDate(q.get("fim")||""),accountId=q.get("conta")||"";
   if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end)return NextResponse.json({error:"Informe um período válido."},{status:400});
   const [accounts,categories,allMovements]=await Promise.all([
    db(apiUrl,token,"/vp_contas_bancarias?select=id,nome,banco,saldo_inicial,data_saldo_inicial,ativa&order=nome.asc"),
