@@ -17,7 +17,12 @@ type TotemSuggestion = { movement: { id: string; data_movimento: string; descric
 type ReconciledTotem = { link: { id: string; data_venda: string; descricao_venda: string | null; valor_venda: number | string; valor_conciliado: number | string; registro_origem_id: string }; movement: { id: string; data_movimento: string; finalidade: string | null; descricao_bancaria: string | null; valor: number | string; tipo: string } };
 type Data = { suggestions: Suggestion[]; reconciled: Suggestion[]; reconciledTotem: ReconciledTotem[]; totemSuggestions: TotemSuggestion[]; pendingLines: number; canReconcile: boolean };
 const money = (v: number | string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v || 0));
-const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
+const date = (v: string) => {
+  if (!v) return "—";
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v + "T12:00:00" : v;
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString("pt-BR", { timeZone: "UTC" });
+};
 
 export default function FinancialReconciliation() {
   const [data, setData] = useState<Data | null>(null);
