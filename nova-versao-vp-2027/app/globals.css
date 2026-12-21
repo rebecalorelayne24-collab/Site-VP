@@ -509,3 +509,17 @@ a { color: inherit; text-decoration: none; }
  .cash-report-table .statement-table th,.cash-report-table .statement-table td { padding:6px; }
  .cash-report-chart,.cash-report-health { break-inside:avoid; }
 }
+
+
+/* Fotos de perfil das integrantes */
+.avatar, .user-avatar { overflow: hidden; }
+.avatar img, .user-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.permission-user { display: flex; align-items: center; gap: 12px; }
+.profile-photo-large { width: 58px; height: 58px; flex: 0 0 58px; font-size: 16px; }
+.photo-upload { display: inline-flex; flex-direction: column; gap: 5px; margin-top: 9px; color: var(--pink-800); font-size: 10px; font-weight: 700; cursor: pointer; }
+.photo-upload input { max-width: 220px; color: var(--muted); font-size: 10px; font-weight: 400; }
+@media (max-width: 760px) {
+  .sidebar { position: sticky; top: 0; z-index: 10; }
+  .sidebar .brand { min-height: 38px; }
+  .sidebar::after { content: "Use o menu da página inicial para acessar os módulos"; display: block; margin-top: 8px; color: #f0d7e0; font-size: 10px; }
+}
