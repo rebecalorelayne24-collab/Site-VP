@@ -38,7 +38,7 @@ export async function GET(request:NextRequest){
    db(apiUrl,token,"/vp_fundos?select=id,codigo,nome,tipo,meta_valor,percentual_excedente,ativo&ativo=eq.true&order=codigo.asc"),
    db(apiUrl,token,"/vp_fundo_destinacoes?select=id,fundo_id,conta_origem_id,movimentacao_id,valor,data_destinacao,natureza,justificativa,conta:vp_contas_bancarias(nome,banco),fundo:vp_fundos(nome)&data_destinacao=lte."+end+"&order=data_destinacao.asc&limit=10000"),
    db(apiUrl,token,"/vp_orcamentos?select=id,competencia,categoria_id,valor_previsto,justificativa&competencia=gte."+start+"&competencia=lte."+end+"&order=competencia.asc&limit=10000"),
-   db(apiUrl,token,"/vp_linhas_extrato?select=id,data_movimento,descricao_original,valor,tipo,status,movimentacao_id,importacao_id&data_movimento=gte."+start+"&data_movimento=lte."+end+"&order=data_movimento.asc&limit=10000"),
+   db(apiUrl,token,"/vp_linhas_extrato?select=id,data_movimento,descricao_original,valor,tipo,status,movimentacao_id,importacao_id,vp_importacoes_extrato(conta_id)&data_movimento=gte."+start+"&data_movimento=lte."+end+"&order=data_movimento.asc&limit=10000"),
    db(apiUrl,token,"/vp_vinculos_vendas?select=id,movimentacao_id,valor_venda,data_venda,descricao_venda,status,valor_conciliado,categoria_venda&data_venda=gte."+start+"T00:00:00Z&data_venda=lte."+end+"T23:59:59Z&order=data_venda.asc&limit=10000")
   ]);
   const selectedAccounts=(accounts||[]).filter((a:{id:string})=>!accountId||a.id===accountId);
@@ -53,7 +53,7 @@ export async function GET(request:NextRequest){
    openingBalances[a.id]=base+prior.reduce((sum:number,m:{tipo:string;valor:number|string})=>sum+(m.tipo==="receita"?1:-1)*Number(m.valor||0),0);
   }
   const selectedAllocations=(allocations||[]).filter((x:{conta_origem_id:string})=>ids.has(x.conta_origem_id));
-  const selectedLines=(statementLines||[]).filter((x:{importacao_id:string})=>true);
+  const selectedLines=(statementLines||[]).filter((x:{vp_importacoes_extrato?:{conta_id:string|null}})=>!x.vp_importacoes_extrato?.conta_id||ids.has(x.vp_importacoes_extrato.conta_id));
   return NextResponse.json({accounts:selectedAccounts,categories:categories||[],movements,pending,openingBalances,funds:funds||[],allocations:selectedAllocations,budgets:budgets||[],statementLines:selectedLines,salesLinks:salesLinks||[]});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível gerar o relatório."},{status:502});}
 }
