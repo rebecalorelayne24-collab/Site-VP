@@ -133,10 +133,12 @@ export async function GET() {
   try {
     const [tasks, profiles] = await Promise.all([
       db(ctx, "/vp_tarefas?select=*&order=prazo.asc.nullslast,criado_em.desc"),
-      db(ctx, "/vp_perfis?select=user_id,nome_exibicao,foto_perfil_url,status&status=eq.ativo&order=nome_exibicao.asc"),
+      db(ctx, "/vp_perfis?select=user_id,nome_exibicao,foto_perfil_url,status,cargo&status=eq.ativo&order=nome_exibicao.asc"),
     ]);
-    const members = new Map((Array.isArray(profiles) ? profiles : []).map((p: { user_id: string; nome_exibicao: string; foto_perfil_url: string | null }) => [p.user_id, p]));
-    return NextResponse.json({ tasks: (Array.isArray(tasks) ? tasks : []).map((task: TaskRow) => ({ ...task, responsavel: task.responsavel_user_id ? members.get(task.responsavel_user_id) || null : null })), members: Array.isArray(profiles) ? profiles : [] });
+    const allProfiles = Array.isArray(profiles) ? profiles : [];
+    const members = new Map(allProfiles.map((p: { user_id: string; nome_exibicao: string; foto_perfil_url: string | null; cargo: string }) => [p.user_id, p]));
+    const assessoras = allProfiles.filter((p: { cargo: string }) => p.cargo === "assessora");
+    return NextResponse.json({ tasks: (Array.isArray(tasks) ? tasks : []).map((task: TaskRow & { criado_por?: string | null }) => ({ ...task, responsavel: task.responsavel_user_id ? members.get(task.responsavel_user_id) || null : null, solicitante: task.criado_por ? members.get(task.criado_por) || null : null })), members: assessoras });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível carregar as tarefas." }, { status: 502 }); }
 }
 
@@ -155,9 +157,9 @@ export async function POST(request: NextRequest) {
     if (!["baixa", "media", "alta", "urgente"].includes(prioridade)) return NextResponse.json({ error: "Prioridade inválida." }, { status: 400 });
     if (allAssessors && responsibleId) return NextResponse.json({ error: "Escolha todas as assessoras ou uma responsável, não os dois." }, { status: 400 });
     if (responsibleId) {
-      const activeProfiles = await db(ctx, "/vp_perfis?select=user_id&user_id=eq." + encodeURIComponent(responsibleId) + "&status=eq.ativo");
-      if (!Array.isArray(activeProfiles) || !activeProfiles.some((profile: { user_id: string }) => profile.user_id === responsibleId)) {
-        return NextResponse.json({ error: "A responsável selecionada não foi localizada como integrante ativa. Confira a seleção e tente novamente." }, { status: 400 });
+      const activeProfiles = await db(ctx, "/vp_perfis?select=user_id,cargo&user_id=eq." + encodeURIComponent(responsibleId) + "&status=eq.ativo&cargo=eq.assessora");
+      if (!Array.isArray(activeProfiles) || !activeProfiles.some((profile: { user_id: string; cargo: string }) => profile.user_id === responsibleId && profile.cargo === "assessora")) {
+        return NextResponse.json({ error: "Selecione uma assessora ativa como responsável pela execução da tarefa." }, { status: 400 });
       }
     }
     const rows = await db(ctx, "/vp_tarefas", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({
@@ -200,7 +202,14 @@ export async function PATCH(request: NextRequest) {
     if (body.descricao !== undefined) patch.descricao = String(body.descricao || "").trim() || null;
     if (body.prazo !== undefined) patch.prazo = String(body.prazo || "").trim() || null;
     if (body.para_todas_assessoras !== undefined) patch.para_todas_assessoras = body.para_todas_assessoras === true;
-    if (body.responsavel_user_id !== undefined) patch.responsavel_user_id = String(body.responsavel_user_id || "").trim() || null;
+    if (body.responsavel_user_id !== undefined) {
+      const nextResponsibleId = String(body.responsavel_user_id || "").trim() || null;
+      if (nextResponsibleId) {
+        const activeProfiles = await db(ctx, "/vp_perfis?select=user_id,cargo&user_id=eq." + encodeURIComponent(nextResponsibleId) + "&status=eq.ativo&cargo=eq.assessora");
+        if (!Array.isArray(activeProfiles) || !activeProfiles.some((profile: { user_id: string; cargo: string }) => profile.user_id === nextResponsibleId && profile.cargo === "assessora")) return NextResponse.json({ error: "Selecione uma assessora ativa como responsável pela execução da tarefa." }, { status: 400 });
+      }
+      patch.responsavel_user_id = nextResponsibleId;
+    }
     if (patch.para_todas_assessoras === true && patch.responsavel_user_id) return NextResponse.json({ error: "Uma tarefa para todas as assessoras não pode ter responsável individual." }, { status: 400 });
     const rows = await db(ctx, "/vp_tarefas?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) });
     const task = Array.isArray(rows) ? rows[0] as TaskRow | undefined : undefined;
