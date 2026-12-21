@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 type Member = { user_id: string; nome_exibicao: string; foto_perfil_url: string | null; status: string };
-type Task = { id: string; titulo: string; descricao: string | null; status: string; prioridade: string; responsavel_user_id: string | null; para_todas_assessoras?: boolean; prazo: string | null; responsavel?: Member | null };
+type Task = { id: string; titulo: string; descricao: string | null; status: string; prioridade: string; responsavel_user_id: string | null; para_todas_assessoras?: boolean; prazo: string | null; responsavel?: Member | null; solicitante?: Member | null };
 const columns = [
   { id: "a_fazer", title: "A fazer", tone: "#8b7890" },
   { id: "em_andamento", title: "Em andamento", tone: "#c47791" },
@@ -108,7 +108,8 @@ export default function TasksBoard() {
               <div className="task-card-top"><span className={"priority priority-" + task.prioridade}>{priorityLabels[task.prioridade] || task.prioridade}</span><span className="task-due">{dateLabel(task.prazo)}</span></div>
               <h3>{task.titulo}</h3>
               {task.descricao && <p>{task.descricao}</p>}
-              <div className="task-owner">{task.responsavel?.foto_perfil_url ? <img src={task.responsavel.foto_perfil_url} alt="" /> : <span className="task-owner-initial">{task.responsavel?.nome_exibicao?.slice(0,1) || "?"}</span>}<span>{task.para_todas_assessoras ? "Todas as assessoras" : task.responsavel?.nome_exibicao || "Responsável a definir"}</span></div>
+              <div className="task-owner">{task.responsavel?.foto_perfil_url ? <img src={task.responsavel.foto_perfil_url} alt="" /> : <span className="task-owner-initial">{task.responsavel?.nome_exibicao?.slice(0,1) || "?"}</span>}<span><strong>Responsável pela execução:</strong> {task.para_todas_assessoras ? "Todas as assessoras" : task.responsavel?.nome_exibicao || "A definir"}</span></div>
+              <div className="task-requester"><strong>Solicitada por:</strong> {task.solicitante?.nome_exibicao || "Integrante"}</div>
               <div className="task-card-actions">
                 {column.id !== "a_fazer" && <button onClick={() => moveTask(task, "a_fazer")}>← A fazer</button>}
                 {column.id !== "em_andamento" && <button onClick={() => moveTask(task, "em_andamento")}>Em andamento</button>}
@@ -136,7 +137,7 @@ export default function TasksBoard() {
       .task-card{background:#fff;border:1px solid #eee4e9;border-radius:13px;padding:14px;margin-bottom:11px;box-shadow:0 4px 16px #54334708}
       .task-card-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.priority{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:4px 7px;border-radius:6px;background:#f2edf0;color:#725a67}.priority-alta{background:#fff0e7;color:#a85d34}.priority-urgente{background:#fde9ed;color:#b33f5c}.priority-baixa{background:#edf5f0;color:#4c8063}
       .task-due{font-size:11px;color:#8c7b85}.task-card h3{font-size:15px;margin:12px 0 6px;color:#45323d}.task-card p{font-size:12px;line-height:1.5;color:#786a72;margin:0 0 12px;white-space:pre-wrap}
-      .task-owner{display:flex;align-items:center;gap:8px;font-size:12px;color:#76616c;border-top:1px solid #f2edf0;padding-top:10px}.task-owner img,.task-owner-initial{width:25px;height:25px;border-radius:50%;object-fit:cover}.task-owner-initial{display:grid;place-items:center;background:#f4dce7;color:#98546f;font-weight:750}
+      .task-owner{display:flex;align-items:center;gap:8px;font-size:12px;color:#76616c;border-top:1px solid #f2edf0;padding-top:10px}.task-owner strong,.task-requester strong{color:#59414d}.task-requester{font-size:11px;color:#8a7882;margin-top:6px;padding-left:33px}.task-owner img,.task-owner-initial{width:25px;height:25px;border-radius:50%;object-fit:cover}.task-owner-initial{display:grid;place-items:center;background:#f4dce7;color:#98546f;font-weight:750}
       .task-card-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}.task-card-actions button{border:1px solid #eadde4;background:#fff;border-radius:8px;padding:6px 8px;font-size:10px;color:#79576a;cursor:pointer}
       @media(max-width:900px){.kanban-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.section-heading{align-items:start!important;flex-direction:column}}
     `}</style>
