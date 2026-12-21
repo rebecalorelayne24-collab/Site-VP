@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 type Member = { user_id: string; nome_exibicao: string; foto_perfil_url: string | null; status: string };
-type Task = { id: string; titulo: string; descricao: string | null; status: string; prioridade: string; responsavel_user_id: string | null; prazo: string | null; responsavel?: Member | null };
+type Task = { id: string; titulo: string; descricao: string | null; status: string; prioridade: string; responsavel_user_id: string | null; para_todas_assessoras?: boolean; prazo: string | null; responsavel?: Member | null };
 const columns = [
   { id: "a_fazer", title: "A fazer", tone: "#8b7890" },
   { id: "em_andamento", title: "Em andamento", tone: "#c47791" },
@@ -25,6 +25,8 @@ export default function TasksBoard() {
   const [priority, setPriority] = useState("media");
   const [dueDate, setDueDate] = useState("");
   const [owner, setOwner] = useState("");
+  const [allAssessors, setAllAssessors] = useState(false);
+  const [success, setSuccess] = useState("");
 
   async function load() {
     setLoading(true); setError("");
@@ -43,12 +45,14 @@ export default function TasksBoard() {
   async function createTask(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
-    setSaving(true); setError("");
+    setSaving(true); setError(""); setSuccess("");
     try {
-      const response = await fetch("/api/processos/tarefas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titulo: title, descricao: description, prioridade: priority, prazo: dueDate, responsavel_user_id: owner }) });
+      const response = await fetch("/api/processos/tarefas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titulo: title, descricao: description, prioridade: priority, prazo: dueDate, responsavel_user_id: allAssessors ? "" : owner, para_todas_assessoras: allAssessors }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível cadastrar a tarefa.");
-      setTitle(""); setDescription(""); setPriority("media"); setDueDate(""); setOwner(""); setShowForm(false);
+      if (data.emailSummary?.failed) setSuccess("Tarefa cadastrada, mas " + data.emailSummary.failed + " aviso(s) por e-mail não foram confirmados. O registro da falha foi mantido.");
+      else if (data.emailSummary?.sent) setSuccess("Tarefa cadastrada e aviso(s) por e-mail enviado(s).");
+      setTitle(""); setDescription(""); setPriority("media"); setDueDate(""); setOwner(""); setAllAssessors(false); setShowForm(false);
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao cadastrar tarefa."); }
     finally { setSaving(false); }
@@ -79,15 +83,17 @@ export default function TasksBoard() {
           <button className="primary-button" onClick={() => setShowForm(value => !value)}>{showForm ? "Fechar formulário" : "+ Nova tarefa"}</button>
         </section>
         {error && <div role="alert" className="error-banner">{error}</div>}
+        {success && <div role="status" className="success-banner">{success}</div>}
         {showForm && <form onSubmit={createTask} className="panel" style={{ marginBottom: 22, display: "grid", gap: 14 }}>
           <div className="panel-heading"><div><span className="eyebrow">NOVA DEMANDA</span><h2>Cadastrar tarefa</h2></div></div>
           <label className="field-label">Título<input required value={title} onChange={e => setTitle(e.target.value)} placeholder="Ex.: Preparar relatório mensal" /></label>
           <label className="field-label">Descrição<textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Detalhes, orientações e entregáveis..." rows={3} /></label>
           <div className="form-grid">
-            <label className="field-label">Responsável<select value={owner} onChange={e => setOwner(e.target.value)}><option value="">A definir</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.nome_exibicao}</option>)}</select></label>
+            <label className="field-label">Responsável<select value={owner} disabled={allAssessors} onChange={e => setOwner(e.target.value)}><option value="">A definir</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.nome_exibicao}</option>)}</select></label>
             <label className="field-label">Prazo<input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} /></label>
             <label className="field-label">Prioridade<select value={priority} onChange={e => setPriority(e.target.value)}><option value="baixa">Baixa</option><option value="media">Média</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label>
           </div>
+          <label className="all-assessors-option"><input type="checkbox" checked={allAssessors} onChange={e => { setAllAssessors(e.target.checked); if (e.target.checked) setOwner(""); }} /> Destinar esta tarefa a todas as assessoras</label>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancelar</button><button className="primary-button" disabled={saving}>{saving ? "Salvando..." : "Salvar tarefa"}</button></div>
         </form>}
         <div className="panel" style={{ marginBottom: 20, padding: "14px 18px" }}><label className="field-label" style={{ maxWidth: 460 }}>Buscar tarefas<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Título, descrição ou responsável..." /></label></div>
@@ -100,7 +106,7 @@ export default function TasksBoard() {
               <div className="task-card-top"><span className={"priority priority-" + task.prioridade}>{priorityLabels[task.prioridade] || task.prioridade}</span><span className="task-due">{dateLabel(task.prazo)}</span></div>
               <h3>{task.titulo}</h3>
               {task.descricao && <p>{task.descricao}</p>}
-              <div className="task-owner">{task.responsavel?.foto_perfil_url ? <img src={task.responsavel.foto_perfil_url} alt="" /> : <span className="task-owner-initial">{task.responsavel?.nome_exibicao?.slice(0,1) || "?"}</span>}<span>{task.responsavel?.nome_exibicao || "Responsável a definir"}</span></div>
+              <div className="task-owner">{task.responsavel?.foto_perfil_url ? <img src={task.responsavel.foto_perfil_url} alt="" /> : <span className="task-owner-initial">{task.responsavel?.nome_exibicao?.slice(0,1) || "?"}</span>}<span>{task.para_todas_assessoras ? "Todas as assessoras" : task.responsavel?.nome_exibicao || "Responsável a definir"}</span></div>
               <div className="task-card-actions">
                 {column.id !== "a_fazer" && <button onClick={() => moveTask(task, "a_fazer")}>← A fazer</button>}
                 {column.id !== "em_andamento" && <button onClick={() => moveTask(task, "em_andamento")}>Em andamento</button>}
@@ -119,7 +125,7 @@ export default function TasksBoard() {
       .field-label{display:grid;gap:7px;color:#674d5a;font-size:13px;font-weight:650}
       .field-label input,.field-label textarea,.field-label select{width:100%;border:1px solid #eadde4;border-radius:10px;padding:11px 12px;background:#fff;color:#352a31;font:inherit}
       .form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-      .error-banner{padding:12px 15px;border-radius:12px;background:#fff0f0;color:#a33b48;margin-bottom:16px}
+      .error-banner{padding:12px 15px;border-radius:12px;background:#fff0f0;color:#a33b48;margin-bottom:16px}.success-banner{padding:12px 15px;border-radius:12px;background:#edf7f0;color:#356b4b;margin-bottom:16px}.all-assessors-option{display:flex;align-items:center;gap:9px;color:#684d5a;font-size:13px;font-weight:650}.all-assessors-option input{accent-color:#c75a88;width:16px;height:16px}
       .kanban-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
       .kanban-column{background:#faf7f9;border:1px solid #eee5ea;border-radius:16px;padding:14px;min-height:230px}
       .kanban-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px;font-weight:750;color:#513b47}
