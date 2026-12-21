@@ -31,10 +31,15 @@ export async function GET(request:NextRequest){
   if(!admin&&!permissions.some((p:{acao:string;permitido:boolean})=>p.acao==="visualizar"&&p.permitido))return NextResponse.json({error:"Sem permissão para visualizar o fluxo de caixa."},{status:403});
   const q=request.nextUrl.searchParams,start=normalizeDate(q.get("inicio")||""),end=normalizeDate(q.get("fim")||""),accountId=q.get("conta")||"";
   if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end)return NextResponse.json({error:"Informe um período válido."},{status:400});
-  const [accounts,categories,allMovements]=await Promise.all([
+  const [accounts,categories,allMovements,funds,allocations,budgets,statementLines,salesLinks]=await Promise.all([
    db(apiUrl,token,"/vp_contas_bancarias?select=id,nome,banco,saldo_inicial,data_saldo_inicial,ativa&order=nome.asc"),
    db(apiUrl,token,"/vp_categorias_financeiras?select=id,nome"),
-   db(apiUrl,token,"/vp_movimentacoes?select=id,conta_id,data_movimento,finalidade,descricao_bancaria,tipo,valor,categoria_id,projeto_atividade,status,status_identificacao,origem,vp_contas_bancarias(nome,banco),vp_categorias_financeiras(nome)&order=data_movimento.asc&limit=10000")
+   db(apiUrl,token,"/vp_movimentacoes?select=id,conta_id,data_movimento,finalidade,descricao_bancaria,tipo,valor,categoria_id,projeto_atividade,status,status_identificacao,origem,referencia_origem,linha_extrato_id,vp_contas_bancarias(nome,banco),vp_categorias_financeiras(nome)&order=data_movimento.asc&limit=10000"),
+   db(apiUrl,token,"/vp_fundos?select=id,codigo,nome,tipo,meta_valor,percentual_excedente,ativo&ativo=eq.true&order=codigo.asc"),
+   db(apiUrl,token,"/vp_fundo_destinacoes?select=id,fundo_id,conta_origem_id,movimentacao_id,valor,data_destinacao,natureza,justificativa,conta:vp_contas_bancarias(nome,banco),fundo:vp_fundos(nome)&data_destinacao=lte."+end+"&order=data_destinacao.asc&limit=10000"),
+   db(apiUrl,token,"/vp_orcamentos?select=id,competencia,categoria_id,valor_previsto,justificativa&competencia=gte."+start+"&competencia=lte."+end+"&order=competencia.asc&limit=10000"),
+   db(apiUrl,token,"/vp_linhas_extrato?select=id,data_movimento,descricao_original,valor,tipo,status,movimentacao_id,importacao_id&data_movimento=gte."+start+"&data_movimento=lte."+end+"&order=data_movimento.asc&limit=10000"),
+   db(apiUrl,token,"/vp_vinculos_vendas?select=id,movimentacao_id,valor_venda,data_venda,descricao_venda,status,valor_conciliado,categoria_venda&data_venda=gte."+start+"T00:00:00Z&data_venda=lte."+end+"T23:59:59Z&order=data_venda.asc&limit=10000")
   ]);
   const selectedAccounts=(accounts||[]).filter((a:{id:string})=>!accountId||a.id===accountId);
   if(accountId&&!selectedAccounts.length)return NextResponse.json({error:"Conta não encontrada."},{status:404});
@@ -47,6 +52,8 @@ export async function GET(request:NextRequest){
    const prior=(allMovements||[]).filter((m:{conta_id:string;data_movimento:string;status:string;tipo:string;valor:number|string})=>m.conta_id===a.id&&m.status==="confirmada"&&m.data_movimento>=baseDate&&m.data_movimento<start);
    openingBalances[a.id]=base+prior.reduce((sum:number,m:{tipo:string;valor:number|string})=>sum+(m.tipo==="receita"?1:-1)*Number(m.valor||0),0);
   }
-  return NextResponse.json({accounts:selectedAccounts,categories:categories||[],movements,pending,openingBalances});
+  const selectedAllocations=(allocations||[]).filter((x:{conta_origem_id:string})=>ids.has(x.conta_origem_id));
+  const selectedLines=(statementLines||[]).filter((x:{importacao_id:string})=>true);
+  return NextResponse.json({accounts:selectedAccounts,categories:categories||[],movements,pending,openingBalances,funds:funds||[],allocations:selectedAllocations,budgets:budgets||[],statementLines:selectedLines,salesLinks:salesLinks||[]});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível gerar o relatório."},{status:502});}
 }
