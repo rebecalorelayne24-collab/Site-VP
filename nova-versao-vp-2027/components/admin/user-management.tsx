@@ -6,7 +6,7 @@ import { authClient } from "@/lib/auth/client";
 type UserRow = {
   user_id: string; email: string; nome: string | null; auth_role: string;
   email_verificado: boolean; bloqueado: boolean; status: string; cargo: string;
-  gestao_inicio: number | null; gestao_fim: number | null; criado_em: string;
+  gestao_inicio: number | null; gestao_fim: number | null; criado_em: string; foto_perfil_url?: string | null;
 };
 type PermissionRow = { modulo: string; acao: string; permitido: boolean };
 
@@ -64,7 +64,9 @@ export default function UserManagement() {
     setLoading(true); setError("");
     try {
       const result = await apiRequest("/rpc/vp_admin_list_users", { method: "POST", body: JSON.stringify({}) });
-      setUsers(Array.isArray(result) ? result : []);
+      const profiles = await apiRequest("/vp_perfis?select=user_id,nome_exibicao,foto_perfil_url");
+      const profileById = new Map((Array.isArray(profiles) ? profiles : []).map((profile: { user_id: string; nome_exibicao?: string | null; foto_perfil_url?: string | null }) => [profile.user_id, profile]));
+      setUsers((Array.isArray(result) ? result : []).map((user: UserRow) => ({ ...user, nome: profileById.get(user.user_id)?.nome_exibicao || user.nome, foto_perfil_url: profileById.get(user.user_id)?.foto_perfil_url || null })));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível carregar as integrantes.");
     } finally { setLoading(false); }
@@ -193,6 +195,35 @@ export default function UserManagement() {
 
   const activeCount = useMemo(() => users.filter((user) => user.status === "ativo" && !user.bloqueado).length, [users]);
 
+  const uploadProfilePhoto = async (user: UserRow, file?: File) => {
+    if (!file) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      if (!file.type.startsWith("image/")) throw new Error("Escolha um arquivo de imagem.");
+      if (file.size > 5 * 1024 * 1024) throw new Error("A imagem deve ter até 5 MB.");
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      const side = 320;
+      canvas.width = side; canvas.height = side;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Não foi possível processar a imagem.");
+      const scale = Math.max(side / bitmap.width, side / bitmap.height);
+      const width = bitmap.width * scale, height = bitmap.height * scale;
+      context.drawImage(bitmap, (side - width) / 2, (side - height) / 2, width, height);
+      bitmap.close();
+      const photo = canvas.toDataURL("image/jpeg", 0.78);
+      if (photo.length > 180000) throw new Error("A imagem ficou muito grande. Escolha uma foto mais simples.");
+      await apiRequest("/vp_perfis?user_id=eq." + encodeURIComponent(user.user_id), {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ foto_perfil_url: photo, atualizado_em: new Date().toISOString() }),
+      });
+      setUsers((current) => current.map((item) => item.user_id === user.user_id ? { ...item, foto_perfil_url: photo } : item));
+      setSelected((current) => current?.user_id === user.user_id ? { ...current, foto_perfil_url: photo } : current);
+      setNotice("Foto de perfil atualizada.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Não foi possível atualizar a foto."); }
+    finally { setSaving(false); }
+  };
+
   return (
     <main className="admin-content">
       <div className="admin-breadcrumb"><a href="/">Vice-Presidência</a><span>/</span> Administração <span>/</span> Usuárias</div>
@@ -226,7 +257,7 @@ export default function UserManagement() {
               const isActive = user.status === "ativo" && !user.bloqueado;
               return <div className={"user-row " + (selected?.user_id === user.user_id ? "selected" : "")} key={user.user_id}>
                 <button className="user-main" onClick={() => void loadPermissions(user)}>
-                  <span className="user-avatar">{(user.nome || user.email).slice(0, 2).toUpperCase()}</span>
+                  <span className="user-avatar">{user.foto_perfil_url ? <img src={user.foto_perfil_url} alt={"Foto de " + (user.nome || user.email)} /> : (user.nome || user.email).slice(0, 2).toUpperCase()}</span>
                   <span className="user-identity"><strong>{user.nome || user.email}</strong><small>{user.email}</small><small>{user.cargo === "vice_presidente" ? "Vice-Presidente" : "Assessora"} · {user.email_verificado ? "E-mail verificado" : "E-mail pendente"}</small></span>
                   <span className={"user-status " + (isActive ? "active" : "inactive")}>{isActive ? "Ativa" : "Inativa"}</span>
                 </button>
@@ -239,7 +270,12 @@ export default function UserManagement() {
         <section className="admin-panel permission-panel">
           <div className="admin-panel-title"><div><span className="eyebrow">CONTROLE INDIVIDUAL</span><h2>Permissões</h2></div></div>
           {!selected ? <p className="admin-empty">Selecione uma integrante para configurar os acessos.</p> : <>
-            <div className="permission-user"><strong>{selected.nome || selected.email}</strong><span>{selected.email}</span></div>
+            <div className="permission-user">
+              <span className="user-avatar profile-photo-large">{selected.foto_perfil_url ? <img src={selected.foto_perfil_url} alt={"Foto de " + (selected.nome || selected.email)} /> : (selected.nome || selected.email).slice(0, 2).toUpperCase()}</span>
+              <div><strong>{selected.nome || selected.email}</strong><span>{selected.email}</span>
+                <label className="photo-upload">Atualizar foto de perfil<input type="file" accept="image/*" disabled={saving} onChange={(event) => { void uploadProfilePhoto(selected, event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
+              </div>
+            </div>
             <p className="permission-hint">Marque somente as ações necessárias para essa integrante. A Vice-Presidente mantém acesso administrativo completo.</p>
             <div className="permission-table">{MODULES.map((module) => <div className="permission-module" key={module.id}>
               <strong>{module.label}</strong><div className="permission-actions">{module.actions.map((action) => <label key={action}>
