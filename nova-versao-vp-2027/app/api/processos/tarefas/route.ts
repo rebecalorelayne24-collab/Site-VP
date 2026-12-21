@@ -73,7 +73,7 @@ async function notifyTask(ctx: { apiUrl: string; token: string }, task: TaskRow,
         const response = await fetch(scriptUrl, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            action: "notify", secret, to: recipient.email,
+            action: "notify", notificationType: "tarefa", secret, to: recipient.email,
             subject: "[Tarefas VP] " + (eventLabel[event] || "Atualização de tarefa") + ": " + task.titulo,
             memberName: recipient.nome || "Assessora",
             description: message,
