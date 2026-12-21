@@ -52,7 +52,7 @@ export async function GET(request:NextRequest){
    const prior=(allMovements||[]).filter((m:{conta_id:string;data_movimento:string;status:string;tipo:string;valor:number|string})=>m.conta_id===a.id&&m.status==="confirmada"&&m.data_movimento>=baseDate&&m.data_movimento<start);
    openingBalances[a.id]=base+prior.reduce((sum:number,m:{tipo:string;valor:number|string})=>sum+(m.tipo==="receita"?1:-1)*Number(m.valor||0),0);
   }
-  const selectedAllocations=(allocations||[]).filter((x:{conta_origem_id:string})=>ids.has(x.conta_origem_id));
+  const selectedAllocations=allocations||[];
   const selectedLines=(statementLines||[]).filter((x:{vp_importacoes_extrato?:{conta_id:string|null}})=>!x.vp_importacoes_extrato?.conta_id||ids.has(x.vp_importacoes_extrato.conta_id));
   return NextResponse.json({accounts:selectedAccounts,categories:categories||[],movements,pending,openingBalances,funds:funds||[],allocations:selectedAllocations,budgets:budgets||[],statementLines:selectedLines,salesLinks:salesLinks||[]});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível gerar o relatório."},{status:502});}
