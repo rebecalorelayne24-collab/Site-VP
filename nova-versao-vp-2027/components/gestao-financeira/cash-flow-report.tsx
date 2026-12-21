@@ -24,7 +24,9 @@ export default function CashFlowReport(){
   }catch(e){setError(e instanceof Error?e.message:"Erro ao gerar relatório.");}finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[]);
- const confirmed=(data?.movements||[]).filter(m=>m.status==="confirmada");
+ const confirmedAll=(data?.movements||[]).filter(m=>m.status==="confirmada");
+ const transferIds=useMemo(()=>{const ids=new Set<string>();const isTransfer=(m:Movement)=>/\b(transf|transfer[eê]ncia|entre contas)\b/i.test((m.finalidade||"")+" "+(m.descricao_bancaria||""));for(const x of confirmedAll){if(!isTransfer(x)||ids.has(x.id))continue;const y=confirmedAll.find(v=>v.id!==x.id&&!ids.has(v.id)&&v.conta_id!==x.conta_id&&v.tipo!==x.tipo&&Number(v.valor)===Number(x.valor)&&Math.abs(new Date(v.data_movimento+"T12:00:00").getTime()-new Date(x.data_movimento+"T12:00:00").getTime())<=86400000&&isTransfer(v));if(y){ids.add(x.id);ids.add(y.id);}}return ids;},[data]);
+ const confirmed=confirmedAll.filter(m=>!transferIds.has(m.id));
  const income=confirmed.filter(m=>m.tipo==="receita").reduce((s,m)=>s+Number(m.valor),0);
  const expense=confirmed.filter(m=>m.tipo==="despesa").reduce((s,m)=>s+Number(m.valor),0);
  const opening=Object.values(data?.openingBalances||{}).reduce((s,v)=>s+v,0),closing=opening+income-expense;
@@ -54,7 +56,7 @@ export default function CashFlowReport(){
      <div className="cash-report-summary">
       <div><span>Total de receitas confirmadas</span><strong className="statement-credit">{money(income)}</strong></div><div><span>Total de despesas confirmadas</span><strong className="statement-debit">{money(expense)}</strong></div><div><span>Saldo operacional</span><strong>{money(income-expense)}</strong></div><div><span>Registros confirmados</span><strong>{confirmed.length}</strong></div><div><span>Ticket médio de receita</span><strong>{money(averageIncome)}</strong></div><div><span>Margem operacional</span><strong>{margin.toLocaleString("pt-BR",{maximumFractionDigits:1})}%</strong></div><div><span>Saldo inicial consolidado</span><strong>{money(opening)}</strong></div><div><span>Saldo final estimado</span><strong>{money(closing)}</strong></div>
      </div>
-     <div className="cash-report-health"><strong>Análise automática:</strong> {health}. {expense>income?"As despesas superaram as receitas no período; recomenda-se revisar os principais grupos de gastos.":income===0&&expense===0?"Não houve movimentações confirmadas suficientes para avaliar o resultado.":"Acompanhe a evolução das receitas e despesas e compare com o orçamento aprovado."}</div>
+     <div className="cash-report-health"><strong>Análise automática:</strong> {health}. {transferIds.size?transferIds.size+" movimentações foram identificadas como transferências internas e excluídas das receitas e despesas consolidadas. ":""}{expense>income?"As despesas superaram as receitas no período; recomenda-se revisar os principais grupos de gastos.":income===0&&expense===0?"Não houve movimentações confirmadas suficientes para avaliar o resultado.":"Acompanhe a evolução das receitas e despesas e compare com o orçamento aprovado."}</div>
      <h3>Entradas x saídas</h3>
      <div className="cash-report-chart"><div className="cash-report-bar-row"><span>Receitas</span><div><i className="income" style={{width:`${income/maxBar*100}%`}}/></div><strong>{money(income)}</strong></div><div className="cash-report-bar-row"><span>Despesas</span><div><i className="expense" style={{width:`${expense/maxBar*100}%`}}/></div><strong>{money(expense)}</strong></div></div>
      <h3>Resumo por conta bancária</h3>
