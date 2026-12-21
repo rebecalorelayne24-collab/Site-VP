@@ -35,7 +35,7 @@ export default async function Home() {
   const canView = (moduleId: string) => access.isAdmin || access.permissions.some(
     (permission) => permission.modulo === moduleId && permission.acao === "visualizar" && permission.permitido,
   );
-  const displayName = session.user.name || "Integrante da VP";
+  const displayName = access.displayName;
   const visibleNavigation = navigation.map((group) => ({
     ...group,
     items: group.items.filter((item) => item.id === "home" || canView(item.id)),
@@ -53,10 +53,10 @@ export default async function Home() {
       <section className="workspace">
         <header className="topbar">
           <div className="crumb">Vice-Presidência <span>/</span> Página inicial</div>
-          <div className="top-actions"><button aria-label="Notificações" className="icon-button">♧<i /></button><div className="avatar">{displayName.slice(0, 2).toUpperCase()}</div><div className="profile"><strong>{displayName}</strong><span>{session.user.email || "Gestão 2027"}</span></div><SignOutButton /></div>
+          <div className="top-actions"><button aria-label="Notificações" className="icon-button">♧<i /></button><div className="avatar">{access.photoUrl ? <img src={access.photoUrl} alt={"Foto de " + displayName} /> : displayName.slice(0, 2).toUpperCase()}</div><div className="profile"><strong>{displayName}</strong><span>{session.user.email || "Gestão 2027"}</span></div><SignOutButton /></div>
         </header>
         <div className="content">
-          <section className="welcome"><div className="welcome-copy"><span className="eyebrow">SEU ESPAÇO DE GESTÃO · 2027</span><h1>Olá, seja bem-vinda<br />ao espaço da <em>Vice-Presidência.</em></h1><p>Organização, cuidado e estratégia para fazer a VP acontecer.</p><div className="welcome-note"><span>✦</span> Um espaço para acompanhar, organizar e construir juntas.</div></div><div className="welcome-art" aria-label="Ilustração decorativa de flamingo"><div className="sun" /><div className="leaf leaf-one">⌁</div><div className="leaf leaf-two">⌁</div><div className="flamingo">🦩</div><div className="art-caption">cuidado em cada detalhe</div></div></section>
+          <section className="welcome"><div className="welcome-copy"><span className="eyebrow">SEU ESPAÇO DE GESTÃO · 2027</span><h1>Olá, {displayName.split(" ")[0]}! 💗<br />Seja bem-vinda ao espaço da <em>Vice-Presidência.</em></h1><p>Organização, cuidado e estratégia para fazer a VP acontecer.</p><div className="welcome-note"><span>✦</span> Um espaço para acompanhar, organizar e construir juntas.</div></div><div className="welcome-art" aria-label="Ilustração decorativa de flamingo"><div className="sun" /><div className="leaf leaf-one">⌁</div><div className="leaf leaf-two">⌁</div><div className="flamingo">🦩</div><div className="art-caption">cuidado em cada detalhe</div></div></section>
           <div className="section-heading"><div><span className="eyebrow">ACESSO RÁPIDO</span><h2>Por onde vamos começar?</h2></div><span className="subtle">Seus espaços de trabalho</span></div>
           <section className="shortcut-grid">
             {shortcuts.filter((item) => canView(item.id)).map((item) => <a className="shortcut" href={item.id === "reembolsos" ? "/reembolsos" : item.id === "financeiro" ? "/gestao-financeira" : "#"} key={item.id}><div className={`shortcut-icon ${item.tone}`}>{item.icon}</div><div className="shortcut-text"><strong>{item.title}</strong><span>{item.detail}</span></div><span className="arrow">↗</span></a>)}
