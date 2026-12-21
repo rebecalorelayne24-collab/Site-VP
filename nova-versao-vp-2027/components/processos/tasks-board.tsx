@@ -45,9 +45,11 @@ export default function TasksBoard() {
   async function createTask(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
+    const formData = new FormData(event.currentTarget);
+    const selectedOwner = String(formData.get("responsavel_user_id") || "").trim();
     setSaving(true); setError(""); setSuccess("");
     try {
-      const response = await fetch("/api/processos/tarefas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titulo: title, descricao: description, prioridade: priority, prazo: dueDate, responsavel_user_id: allAssessors ? "" : owner, para_todas_assessoras: allAssessors }) });
+      const response = await fetch("/api/processos/tarefas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titulo: title, descricao: description, prioridade: priority, prazo: dueDate, responsavel_user_id: allAssessors ? "" : selectedOwner, para_todas_assessoras: allAssessors }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível cadastrar a tarefa.");
       if (data.emailSummary?.failed) setSuccess("Tarefa cadastrada, mas " + data.emailSummary.failed + " aviso(s) por e-mail não foram confirmados. O registro da falha foi mantido.");
@@ -89,7 +91,7 @@ export default function TasksBoard() {
           <label className="field-label">Título<input required value={title} onChange={e => setTitle(e.target.value)} placeholder="Ex.: Preparar relatório mensal" /></label>
           <label className="field-label">Descrição<textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Detalhes, orientações e entregáveis..." rows={3} /></label>
           <div className="form-grid">
-            <label className="field-label">Responsável<select value={owner} disabled={allAssessors} onChange={e => setOwner(e.target.value)}><option value="">A definir</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.nome_exibicao}</option>)}</select></label>
+            <label className="field-label">Responsável<select name="responsavel_user_id" value={owner} disabled={allAssessors} onChange={e => setOwner(e.target.value)}><option value="">A definir</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.nome_exibicao}</option>)}</select></label>
             <label className="field-label">Prazo<input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} /></label>
             <label className="field-label">Prioridade<select value={priority} onChange={e => setPriority(e.target.value)}><option value="baixa">Baixa</option><option value="media">Média</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label>
           </div>
