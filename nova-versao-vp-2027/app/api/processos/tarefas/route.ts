@@ -154,6 +154,12 @@ export async function POST(request: NextRequest) {
     if (!["a_fazer", "em_andamento", "concluida", "cancelada"].includes(status)) return NextResponse.json({ error: "Status inválido." }, { status: 400 });
     if (!["baixa", "media", "alta", "urgente"].includes(prioridade)) return NextResponse.json({ error: "Prioridade inválida." }, { status: 400 });
     if (allAssessors && responsibleId) return NextResponse.json({ error: "Escolha todas as assessoras ou uma responsável, não os dois." }, { status: 400 });
+    if (responsibleId) {
+      const activeProfiles = await db(ctx, "/vp_perfis?select=user_id&user_id=eq." + encodeURIComponent(responsibleId) + "&status=eq.ativo");
+      if (!Array.isArray(activeProfiles) || !activeProfiles.some((profile: { user_id: string }) => profile.user_id === responsibleId)) {
+        return NextResponse.json({ error: "A responsável selecionada não foi localizada como integrante ativa. Confira a seleção e tente novamente." }, { status: 400 });
+      }
+    }
     const rows = await db(ctx, "/vp_tarefas", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({
       titulo, descricao: String(body.descricao || "").trim() || null, status, prioridade,
       responsavel_user_id: allAssessors ? null : responsibleId,
