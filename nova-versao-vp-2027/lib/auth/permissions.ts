@@ -8,6 +8,8 @@ export type CurrentAccess = {
   role: string;
   isAdmin: boolean;
   profileStatus: string;
+  displayName: string;
+  photoUrl: string | null;
   permissions: ModulePermission[];
 };
 
@@ -31,7 +33,7 @@ async function readCurrentAccess(): Promise<CurrentAccess | null> {
 
   const headers = { Authorization: `Bearer ${token}` };
   const [profilesResponse, permissionsResponse] = await Promise.all([
-    fetch(apiUrl + "/vp_perfis?select=cargo,status&user_id=eq." + encodeURIComponent(session.user.id), {
+    fetch(apiUrl + "/vp_perfis?select=cargo,status,nome_exibicao,foto_perfil_url&user_id=eq." + encodeURIComponent(session.user.id), {
       headers, cache: "no-store",
     }),
     fetch(apiUrl + "/vp_permissoes?select=modulo,acao,permitido&user_id=eq." + encodeURIComponent(session.user.id), {
@@ -53,6 +55,8 @@ async function readCurrentAccess(): Promise<CurrentAccess | null> {
     role: (session.user as { role?: string }).role || "user",
     isAdmin: (session.user as { role?: string }).role === "admin",
     profileStatus: profile.status,
+    displayName: profile.nome_exibicao || session.user.name || session.user.email || "Integrante da VP",
+    photoUrl: profile.foto_perfil_url || null,
     permissions: Array.isArray(permissions) ? permissions : [],
   };
 }
