@@ -164,7 +164,7 @@ export default function DocumentLibrary() {
       {uploadMessage && <div className="documents-upload-success" role="status">{uploadMessage}</div>}
       {uploadError && !pickerOpen && <div className="documents-error" role="alert"><strong>Não foi possível enviar.</strong><p>{uploadError}</p></div>}
 
-      <DocumentAssistant data={data} currentPath={breadcrumbs.length ? breadcrumbs.map((item) => item.name).join(" / ") : data?.root?.name || "Meu Drive"} />
+      <DocumentAssistant folderId={currentId} currentPath={breadcrumbs.length ? breadcrumbs.map((item) => item.name).join(" / ") : data?.root?.name || "Meu Drive"} />
 
       <section className="documents-toolbar">
         <label className="documents-search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar nesta pasta..." /></label>
