@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import DocumentAssistant from "@/components/documentos/document-assistant";
 
 type DriveFile = { id: string; name: string; mimeType: string; url: string; updatedAt?: string; size?: number };
 type DriveFolder = { id: string; name: string; url: string; hasChildren?: boolean };
@@ -162,6 +163,8 @@ export default function DocumentLibrary() {
       </section>
       {uploadMessage && <div className="documents-upload-success" role="status">{uploadMessage}</div>}
       {uploadError && !pickerOpen && <div className="documents-error" role="alert"><strong>Não foi possível enviar.</strong><p>{uploadError}</p></div>}
+
+      <DocumentAssistant data={data} currentPath={breadcrumbs.length ? breadcrumbs.map((item) => item.name).join(" / ") : data?.root?.name || "Meu Drive"} />
 
       <section className="documents-toolbar">
         <label className="documents-search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar nesta pasta..." /></label>
