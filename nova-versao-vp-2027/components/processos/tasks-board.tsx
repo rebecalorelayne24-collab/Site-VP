@@ -12,7 +12,7 @@ const columns = [
 ];
 const priorityLabels: Record<string, string> = { baixa: "Baixa", media: "Média", alta: "Alta", urgente: "Urgente" };
 const dateLabel = (value: string | null) => value ? new Date(value + "T12:00:00").toLocaleDateString("pt-BR") : "Sem prazo";
-const historyAction = (value: string) => ({ tarefa_criada: "Tarefa criada", tarefa_atualizada: "Tarefa atualizada", tarefa_cancelada: "Tarefa cancelada", tarefa_concluida: "Tarefa concluída", email_tarefa_enviado: "E-mail enviado", email_tarefa_falhou: "Falha no envio do e-mail" }[value] || value.replaceAll("_", " "));
+const historyAction = (value: string) => ({ tarefa_criada: "Tarefa criada", tarefa_atualizada: "Tarefa atualizada", tarefa_cancelada: "Tarefa cancelada", tarefa_concluida: "Tarefa concluída", email_tarefa_enviado: "E-mail enviado", email_tarefa_falhou: "Falha no envio do e-mail" } as Record<string, string>)[value] || value.replaceAll("_", " ");
 
 export default function TasksBoard() {
   const [tasks, setTasks] = useState<Task[]>([]);
