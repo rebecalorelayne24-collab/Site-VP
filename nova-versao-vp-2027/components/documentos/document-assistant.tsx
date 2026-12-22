@@ -30,14 +30,14 @@ function answerQuestion(question: string, data: DriveResponse, path: string) {
     if (/reembols|nota fiscal|comprovante de pagamento/.test(q)) {
       return "Para documentos de reembolso, o destino definido é:\n2. Controle Financeiro → Controle 2027 → Reembolsos → subpasta do período/solicitação.\n\nAbra “2. Controle Financeiro” na lista de pastas e avance até “Controle 2027” e “Reembolsos”. Antes de enviar, confira se a subpasta corresponde à solicitação correta.";
     }
-    const terms = q.split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length >= 4);
+    const terms = q.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 4);
     const matches = folders.filter((folder) => terms.some((term) => folder.name.toLocaleLowerCase("pt-BR").includes(term)));
     if (matches.length) return "Encontrei estas pastas que podem corresponder ao assunto:\n" + matches.slice(0, 5).map((folder) => "• " + folder.name).join("\n") + "\n\nAbra a pasta mais adequada para eu conferir as subpastas. Não vou escolher um destino definitivo sem confirmar a estrutura.";
     return "Ainda não consigo identificar um destino com segurança a partir da pasta que está aberta. Estou analisando “" + path + "”. " + (folders.length ? "As pastas disponíveis aqui são: " + folders.map((folder) => folder.name).join(", ") + "." : "Esta pasta não possui subpastas listadas.") + "\n\nSe o documento pertencer a uma dessas áreas, abra a pasta correspondente e pergunte novamente.";
   }
 
   if (/procur|buscar|encontr|existe|tem algum|localiz/.test(q)) {
-    const terms = q.split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length >= 3);
+    const terms = q.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3);
     const foundFiles = files.filter((file) => terms.some((term) => file.name.toLocaleLowerCase("pt-BR").includes(term)));
     const foundFolders = folders.filter((folder) => terms.some((term) => folder.name.toLocaleLowerCase("pt-BR").includes(term)));
     if (!foundFiles.length && !foundFolders.length) return "Não encontrei correspondências nos itens da pasta aberta (“" + path + "”). A busca ainda está limitada à pasta atual; navegue até a área desejada e tente novamente.";
