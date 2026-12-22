@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 type Message = { role: "assistant" | "user"; text: string };
+type Attachment = { name: string; mimeType: string; text?: string; base64?: string };
 
 export default function DocumentAssistant({ folderId, currentPath }: { folderId: string | null; currentPath: string }) {
   const [open, setOpen] = useState(false);
@@ -12,6 +13,8 @@ export default function DocumentAssistant({ folderId, currentPath }: { folderId:
   ]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const suggestions = ["Resuma esta pasta", "Onde guardar uma nota fiscal de reembolso?", "Como posso organizar estes documentos?"];
 
   async function send(text = question) {
@@ -26,13 +29,15 @@ export default function DocumentAssistant({ folderId, currentPath }: { folderId:
       const response = await fetch("/api/documentos/assist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ folderId, currentPath, messages: conversation }),
+        body: JSON.stringify({ folderId, currentPath, messages: conversation, attachment: preparedAttachment }),
         cache: "no-store",
         signal: AbortSignal.timeout(60000),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Não foi possível consultar o Flamingo Assist.");
       setMessages((old) => [...old, { role: "assistant", text: result.answer }]);
+      setAttachment(null);
+      if (fileInput.current) fileInput.current.value = "";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível consultar o Flamingo Assist.");
     } finally {
@@ -56,10 +61,10 @@ export default function DocumentAssistant({ folderId, currentPath }: { folderId:
         {error && <p className="flamingo-assistant-note" role="alert">{error}</p>}
         <div className="flamingo-assistant-suggestions">{suggestions.map((item) => <button key={item} onClick={() => void send(item)} disabled={busy}>{item}</button>)}</div>
         <form className="flamingo-assistant-form" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-          <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Converse com o Flamingo Assist..." aria-label="Pergunta para o Flamingo Assist" />
-          <button type="submit" disabled={!question.trim() || busy}>{busy ? "Aguarde..." : "Enviar"}</button>
+          <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Pergunte ou anexe um documento..." aria-label="Pergunta para o Flamingo Assist" />
+          <button type="submit" disabled={(!question.trim() && !attachment) || busy}>{busy ? "Aguarde..." : "Enviar"}</button>
         </form>
-        <p className="flamingo-assistant-note">A IA analisa os documentos legíveis da pasta atualmente aberta, além da estrutura e dos metadados. A leitura não inclui automaticamente as subpastas. Ela não envia, move nem exclui documentos.</p>
+        <p className="flamingo-assistant-note">A IA analisa a estrutura da pasta aberta e pode ler um documento anexado à conversa (PDF, imagem, TXT ou CSV). Anexos são usados somente para análise e não são enviados ao Drive. A IA não move nem exclui documentos.</p>
       </div>}
     </section>
   );
