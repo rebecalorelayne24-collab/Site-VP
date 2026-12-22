@@ -58,7 +58,7 @@ export async function GET(request: Request) {
     const sql = neon(databaseUrl);
     const [dateRow] = await sql`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje`;
     const today = String(dateRow?.hoje || "");
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(today)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) {
       return NextResponse.json({ error: "Não foi possível determinar a data local." }, { status: 503 });
     }
 
@@ -88,7 +88,7 @@ export async function GET(request: Request) {
         "Prazo: " + datePt(item.prazo),
         "Prioridade: " + (priorityLabels[item.prioridade] || item.prioridade),
         "Acesse o quadro de tarefas: " + appUrl,
-      ].join("\\n");
+      ].join("\n");
 
       let sent = false;
       let errorMessage = "";
