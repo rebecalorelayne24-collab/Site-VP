@@ -16,10 +16,10 @@ function formatSize(value?: number) {
   if (value < 1024 * 1024) return Math.max(1, Math.round(value / 1024)) + " KB";
   return (value / (1024 * 1024)).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " MB";
 }
-function flattenFolders(folders: DriveFolder[], path: string[] = []): Array<{ folder: DriveFolder; path: string[] }> {
+function flattenFolders(folders: DriveFolder[], path: string[] = [], parentId: string | null = null): Array<{ folder: DriveFolder; path: string[]; parentId: string | null }> {
   return folders.flatMap((folder) => {
     const next = [...path, folder.name];
-    return [{ folder, path: next }, ...flattenFolders(folder.folders || [], next)];
+    return [{ folder, path: next, parentId }, ...flattenFolders(folder.folders || [], next, folder.id)];
   });
 }
 function fileIcon(mimeType: string) {
