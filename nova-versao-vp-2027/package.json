@@ -17,7 +17,8 @@
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "pdfjs-dist": "^4.10.38",
-    "exceljs": "^4.4.0"
+    "exceljs": "^4.4.0",
+    "@neondatabase/serverless": "^1.2.2"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
