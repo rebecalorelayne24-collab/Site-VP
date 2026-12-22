@@ -28,7 +28,7 @@ export default function DocumentAssistant({ folderId, currentPath }: { folderId:
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ folderId, currentPath, messages: conversation }),
         cache: "no-store",
-        signal: AbortSignal.timeout(40000),
+        signal: AbortSignal.timeout(60000),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Não foi possível consultar o Flamingo Assist.");
