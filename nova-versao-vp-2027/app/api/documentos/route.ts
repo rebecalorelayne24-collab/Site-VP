@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/server";
 
 export const runtime = "nodejs";
@@ -18,7 +18,7 @@ async function getAccess() {
   const profiles = await profileResponse.json();
   if (!profileResponse.ok || profiles?.[0]?.status !== "ativo") return { response: NextResponse.json({ error: "Perfil inativo ou não cadastrado." }, { status: 403 }) };
 
-  const permissionResponse = await fetch(apiUrl + "/vp_permissoes?select=acao,permitido&modulo=eq.documentos&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
+  const permissionResponse = await fetch(apiUrl + "/vp_permissoes?select=acao,permitido&modulo=eq.documentos&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store", signal: AbortSignal.timeout(7000) });
   const permissions = await permissionResponse.json();
   if (!permissionResponse.ok) return { response: NextResponse.json({ error: "Não foi possível consultar as permissões." }, { status: 503 }) };
   const isAdmin = ((session.user as { role?: string }).role || "user") === "admin";
@@ -28,40 +28,43 @@ async function getAccess() {
 }
 
 type DriveFile = { id: string; name: string; mimeType: string; url: string; updatedAt?: string; size?: number };
-type DriveFolder = { id: string; name: string; url: string; folders: DriveFolder[]; files: DriveFile[] };
+type DriveFolder = { id: string; name: string; url: string; hasChildren?: boolean };
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const access = await getAccess();
   if ("response" in access) return access.response;
   const scriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL;
   const secret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
   if (!scriptUrl || !secret) return NextResponse.json({ error: "A integração com o Google Drive não está configurada neste ambiente." }, { status: 503 });
 
+  const folderId = request.nextUrl.searchParams.get("folderId");
   try {
     const response = await fetch(scriptUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "listDrive", secret }),
+      body: JSON.stringify({ action: "listDrive", secret, folderId }),
       cache: "no-store",
       redirect: "follow",
-      signal: AbortSignal.timeout(7000),
+      signal: AbortSignal.timeout(12000),
     });
     const result = await response.json().catch(() => null) as {
-      ok?: boolean; root?: { id: string; name: string }; folders?: DriveFolder[];
-      totalItems?: number; truncated?: boolean; message?: string; error?: string;
+      ok?: boolean; root?: { id: string; name: string }; folder?: { id: string; name: string; url: string };
+      folders?: DriveFolder[]; files?: DriveFile[]; totalItems?: number; truncated?: boolean; message?: string; error?: string;
     } | null;
-    if (!response.ok || !result?.ok || !Array.isArray(result.folders)) {
-      return NextResponse.json({ error: result?.error || result?.message || "Não foi possível carregar as pastas do Drive." }, { status: 502 });
+    if (!response.ok || !result?.ok || !Array.isArray(result.folders) || !Array.isArray(result.files)) {
+      return NextResponse.json({ error: result?.error || result?.message || "Não foi possível carregar esta pasta do Drive." }, { status: 502 });
     }
     return NextResponse.json({
       root: result.root || null,
+      folder: result.folder || null,
       folders: result.folders,
+      files: result.files,
       totalItems: Number(result.totalItems || 0),
       truncated: Boolean(result.truncated),
       message: result.message || null,
     });
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-    return NextResponse.json({ error: timedOut ? "O Google Drive demorou mais que o esperado para responder. Tente atualizar novamente." : "Não foi possível conectar ao Google Drive. Tente novamente." }, { status: timedOut ? 504 : 502 });
+    return NextResponse.json({ error: timedOut ? "O Google Drive demorou mais que o esperado para responder. Tente novamente." : "Não foi possível conectar ao Google Drive. Tente novamente." }, { status: timedOut ? 504 : 502 });
   }
 }
