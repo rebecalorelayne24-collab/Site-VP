@@ -14,7 +14,7 @@ async function getAccess() {
   if (tokenResult.error || !token || !apiUrl) return { response: NextResponse.json({ error: "Não foi possível validar o acesso." }, { status: 503 }) };
 
   const headers = { Authorization: "Bearer " + token };
-  const profileResponse = await fetch(apiUrl + "/vp_perfis?select=status&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
+  const profileResponse = await fetch(apiUrl + "/vp_perfis?select=status&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store", signal: AbortSignal.timeout(7000) });
   const profiles = await profileResponse.json();
   if (!profileResponse.ok || profiles?.[0]?.status !== "ativo") return { response: NextResponse.json({ error: "Perfil inativo ou não cadastrado." }, { status: 403 }) };
 
@@ -44,6 +44,7 @@ export async function GET() {
       body: JSON.stringify({ action: "listDrive", secret }),
       cache: "no-store",
       redirect: "follow",
+      signal: AbortSignal.timeout(7000),
     });
     const result = await response.json().catch(() => null) as {
       ok?: boolean; root?: { id: string; name: string }; folders?: DriveFolder[];
@@ -59,7 +60,8 @@ export async function GET() {
       truncated: Boolean(result.truncated),
       message: result.message || null,
     });
-  } catch {
-    return NextResponse.json({ error: "Não foi possível conectar ao Google Drive. Tente novamente." }, { status: 502 });
+  } catch (error) {
+    const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    return NextResponse.json({ error: timedOut ? "O Google Drive demorou mais que o esperado para responder. Tente atualizar novamente." : "Não foi possível conectar ao Google Drive. Tente novamente." }, { status: timedOut ? 504 : 502 });
   }
 }
