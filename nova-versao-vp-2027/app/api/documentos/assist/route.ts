@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type ReadDocument = {
@@ -88,13 +89,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "A listagem do Google Drive veio em formato inesperado." }, { status: 502 });
     }
 
-    // Expande a árvore de pastas para permitir recomendações específicas sem exigir navegação manual.
-    // Limites conservadores evitam consultas excessivas ao Apps Script/Drive.
+    // Expande a árvore com concorrência limitada para evitar que a consulta exceda o tempo da Function.
     type FolderNode = { id: string; name: string; hasChildren?: boolean };
     const ignoredFolder = (name: string) => /teste para site atualizado/i.test(name);
     const tree: Array<{ caminho: string; subpastas: string[]; arquivos: string[]; profundidade: number }> = [];
-    const queue: Array<{ id: string | null; path: string; depth: number; folders: FolderNode[]; files: Array<{ name: string }> }> = [{
-      id: folderId,
+    const queue: Array<{ id: string; path: string; depth: number; folders: FolderNode[]; files: Array<{ name: string }> }> = [{
+      id: folderId || drive.root?.id || "",
       path: currentPath,
       depth: 0,
       folders: (drive.folders || []).filter((item) => !ignoredFolder(item.name)),
@@ -102,7 +102,8 @@ export async function POST(request: NextRequest) {
     }];
     const visited = new Set<string>();
     let expandedFolders = 0;
-    while (queue.length && tree.length < 30) {
+    const maxFolders = 12;
+    while (queue.length && tree.length < maxFolders + 1) {
       const node = queue.shift()!;
       tree.push({
         caminho: node.path,
@@ -111,33 +112,39 @@ export async function POST(request: NextRequest) {
         arquivos: node.files.slice(0, 100).map((item) => item.name),
       });
       if (node.depth >= 4) continue;
-      for (const child of node.folders) {
-        if (ignoredFolder(child.name) || !child.id || visited.has(child.id) || expandedFolders >= 29) continue;
+      const children = node.folders.filter((child) => {
+        if (ignoredFolder(child.name) || !child.id || visited.has(child.id) || expandedFolders >= maxFolders) return false;
         visited.add(child.id);
         expandedFolders += 1;
-        try {
-          const childListing = await driveRequest({ action: "listDrive", folderId: child.id }, 12000) as {
-            folders?: FolderNode[];
-            files?: Array<{ name: string }>;
-          };
-          queue.push({
-            id: child.id,
-            path: node.path + " > " + child.name,
-            depth: node.depth + 1,
-            folders: (Array.isArray(childListing.folders) ? childListing.folders : []).filter((item) => !ignoredFolder(item.name)),
-            files: Array.isArray(childListing.files) ? childListing.files : [],
-          });
-        } catch {
-          // Uma subpasta indisponível não impede a análise das demais.
-          tree.push({ caminho: node.path + " > " + child.name, profundidade: node.depth + 1, subpastas: [], arquivos: [], });
-        }
+        return true;
+      });
+      for (let i = 0; i < children.length; i += 4) {
+        const batch = children.slice(i, i + 4);
+        const results = await Promise.all(batch.map(async (child) => {
+          try {
+            const listing = await driveRequest({ action: "listDrive", folderId: child.id }, 8000) as {
+              folders?: FolderNode[];
+              files?: Array<{ name: string }>;
+            };
+            return {
+              id: child.id,
+              path: node.path + " > " + child.name,
+              depth: node.depth + 1,
+              folders: (Array.isArray(listing.folders) ? listing.folders : []).filter((item) => !ignoredFolder(item.name)),
+              files: Array.isArray(listing.files) ? listing.files : [],
+            };
+          } catch {
+            return { id: child.id, path: node.path + " > " + child.name, depth: node.depth + 1, folders: [], files: [] };
+          }
+        }));
+        queue.push(...results);
       }
     }
     const folderContext = {
       caminhoInformado: currentPath,
       pastaConsultada: drive.folder?.name || drive.root?.name || "Meu Drive",
       arvoreDePastas: tree,
-      arvoreLimitada: queue.length > 0 || expandedFolders >= 29,
+      arvoreLimitada: queue.length > 0 || expandedFolders >= maxFolders,
       listagemLimitada: Boolean(drive.truncated),
     };
 
@@ -205,7 +212,7 @@ export async function POST(request: NextRequest) {
         generationConfig: { temperature: 0.25, maxOutputTokens: 1200 },
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(30000),
     });
     const generated = await aiResponse.json().catch(() => null) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
