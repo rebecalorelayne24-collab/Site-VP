@@ -12,6 +12,19 @@ const columns = [
 ];
 const priorityLabels: Record<string, string> = { baixa: "Baixa", media: "Média", alta: "Alta", urgente: "Urgente" };
 const dateLabel = (value: string | null) => value ? new Date(value + "T12:00:00").toLocaleDateString("pt-BR") : "Sem prazo";
+const localDate = (value: string) => { const [year, month, day] = value.split("-").map(Number); return new Date(year, month - 1, day); };
+const dueState = (value: string | null, status: string) => {
+  if (!value) return "no-date";
+  if (status === "concluida" || status === "cancelada") return "normal";
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const due = localDate(value); due.setHours(0, 0, 0, 0);
+  const days = Math.round((due.getTime() - today.getTime()) / 86400000);
+  return days < 0 ? "overdue" : days === 0 ? "today" : days <= 3 ? "soon" : "normal";
+};
+const dueLabel = (value: string | null, status: string) => {
+  const state = dueState(value, status);
+  return state === "overdue" ? "Atrasada" : state === "today" ? "Vence hoje" : state === "soon" ? "Próximo do prazo" : dateLabel(value);
+};
 const historyAction = (value: string) => ({ tarefa_criada: "Tarefa criada", tarefa_atualizada: "Tarefa atualizada", tarefa_cancelada: "Tarefa cancelada", tarefa_concluida: "Tarefa concluída", email_tarefa_enviado: "E-mail enviado", email_tarefa_falhou: "Falha no envio do e-mail" } as Record<string, string>)[value] || value.replaceAll("_", " ");
 
 export default function TasksBoard() {
@@ -30,6 +43,9 @@ export default function TasksBoard() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [filterPriority, setFilterPriority] = useState("all");
+  const [filterOwner, setFilterOwner] = useState("all");
+  const [filterDue, setFilterDue] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -51,7 +67,17 @@ export default function TasksBoard() {
   }
   useEffect(() => { void load(); }, []);
 
-  const visibleTasks = useMemo(() => tasks.filter(task => (task.titulo + " " + (task.descricao || "") + " " + (task.responsavel?.nome_exibicao || "")).toLowerCase().includes(search.toLowerCase())), [tasks, search]);
+  const visibleTasks = useMemo(() => tasks.filter(task => {
+    const matchesSearch = (task.titulo + " " + (task.descricao || "") + " " + (task.responsavel?.nome_exibicao || "")).toLowerCase().includes(search.toLowerCase());
+    const matchesPriority = filterPriority === "all" || task.prioridade === filterPriority;
+    const matchesOwner = filterOwner === "all" || (filterOwner === "all-assessors" ? Boolean(task.para_todas_assessoras) : task.responsavel_user_id === filterOwner);
+    const state = dueState(task.prazo, task.status);
+    const matchesDue = filterDue === "all" || (filterDue === "overdue" && state === "overdue") || (filterDue === "today" && state === "today") || (filterDue === "soon" && (state === "today" || state === "soon")) || (filterDue === "no-date" && state === "no-date");
+    return matchesSearch && matchesPriority && matchesOwner && matchesDue;
+  }), [tasks, search, filterPriority, filterOwner, filterDue]);
+  const openCount = tasks.filter(task => task.status !== "concluida" && task.status !== "cancelada").length;
+  const overdueCount = tasks.filter(task => dueState(task.prazo, task.status) === "overdue").length;
+  const completedCount = tasks.filter(task => task.status === "concluida").length;
 
   async function createTask(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,14 +166,24 @@ export default function TasksBoard() {
           <label className="all-assessors-option"><input type="checkbox" checked={allAssessors} onChange={e => { setAllAssessors(e.target.checked); if (e.target.checked) setOwner(""); }} /> Destinar esta tarefa a todas as assessoras</label>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancelar</button><button className="primary-button" disabled={saving}>{saving ? "Salvando..." : "Salvar tarefa"}</button></div>
         </form>}
-        <div className="panel" style={{ marginBottom: 20, padding: "14px 18px" }}><label className="field-label" style={{ maxWidth: 460 }}>Buscar tarefas<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Título, descrição ou responsável..." /></label></div>
+        <section className="task-summary">
+          <div><span>Tarefas em aberto</span><strong>{openCount}</strong></div>
+          <div className={overdueCount ? "summary-overdue" : ""}><span>Com prazo vencido</span><strong>{overdueCount}</strong></div>
+          <div><span>Concluídas</span><strong>{completedCount}</strong></div>
+        </section>
+        <div className="panel task-filters" style={{ marginBottom: 20, padding: "14px 18px" }}>
+          <label className="field-label search-field">Buscar tarefas<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Título, descrição ou responsável..." /></label>
+          <label className="field-label">Prioridade<select value={filterPriority} onChange={e => setFilterPriority(e.target.value)}><option value="all">Todas</option><option value="baixa">Baixa</option><option value="media">Média</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label>
+          <label className="field-label">Responsável<select value={filterOwner} onChange={e => setFilterOwner(e.target.value)}><option value="all">Todas</option><option value="all-assessors">Todas as assessoras</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.nome_exibicao}</option>)}</select></label>
+          <label className="field-label">Prazo<select value={filterDue} onChange={e => setFilterDue(e.target.value)}><option value="all">Todos</option><option value="overdue">Atrasadas</option><option value="today">Vencem hoje</option><option value="soon">Próximos 3 dias</option><option value="no-date">Sem prazo</option></select></label>
+        </div>
         {loading ? <div className="panel">Carregando tarefas...</div> : <div className="kanban-grid">{columns.map(column => {
           const items = visibleTasks.filter(task => task.status === column.id);
           return <section className="kanban-column" key={column.id}>
             <div className="kanban-heading"><span><i style={{ background: column.tone }} />{column.title}</span><b>{items.length}</b></div>
             {items.length === 0 && <div className="kanban-empty">Nenhuma tarefa nesta etapa.</div>}
             {items.map(task => <article className="task-card" key={task.id}>
-              <div className="task-card-top"><span className={"priority priority-" + task.prioridade}>{priorityLabels[task.prioridade] || task.prioridade}</span><span className="task-due">{dateLabel(task.prazo)}</span></div>
+              <div className="task-card-top"><span className={"priority priority-" + task.prioridade}>{priorityLabels[task.prioridade] || task.prioridade}</span><span className={"task-due due-" + dueState(task.prazo, task.status)}>{dueLabel(task.prazo, task.status)}</span></div>
               <h3>{task.titulo}</h3>
               {task.descricao && <p>{task.descricao}</p>}
               <div className="task-owner">{task.responsavel?.foto_perfil_url ? <img src={task.responsavel.foto_perfil_url} alt="" /> : <span className="task-owner-initial">{task.responsavel?.nome_exibicao?.slice(0,1) || "?"}</span>}<span><strong>Responsável pela execução:</strong> {task.para_todas_assessoras ? "Todas as assessoras" : task.responsavel?.nome_exibicao || "A definir"}</span></div>
@@ -187,6 +223,8 @@ export default function TasksBoard() {
       .field-label input,.field-label textarea,.field-label select{width:100%;border:1px solid #eadde4;border-radius:10px;padding:11px 12px;background:#fff;color:#352a31;font:inherit}
       .form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
       .error-banner{padding:12px 15px;border-radius:12px;background:#fff0f0;color:#a33b48;margin-bottom:16px}.success-banner{padding:12px 15px;border-radius:12px;background:#edf7f0;color:#356b4b;margin-bottom:16px}.all-assessors-option{display:flex;align-items:center;gap:9px;color:#684d5a;font-size:13px;font-weight:650}.all-assessors-option input{accent-color:#c75a88;width:16px;height:16px}
+      .task-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 16px}.task-summary>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 16px;background:#fff;border:1px solid #eee5ea;border-radius:13px;color:#806d78;font-size:12px}.task-summary strong{font-size:21px;color:#59414d}.task-summary .summary-overdue strong{color:#b34d60}
+      .task-filters{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(130px,1fr));gap:12px;align-items:end}.task-filters .field-label input,.task-filters .field-label select{padding:9px 10px;font-size:12px}
       .kanban-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
       .kanban-column{background:#faf7f9;border:1px solid #eee5ea;border-radius:16px;padding:14px;min-height:230px}
       .kanban-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px;font-weight:750;color:#513b47}
@@ -194,11 +232,12 @@ export default function TasksBoard() {
       .kanban-empty{padding:24px 10px;text-align:center;color:#9a8791;font-size:13px}
       .task-card{background:#fff;border:1px solid #eee4e9;border-radius:13px;padding:14px;margin-bottom:11px;box-shadow:0 4px 16px #54334708}
       .task-card-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.priority{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:4px 7px;border-radius:6px;background:#f2edf0;color:#725a67}.priority-alta{background:#fff0e7;color:#a85d34}.priority-urgente{background:#fde9ed;color:#b33f5c}.priority-baixa{background:#edf5f0;color:#4c8063}
-      .task-due{font-size:11px;color:#8c7b85}.task-card h3{font-size:15px;margin:12px 0 6px;color:#45323d}.task-card p{font-size:12px;line-height:1.5;color:#786a72;margin:0 0 12px;white-space:pre-wrap}
+      .task-due{font-size:11px;color:#8c7b85}.task-due.due-overdue{color:#b33f5c;font-weight:800;background:#fde9ed;padding:4px 7px;border-radius:6px}.task-due.due-today{color:#a85d34;font-weight:800;background:#fff0e7;padding:4px 7px;border-radius:6px}.task-due.due-soon{color:#936c2d;font-weight:750;background:#fff7e5;padding:4px 7px;border-radius:6px}.task-card h3{font-size:15px;margin:12px 0 6px;color:#45323d}.task-card p{font-size:12px;line-height:1.5;color:#786a72;margin:0 0 12px;white-space:pre-wrap}
       .task-owner{display:flex;align-items:center;gap:8px;font-size:12px;color:#76616c;border-top:1px solid #f2edf0;padding-top:10px}.task-owner strong,.task-requester strong{color:#59414d}.task-requester{font-size:11px;color:#8a7882;margin-top:6px;padding-left:33px}.task-owner img,.task-owner-initial{width:25px;height:25px;border-radius:50%;object-fit:cover}.task-owner-initial{display:grid;place-items:center;background:#f4dce7;color:#98546f;font-weight:750}
       .task-card-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}.task-card-actions button{border:1px solid #eadde4;background:#fff;border-radius:8px;padding:6px 8px;font-size:10px;color:#79576a;cursor:pointer}
       .history-list{display:grid;gap:0;margin-top:14px}.history-entry{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #f0e8ed}.history-entry>div{display:grid;gap:3px;min-width:0}.history-entry strong{font-size:12px;line-height:1.35;color:#59414d}.history-entry span{font-size:11px;line-height:1.4;color:#8a7882}.history-entry time{flex-shrink:0;font-size:10px;line-height:1.4;color:#9a8992}
-      @media(max-width:900px){.kanban-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.section-heading{align-items:start!important;flex-direction:column}}
+      @media(max-width:900px){.kanban-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.section-heading{align-items:start!important;flex-direction:column}.task-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:560px){.task-summary{grid-template-columns:1fr}.task-filters{grid-template-columns:1fr}.history-entry{align-items:flex-start;flex-direction:column;gap:4px}}
     `}</style>
   </main>;
 }
