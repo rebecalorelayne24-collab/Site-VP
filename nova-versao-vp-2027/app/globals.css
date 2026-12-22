@@ -607,3 +607,33 @@ a { color: inherit; text-decoration: none; }
 .documents-picker-error { color:#9b4b56; font-size:12px; }
 .documents-picker-footer { display:flex; justify-content:flex-end; gap:9px; padding-top:12px; border-top:1px solid #f1e8ed; }
 @media (max-width:700px) { .documents-hero-actions { width:100%; } .documents-hero-actions button { flex:1; } .documents-upload-inline { align-items:stretch; flex-direction:column; } .documents-folder-select,.documents-file-pick,.documents-send { width:100%; } .documents-picker { padding:16px; } .documents-picker-footer button { flex:1; } }
+
+
+/* Flamingo Assist — Gestão Documental */
+.flamingo-assistant { margin:0 0 20px; overflow:hidden; border:1px solid #efd9e4; border-radius:17px; background:#fff; box-shadow:0 8px 28px rgba(71,43,58,.035); }
+.flamingo-assistant-toggle { display:flex; width:100%; align-items:center; gap:12px; padding:15px 18px; border:0; background:linear-gradient(105deg,#fff7fb,#fff); color:#594451; text-align:left; cursor:pointer; }
+.flamingo-assistant-mark { display:grid; place-items:center; width:40px; height:40px; flex:0 0 40px; border-radius:13px; background:#f9e6ef; font-size:22px; }
+.flamingo-assistant-toggle-copy { display:flex; flex:1; min-width:0; flex-direction:column; gap:3px; }
+.flamingo-assistant-toggle-copy strong { color:#68465a; font-size:14px; }
+.flamingo-assistant-toggle-copy small { color:#99838f; font-size:11px; }
+.flamingo-assistant-toggle-action { color:#a65d7b; font-size:12px; font-weight:750; white-space:nowrap; }
+.flamingo-assistant-body { padding:0 18px 16px; border-top:1px solid #f5e9ef; }
+.flamingo-assistant-context { display:flex; flex-direction:column; gap:3px; padding:12px 0; }
+.flamingo-assistant-context span { color:#a28d98; font-size:10px; text-transform:uppercase; letter-spacing:.06em; }
+.flamingo-assistant-context strong { color:#725568; font-size:12px; overflow-wrap:anywhere; }
+.flamingo-assistant-messages { display:flex; max-height:360px; min-height:120px; flex-direction:column; gap:10px; overflow:auto; padding:4px 2px 12px; }
+.flamingo-chat-message { max-width:88%; padding:10px 13px; border-radius:13px; }
+.flamingo-chat-message.assistant { align-self:flex-start; border:1px solid #f0e2e9; background:#fff9fc; }
+.flamingo-chat-message.user { align-self:flex-end; background:#f3e5ec; }
+.flamingo-chat-message>span { color:#9c6681; font-size:10px; font-weight:750; }
+.flamingo-chat-message p { margin:5px 0 0; color:#594b54; font-size:12px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+.flamingo-assistant-suggestions { display:flex; flex-wrap:wrap; gap:7px; margin:2px 0 12px; }
+.flamingo-assistant-suggestions button { border:1px solid #ead8e1; border-radius:999px; padding:7px 10px; background:#fff; color:#95627b; font-size:10px; cursor:pointer; }
+.flamingo-assistant-suggestions button:disabled { opacity:.5; }
+.flamingo-assistant-form { display:flex; gap:8px; }
+.flamingo-assistant-form input { flex:1; min-width:0; height:42px; padding:0 12px; border:1px solid #eadde4; border-radius:10px; outline:none; color:#51404a; font:inherit; font-size:12px; }
+.flamingo-assistant-form input:focus { border-color:#c88ba6; box-shadow:0 0 0 3px rgba(185,110,141,.1); }
+.flamingo-assistant-form button { border:0; border-radius:10px; padding:0 16px; background:#b96e8d; color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+.flamingo-assistant-form button:disabled { opacity:.5; cursor:not-allowed; }
+.flamingo-assistant-note { margin:10px 0 0; color:#a08f98; font-size:10px; line-height:1.5; }
+@media(max-width:600px) { .flamingo-assistant-toggle { padding:13px; } .flamingo-assistant-body { padding:0 12px 13px; } .flamingo-chat-message { max-width:96%; } .flamingo-assistant-form button { padding:0 12px; } }
