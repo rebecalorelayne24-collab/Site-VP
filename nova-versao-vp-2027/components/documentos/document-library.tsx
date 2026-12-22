@@ -41,7 +41,7 @@ export default function DocumentLibrary() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/documentos", { cache: "no-store" });
+      const response = await fetch("/api/documentos", { cache: "no-store", signal: AbortSignal.timeout(15000) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Não foi possível carregar os documentos.");
       setData(result);
