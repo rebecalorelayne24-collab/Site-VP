@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       } else if (mimeType === "text/plain" || mimeType === "text/csv") {
         const text = typeof rawAttachment.text === "string" ? rawAttachment.text : "";
         if (!text || text.length > 30000) return NextResponse.json({ error: "O arquivo de texto está vazio ou excede 30 mil caracteres." }, { status: 413 });
-        attachmentParts = [{ text: "ANEXO ENVIADO PELA USUÁRIA: " + attachmentName + "\\nCONTEÚDO DO ARQUIVO:\\n" + text }];
+        attachmentParts = [{ text: "ANEXO ENVIADO PELA USUÁRIA: " + attachmentName + "\nCONTEÚDO DO ARQUIVO:\n" + text }];
       } else {
         return NextResponse.json({ error: "Formato não suportado. Anexe PDF, JPG, PNG, WebP, TXT ou CSV." }, { status: 415 });
       }
