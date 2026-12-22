@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 type Member = { user_id: string; nome_exibicao: string; foto_perfil_url: string | null; status: string };
 type Task = { id: string; titulo: string; descricao: string | null; status: string; prioridade: string; responsavel_user_id: string | null; para_todas_assessoras?: boolean; prazo: string | null; responsavel?: Member | null; solicitante?: Member | null };
+type HistoryEntry = { id: number; ator_user_id: string | null; acao: string; entidade_id: string | null; detalhes: Record<string, unknown>; ocorrido_em: string; ator?: Member | null };
 const columns = [
   { id: "a_fazer", title: "A fazer", tone: "#8b7890" },
   { id: "em_andamento", title: "Em andamento", tone: "#c47791" },
@@ -11,10 +12,20 @@ const columns = [
 ];
 const priorityLabels: Record<string, string> = { baixa: "Baixa", media: "Média", alta: "Alta", urgente: "Urgente" };
 const dateLabel = (value: string | null) => value ? new Date(value + "T12:00:00").toLocaleDateString("pt-BR") : "Sem prazo";
+const historyAction = (value: string) => ({ tarefa_criada: "Tarefa criada", tarefa_atualizada: "Tarefa atualizada", tarefa_cancelada: "Tarefa cancelada", tarefa_concluida: "Tarefa concluída", email_tarefa_enviado: "E-mail enviado", email_tarefa_falhou: "Falha no envio do e-mail" }[value] || value.replaceAll("_", " "));
 
 export default function TasksBoard() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editPriority, setEditPriority] = useState("media");
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editOwner, setEditOwner] = useState("");
+  const [editAllAssessors, setEditAllAssessors] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -34,7 +45,7 @@ export default function TasksBoard() {
       const response = await fetch("/api/processos/tarefas", { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível carregar as tarefas.");
-      setTasks(data.tasks || []); setMembers(data.members || []);
+      setTasks(data.tasks || []); setMembers(data.members || []); setHistory(data.history || []);
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao carregar tarefas."); }
     finally { setLoading(false); }
   }
@@ -68,6 +79,37 @@ export default function TasksBoard() {
       if (!response.ok) throw new Error(data.error || "Não foi possível atualizar a tarefa.");
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao atualizar tarefa."); }
+  }
+
+  function beginEdit(task: Task) {
+    setEditing(task.id); setEditTitle(task.titulo); setEditDescription(task.descricao || "");
+    setEditPriority(task.prioridade); setEditDueDate(task.prazo || "");
+    setEditOwner(task.responsavel_user_id || ""); setEditAllAssessors(Boolean(task.para_todas_assessoras));
+    setError(""); setSuccess("");
+  }
+
+  async function saveEdit(task: Task) {
+    if (!editTitle.trim()) { setError("Informe o título da tarefa."); return; }
+    setSaving(true); setError(""); setSuccess("");
+    try {
+      const response = await fetch("/api/processos/tarefas", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: task.id, titulo: editTitle.trim(), descricao: editDescription, prioridade: editPriority, prazo: editDueDate, responsavel_user_id: editAllAssessors ? null : editOwner || null, para_todas_assessoras: editAllAssessors }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível salvar as alterações.");
+      setEditing(null); setSuccess("Tarefa atualizada com sucesso."); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao salvar tarefa."); }
+    finally { setSaving(false); }
+  }
+
+  async function cancelTask(task: Task) {
+    if (!window.confirm("Cancelar a tarefa “" + task.titulo + "”? Ela continuará registrada no histórico.")) return;
+    setSaving(true); setError(""); setSuccess("");
+    try {
+      const response = await fetch("/api/processos/tarefas", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: task.id, status: "cancelada" }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível cancelar a tarefa.");
+      setSuccess("Tarefa cancelada. O registro foi preservado."); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao cancelar tarefa."); }
+    finally { setSaving(false); }
   }
 
   return <main className="shell">
@@ -110,14 +152,30 @@ export default function TasksBoard() {
               {task.descricao && <p>{task.descricao}</p>}
               <div className="task-owner">{task.responsavel?.foto_perfil_url ? <img src={task.responsavel.foto_perfil_url} alt="" /> : <span className="task-owner-initial">{task.responsavel?.nome_exibicao?.slice(0,1) || "?"}</span>}<span><strong>Responsável pela execução:</strong> {task.para_todas_assessoras ? "Todas as assessoras" : task.responsavel?.nome_exibicao || "A definir"}</span></div>
               <div className="task-requester"><strong>Solicitada por:</strong> {task.solicitante?.nome_exibicao || "Integrante"}</div>
-              <div className="task-card-actions">
+              {editing === task.id ? <div className="edit-task-form">
+                <label className="field-label">Título<input value={editTitle} onChange={e => setEditTitle(e.target.value)} /></label>
+                <label className="field-label">Descrição<textarea rows={3} value={editDescription} onChange={e => setEditDescription(e.target.value)} /></label>
+                <div className="edit-fields">
+                  <label className="field-label">Responsável<select value={editOwner} disabled={editAllAssessors} onChange={e => setEditOwner(e.target.value)}><option value="">A definir</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{member.nome_exibicao}</option>)}</select></label>
+                  <label className="field-label">Prazo<input type="date" value={editDueDate} onChange={e => setEditDueDate(e.target.value)} /></label>
+                  <label className="field-label">Prioridade<select value={editPriority} onChange={e => setEditPriority(e.target.value)}><option value="baixa">Baixa</option><option value="media">Média</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label>
+                </div>
+                <label className="all-assessors-option"><input type="checkbox" checked={editAllAssessors} onChange={e => { setEditAllAssessors(e.target.checked); if (e.target.checked) setEditOwner(""); }} /> Destinar a todas as assessoras</label>
+                <div className="task-card-actions"><button disabled={saving} onClick={() => void saveEdit(task)}>{saving ? "Salvando..." : "Salvar alterações"}</button><button onClick={() => setEditing(null)}>Fechar</button></div>
+              </div> : <div className="task-card-actions">
+                <button onClick={() => beginEdit(task)}>Editar</button>
                 {column.id !== "a_fazer" && <button onClick={() => moveTask(task, "a_fazer")}>← A fazer</button>}
                 {column.id !== "em_andamento" && <button onClick={() => moveTask(task, "em_andamento")}>Em andamento</button>}
                 {column.id !== "concluida" && <button onClick={() => moveTask(task, "concluida")}>Concluir ✓</button>}
-              </div>
+                {task.status !== "cancelada" && <button className="cancel-task" onClick={() => void cancelTask(task)}>Cancelar tarefa</button>}
+              </div>}
             </article>)}
           </section>;
         })}</div>}
+        <section className="panel history-panel" style={{ marginTop: 20 }}>
+          <div className="panel-heading" style={{ alignItems: "center" }}><div><span className="eyebrow">RASTREABILIDADE</span><h2>Histórico de atividades</h2><p className="subtle">Alterações, conclusões, cancelamentos e registros de notificações.</p></div><button className="secondary-button" onClick={() => setHistoryOpen(value => !value)}>{historyOpen ? "Ocultar histórico" : "Ver histórico"}</button></div>
+          {historyOpen && <div className="history-list">{history.length === 0 ? <p className="subtle">Nenhum registro disponível. O histórico será preenchido conforme as tarefas forem movimentadas.</p> : history.map(entry => <div className="history-entry" key={entry.id}><div><strong>{historyAction(entry.acao)}</strong><span>{entry.ator?.nome_exibicao || "Sistema"} · {entry.entidade_id ? tasks.find(task => task.id === entry.entidade_id)?.titulo || "Tarefa" : "Tarefa"}</span></div><time>{new Date(entry.ocorrido_em).toLocaleString("pt-BR")}</time></div>)}</div>}
+        </section>
         <div className="notice-footer" style={{ marginTop: 18 }}>As tarefas canceladas permanecem registradas, mas não aparecem nas três colunas do quadro.</div>
       </div>
     </section>
