@@ -8,7 +8,7 @@ export default function DocumentAssistant({ folderId, currentPath }: { folderId:
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([
-    { role: "assistant", text: "Olá! Sou o Flamingo Assist 🦩\nAgora posso conversar com você usando inteligência artificial generativa. Posso ajudar a entender a estrutura da pasta aberta, localizar documentos e recomendar onde guardar arquivos. O que você precisa?" },
+    { role: "assistant", text: "Olá! Sou o Flamingo Assist 🦩\nPosso analisar a estrutura e o conteúdo dos documentos legíveis da pasta aberta, localizar informações e recomendar onde guardar arquivos. O que você precisa?" },
   ]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,7 +59,7 @@ export default function DocumentAssistant({ folderId, currentPath }: { folderId:
           <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Converse com o Flamingo Assist..." aria-label="Pergunta para o Flamingo Assist" />
           <button type="submit" disabled={!question.trim() || busy}>{busy ? "Aguarde..." : "Enviar"}</button>
         </form>
-        <p className="flamingo-assistant-note">A IA consulta a estrutura e os metadados da pasta aberta. Ainda não lê o conteúdo interno dos arquivos. Ela não envia, move nem exclui documentos.</p>
+        <p className="flamingo-assistant-note">A IA analisa os documentos legíveis da pasta atualmente aberta, além da estrutura e dos metadados. A leitura não inclui automaticamente as subpastas. Ela não envia, move nem exclui documentos.</p>
       </div>}
     </section>
   );
