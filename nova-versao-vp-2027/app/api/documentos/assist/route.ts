@@ -79,7 +79,8 @@ export async function POST(request: NextRequest) {
       return result;
     };
 
-    const drive = await driveRequest({ action: "listDrive", folderId }, 15000) as {
+    // Reserva tempo para cada etapa: listagem inicial, árvore, leitura e geração da resposta.
+    const drive = await driveRequest({ action: "listDrive", folderId }, 10000) as {
       root?: { id: string; name: string }; folder?: { id: string; name: string };
       folders?: Array<{ id: string; name: string; hasChildren?: boolean }>;
       files?: Array<{ id: string; name: string; mimeType: string; updatedAt?: string; size?: number }>;
@@ -103,7 +104,8 @@ export async function POST(request: NextRequest) {
     const visited = new Set<string>();
     let expandedFolders = 0;
     const maxFolders = 12;
-    while (queue.length && tree.length < maxFolders + 1) {
+    const treeDeadline = Date.now() + 12000;
+    while (queue.length && tree.length < maxFolders + 1 && Date.now() < treeDeadline) {
       const node = queue.shift()!;
       tree.push({
         caminho: node.path,
@@ -118,11 +120,12 @@ export async function POST(request: NextRequest) {
         expandedFolders += 1;
         return true;
       });
-      for (let i = 0; i < children.length; i += 4) {
+      for (let i = 0; i < children.length && Date.now() < treeDeadline; i += 4) {
         const batch = children.slice(i, i + 4);
         const results = await Promise.all(batch.map(async (child) => {
           try {
-            const listing = await driveRequest({ action: "listDrive", folderId: child.id }, 8000) as {
+            const remaining = Math.max(1000, Math.min(5000, treeDeadline - Date.now()));
+            const listing = await driveRequest({ action: "listDrive", folderId: child.id }, remaining) as {
               folders?: FolderNode[];
               files?: Array<{ name: string }>;
             };
@@ -144,17 +147,22 @@ export async function POST(request: NextRequest) {
       caminhoInformado: currentPath,
       pastaConsultada: drive.folder?.name || drive.root?.name || "Meu Drive",
       arvoreDePastas: tree,
-      arvoreLimitada: queue.length > 0 || expandedFolders >= maxFolders,
+      arvoreLimitada: queue.length > 0 || expandedFolders >= maxFolders || Date.now() >= treeDeadline,
       listagemLimitada: Boolean(drive.truncated),
     };
 
     // O Apps Script valida novamente a pasta e só devolve conteúdo da pasta atualmente aberta.
-    const readResult = await driveRequest({ action: "readFolderContents", folderId, maxFiles: 8 }, 30000) as {
+    let readResult: {
       documents?: ReadDocument[];
       skipped?: Array<{ name: string; reason: string }>;
       truncated?: boolean;
       message?: string;
-    };
+    } = { documents: [], skipped: [], message: "A estrutura de pastas foi consultada; a leitura de documentos foi omitida ou excedeu o tempo reservado." };
+    try {
+      readResult = await driveRequest({ action: "readFolderContents", folderId, maxFiles: 8 }, 10000) as typeof readResult;
+    } catch (readError) {
+      console.warn("[flamingo-assist] Document reading skipped:", readError instanceof Error ? readError.message : "timeout");
+    }
     const documents = Array.isArray(readResult.documents) ? readResult.documents : [];
     const skipped = Array.isArray(readResult.skipped) ? readResult.skipped : [];
 
@@ -201,7 +209,7 @@ export async function POST(request: NextRequest) {
       "ESTRUTURA DISPONÍVEL:\n" + JSON.stringify(folderContext),
       "ARQUIVOS LIDOS: " + (documentNames.length ? documentNames.join("; ") : "nenhum conteúdo legível retornado"),
       "ARQUIVOS NÃO LIDOS: " + (skipped.length ? skipped.map((item) => item.name + " (" + item.reason + ")").join("; ") : "nenhum"),
-      "A leitura está limitada à pasta atualmente aberta, não inclui automaticamente subpastas.",
+      "A leitura de conteúdo está limitada à pasta atualmente aberta, não inclui automaticamente subpastas. Se a leitura de conteúdo não estiver disponível, responda usando a estrutura de pastas e informe essa limitação apenas quando relevante.",
     ].join("\n");
     const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(process.env.GEMINI_MODEL || "gemini-3.5-flash-lite") + ":generateContent", {
       method: "POST",
@@ -212,7 +220,7 @@ export async function POST(request: NextRequest) {
         generationConfig: { temperature: 0.25, maxOutputTokens: 1200 },
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(22000),
     });
     const generated = await aiResponse.json().catch(() => null) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
