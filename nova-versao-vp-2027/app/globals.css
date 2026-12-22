@@ -637,3 +637,9 @@ a { color: inherit; text-decoration: none; }
 .flamingo-assistant-form button:disabled { opacity:.5; cursor:not-allowed; }
 .flamingo-assistant-note { margin:10px 0 0; color:#a08f98; font-size:10px; line-height:1.5; }
 @media(max-width:600px) { .flamingo-assistant-toggle { padding:13px; } .flamingo-assistant-body { padding:0 12px 13px; } .flamingo-chat-message { max-width:96%; } .flamingo-assistant-form button { padding:0 12px; } }
+
+
+.flamingo-assistant-attachment { display:flex; flex-direction:column; gap:6px; margin:8px 0; color:#8c6d7b; font-size:11px; }
+.flamingo-assistant-attachment input { max-width:100%; color:#806775; font:inherit; font-size:11px; }
+.flamingo-assistant-attachment span { display:flex; align-items:center; flex-wrap:wrap; gap:8px; overflow-wrap:anywhere; }
+.flamingo-assistant-attachment span button { border:0; padding:2px 6px; border-radius:6px; background:#f7eaf0; color:#95627b; font:inherit; cursor:pointer; }
