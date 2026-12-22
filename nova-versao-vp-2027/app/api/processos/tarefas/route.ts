@@ -131,14 +131,16 @@ export async function GET() {
   const ctx = await context("visualizar");
   if ("response" in ctx) return ctx.response;
   try {
-    const [tasks, profiles] = await Promise.all([
+    const [tasks, profiles, auditRows] = await Promise.all([
       db(ctx, "/vp_tarefas?select=*&order=prazo.asc.nullslast,criado_em.desc"),
       db(ctx, "/vp_perfis?select=user_id,nome_exibicao,foto_perfil_url,status,cargo&status=eq.ativo&order=nome_exibicao.asc"),
+      db(ctx, "/vp_auditoria?select=id,ator_user_id,acao,entidade_id,detalhes,ocorrido_em&entidade=eq.vp_tarefas&order=ocorrido_em.desc&limit=150").catch(() => []),
     ]);
     const allProfiles = Array.isArray(profiles) ? profiles : [];
     const members = new Map(allProfiles.map((p: { user_id: string; nome_exibicao: string; foto_perfil_url: string | null; cargo: string }) => [p.user_id, p]));
     const assessoras = allProfiles.filter((p: { cargo: string }) => p.cargo === "assessora");
-    return NextResponse.json({ tasks: (Array.isArray(tasks) ? tasks : []).map((task: TaskRow & { criado_por?: string | null }) => ({ ...task, responsavel: task.responsavel_user_id ? members.get(task.responsavel_user_id) || null : null, solicitante: task.criado_por ? members.get(task.criado_por) || null : null })), members: assessoras });
+    const history = (Array.isArray(auditRows) ? auditRows : []).map((entry: { ator_user_id: string | null }) => ({ ...entry, ator: entry.ator_user_id ? members.get(entry.ator_user_id) || null : null }));
+    return NextResponse.json({ tasks: (Array.isArray(tasks) ? tasks : []).map((task: TaskRow & { criado_por?: string | null }) => ({ ...task, responsavel: task.responsavel_user_id ? members.get(task.responsavel_user_id) || null : null, solicitante: task.criado_por ? members.get(task.criado_por) || null : null })), members: assessoras, history });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível carregar as tarefas." }, { status: 502 }); }
 }
 
@@ -169,6 +171,9 @@ export async function POST(request: NextRequest) {
       prazo: String(body.prazo || "").trim() || null, criado_por: ctx.session.user.id,
     }) });
     const task = Array.isArray(rows) ? rows[0] as TaskRow : rows as TaskRow;
+    try {
+      await db(ctx, "/vp_auditoria", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ator_user_id: ctx.session.user.id, acao: "tarefa_criada", entidade: "vp_tarefas", entidade_id: task.id, detalhes: { titulo, status, prioridade, prazo: task.prazo, responsavel_user_id: task.responsavel_user_id, para_todas_assessoras: allAssessors } }) });
+    } catch (auditError) { console.error("[processos] Falha ao registrar criação:", auditError); }
     let emailSummary = { total: 0, sent: 0, failed: 0 };
     if (allAssessors || responsibleId) {
       try { emailSummary = await notifyTask(ctx, task, "nova_tarefa", allAssessors ? null : [responsibleId!], ctx.session.user.id); }
@@ -214,6 +219,10 @@ export async function PATCH(request: NextRequest) {
     const rows = await db(ctx, "/vp_tarefas?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) });
     const task = Array.isArray(rows) ? rows[0] as TaskRow | undefined : undefined;
     if (!task) return NextResponse.json({ error: "Tarefa não encontrada." }, { status: 404 });
+    const changedFields = ["titulo", "descricao", "status", "prioridade", "prazo", "responsavel_user_id", "para_todas_assessoras"].filter((field) => JSON.stringify((before as unknown as Record<string, unknown>)[field]) !== JSON.stringify((task as unknown as Record<string, unknown>)[field]));
+    try {
+      await db(ctx, "/vp_auditoria", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ator_user_id: ctx.session.user.id, acao: task.status === "cancelada" && before.status !== "cancelada" ? "tarefa_cancelada" : task.status === "concluida" && before.status !== "concluida" ? "tarefa_concluida" : "tarefa_atualizada", entidade: "vp_tarefas", entidade_id: task.id, detalhes: { campos_alterados: changedFields, antes: Object.fromEntries(changedFields.map((field) => [field, (before as unknown as Record<string, unknown>)[field]])), depois: Object.fromEntries(changedFields.map((field) => [field, (task as unknown as Record<string, unknown>)[field]])) } }) });
+    } catch (auditError) { console.error("[processos] Falha ao registrar alteração:", auditError); }
     const notifications: unknown[] = [];
     try {
       if (task.status === "cancelada" && before.status !== "cancelada") {
