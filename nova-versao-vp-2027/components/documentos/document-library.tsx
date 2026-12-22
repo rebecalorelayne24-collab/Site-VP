@@ -65,7 +65,8 @@ export default function DocumentLibrary() {
     const files = allFolders.flatMap(({ folder, path }) => (folder.files || []).filter((file) => file.name.toLocaleLowerCase("pt-BR").includes(normalizedQuery)).map((file) => ({ kind: "file" as const, id: file.id, name: file.name, path: [...path, file.name].join(" / "), url: file.url, mimeType: file.mimeType, updatedAt: file.updatedAt, size: file.size })));
     return [...folders, ...files];
   }, [allFolders, normalizedQuery]);
-  const selectedEntry = selected ? allFolders.find((item) => item.folder.id === selectedId) || null : null;\n  const breadcrumbEntries = selectedEntry ? selectedEntry.path.map((_, index) => allFolders.find((item) => item.path.length === index + 1 && item.path.every((part, partIndex) => part === selectedEntry.path[partIndex]))) : [];
+  const selectedEntry = selected ? allFolders.find((item) => item.folder.id === selectedId) || null : null;
+  const breadcrumbEntries = selectedEntry ? selectedEntry.path.map((_, index) => allFolders.find((item) => item.path.length === index + 1 && item.path.every((part, partIndex) => part === selectedEntry.path[partIndex]))) : [];
 
   return (
     <div className="documents-page">
