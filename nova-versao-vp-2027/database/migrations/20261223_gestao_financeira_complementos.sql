@@ -112,6 +112,13 @@ BEGIN
 
   -- Serializa conciliações concorrentes da mesma venda e trava o recebimento bancário.
   PERFORM pg_advisory_xact_lock(hashtext(p_venda_id)::bigint);
+  SELECT * INTO v_vinculo FROM public.vp_vinculos_vendas
+  WHERE movimentacao_id = p_movimentacao_id AND registro_origem_id = p_venda_id AND status <> 'desfeito'
+  LIMIT 1;
+  IF FOUND THEN
+    IF round(v_vinculo.valor_conciliado,2) = round(p_valor,2) THEN RETURN to_jsonb(v_vinculo); END IF;
+    RAISE EXCEPTION 'Esta movimentação já possui vínculo com a venda, mas com outro valor.' USING ERRCODE = '23505';
+  END IF;
   SELECT * INTO v_movimento
   FROM public.vp_movimentacoes
   WHERE id = p_movimentacao_id
