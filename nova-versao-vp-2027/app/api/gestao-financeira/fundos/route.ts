@@ -67,7 +67,7 @@ async function loadSnapshot(ctx: Ctx) {
   const mandatoryRecorded = round(fundsWithBalance.filter((f: any) => mandatory(f)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
   const optionalReserved = round(fundsWithBalance.filter((f: any) => !mandatory(f)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
   const availableForAllocation = round(Math.max(0, totalCash - mandatoryTarget - optionalReserved));
-  const development = fundsWithBalance.find((f: any) => f.tipo === "desenvolvimento");
+  const development = fundsWithBalance.find((f: any) => f.tipo === "desenvolvimento" && f.ativo);
   const otherOptional = round(fundsWithBalance.filter((f: any) => !mandatory(f) && f.tipo !== "desenvolvimento").reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
   const developmentBase = Math.max(0, totalCash - mandatoryTarget - otherOptional);
   const developmentTarget = development ? round(developmentBase * Number(development.percentual_excedente || 0) / 100) : 0;
