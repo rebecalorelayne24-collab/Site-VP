@@ -25,6 +25,7 @@ export default function SalesReconciliation() {
   const [saleId, setSaleId] = useState("");
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
+  const [requestKey, setRequestKey] = useState("");
 
   async function load() {
     setLoading(true); setError("");
@@ -52,7 +53,7 @@ export default function SalesReconciliation() {
     try {
       const response = await fetch("/api/gestao-financeira/vendas", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ movementId: movement.id, saleId: sale.id, amount: Number(amount) }),
+        body: JSON.stringify({ movementId: movement.id, saleId: sale.id, amount: Number(amount), idempotencyKey }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Não foi possível conciliar.");
@@ -110,7 +111,7 @@ export default function SalesReconciliation() {
           <div className="finance-confirm-grid">
             <div><label>Recebimento selecionado</label><strong>{movement ? money(movement.valorPendente) + " disponíveis" : "Selecione um recebimento"}</strong></div>
             <div><label>Venda selecionada</label><strong>{sale ? (sale.descricao || sale.id) : "Selecione uma venda"}</strong></div>
-            <div><label htmlFor="finance-match-amount">Valor conciliado (R$)</label><input id="finance-match-amount" type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} disabled={!movement || !sale || !data.canReconcile}/></div>
+            <div><label htmlFor="finance-match-amount">Valor conciliado (R$)</label><input id="finance-match-amount" type="number" min="0.01" step="0.01" value={amount} onChange={e => { setAmount(e.target.value); setRequestKey(""); }} disabled={!movement || !sale || !data.canReconcile}/></div>
           </div>
           {!data.canReconcile && <p className="finance-help">Seu perfil permite visualizar, mas não confirmar conciliações.</p>}
           <div className="finance-confirm-footer"><span>O vínculo ficará registrado no histórico de auditoria.</span><button onClick={() => void reconcile()} disabled={!data.canReconcile || !movement || !sale || !Number(amount) || saving}>{saving ? "Registrando…" : "Confirmar conciliação"}</button></div>
