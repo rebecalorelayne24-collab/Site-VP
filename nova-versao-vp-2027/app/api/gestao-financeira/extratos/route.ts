@@ -7,6 +7,31 @@ export const dynamic = "force-dynamic";
 
 type ParsedLine = { date: string; time?: string | null; paymentMethod?: string | null; description: string; amount: number; type: "receita" | "despesa"; balance?: number | null; fitId?: string | null };
 type ParsedDailyBalance = { date: string; balance: number };
+type StatementMetadata = {
+  bankName: string | null; agency: string | null; account: string | null;
+  periodStart: string | null; periodEnd: string | null;
+  openingBalance: number | null; closingBalance: number | null; availableBalance: number | null;
+};
+type ParsedPdfResult = {
+  lines: ParsedLine[]; dailyBalances: ParsedDailyBalance[]; metadata: StatementMetadata;
+  documentConfidence: number; warnings: string[];
+  reconciliation: { expectedClosing: number | null; statedClosing: number | null; difference: number | null; consistent: boolean | null };
+};
+async function fetchWithTransientRetry(url: string, init: RequestInit, maxAttempts = 3): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await fetch(url, init);
+      if (![429, 500, 502, 503, 504].includes(response.status) || attempt === maxAttempts) return response;
+      await new Promise(resolve => setTimeout(resolve, 500 * attempt));
+    } catch (error) {
+      lastError = error;
+      if (attempt === maxAttempts) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * attempt));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Falha de rede ao consultar o serviço de leitura do extrato.");
+}
 
 async function context() {
   const { data: session } = await auth.getSession();
