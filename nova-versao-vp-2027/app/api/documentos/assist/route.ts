@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
     // Expande a árvore com concorrência limitada para evitar que a consulta exceda o tempo da Function.
     type FolderNode = { id: string; name: string; hasChildren?: boolean };
     const ignoredFolder = (name: string) => /teste para site atualizado/i.test(name);
-    const tree: Array<{ caminho: string; subpastas: string[]; arquivos: Array<{ nome: string; tipo: string; tamanho: number | null; atualizadoEm: string | null }>; profundidade: number }> = [];
+    const tree: Array<{ id: string; caminho: string; subpastas: string[]; arquivos: Array<{ nome: string; tipo: string; tamanho: number | null; atualizadoEm: string | null }>; profundidade: number }> = [];
     const queue: Array<{ id: string; path: string; depth: number; folders: FolderNode[]; files: Array<{ name: string; mimeType?: string; size?: number; updatedAt?: string }> }> = [{
       id: folderId || drive.root?.id || "",
       path: currentPath,
@@ -131,6 +131,7 @@ export async function POST(request: NextRequest) {
     while (queue.length && tree.length < maxFolders + 1 && Date.now() < treeDeadline) {
       const node = queue.shift()!;
       tree.push({
+        id: node.id,
         caminho: node.path,
         profundidade: node.depth,
         subpastas: node.folders.slice(0, 80).map((item) => item.name),
@@ -189,17 +190,84 @@ export async function POST(request: NextRequest) {
     const documents = Array.isArray(readResult.documents) ? readResult.documents : [];
     const skipped = Array.isArray(readResult.skipped) ? readResult.skipped : [];
 
+    // A árvore sozinha contém metadados. Para comparar duplicidades reais, também
+    // lê o conteúdo das pastas percorridas, não apenas o da pasta atualmente aberta.
+    const duplicateReadDeadline = Date.now() + 14000;
+    const currentFolderId = folderId || drive.root?.id || "";
+    const extraFolders = tree.filter((node) => node.id && node.id !== currentFolderId && node.arquivos.length > 0);
+    const duplicateReads: Array<{ path: string; documents: ReadDocument[] }> = [];
+    let duplicateFoldersAttempted = 0;
+    for (let i = 0; i < extraFolders.length && Date.now() < duplicateReadDeadline; i += 3) {
+      const batch = extraFolders.slice(i, i + 3);
+      const results = await Promise.all(batch.map(async (node) => {
+        try {
+          const remaining = Math.max(1000, Math.min(5000, duplicateReadDeadline - Date.now()));
+          const result = await driveRequest({ action: "readFolderContents", folderId: node.id, maxFiles: 8 }, remaining) as {
+            documents?: ReadDocument[];
+          };
+          return { path: node.caminho, documents: Array.isArray(result.documents) ? result.documents : [] };
+        } catch (readError) {
+          console.warn("[flamingo-assist] Duplicate candidate folder read skipped:", node.caminho, readError instanceof Error ? readError.message : "timeout");
+          return { path: node.caminho, documents: [] };
+        }
+      }));
+      duplicateFoldersAttempted += batch.length;
+      duplicateReads.push(...results);
+    }
+
+    const normalizeForMatch = (value: string) => value
+      .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
+      .replace(/\\.[a-z0-9]{1,8}$/i, "").replace(/[^a-z0-9]+/g, " ").trim();
+    const attachmentTokens = new Set(normalizeForMatch(attachmentName).split(/\\s+/).filter((token) => token.length > 2));
+    const candidates = [
+      ...documents.map((doc) => ({ doc, path: currentPath })),
+      ...duplicateReads.flatMap((folder) => folder.documents.map((doc) => ({ doc, path: folder.path }))),
+    ];
+    const uniqueCandidates = new Map<string, { doc: ReadDocument; path: string }>();
+    for (const candidate of candidates) {
+      const key = candidate.doc.name + "|" + candidate.path;
+      if (!uniqueCandidates.has(key)) uniqueCandidates.set(key, candidate);
+    }
+    const rankedCandidates = [...uniqueCandidates.values()].map((candidate) => {
+      const tokens = normalizeForMatch(candidate.doc.name).split(/\\s+/).filter((token) => token.length > 2);
+      const overlap = tokens.filter((token) => attachmentTokens.has(token)).length;
+      const exactName = normalizeForMatch(candidate.doc.name) === normalizeForMatch(attachmentName);
+      const supportedType = ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(candidate.doc.mimeType);
+      return { ...candidate, score: (exactName ? 100 : 0) + overlap * 5 + (supportedType ? 2 : 0) };
+    }).sort((a, b) => b.score - a.score);
+
+    // Mantém o contexto multimodal dentro de um limite previsível, priorizando
+    // nomes coincidentes e documentos que podem ser comparados visualmente.
+    const selectedCandidates: typeof rankedCandidates = [];
+    let candidateBase64Bytes = 0;
+    let candidateTextChars = 0;
+    for (const candidate of rankedCandidates) {
+      if (selectedCandidates.length >= 16) break;
+      const base64Bytes = candidate.doc.base64 ? Math.floor(candidate.doc.base64.length * 0.75) : 0;
+      const textChars = candidate.doc.text?.length || 0;
+      if (candidateBase64Bytes + base64Bytes > 5_000_000 || candidateTextChars + textChars > 120_000) continue;
+      selectedCandidates.push(candidate);
+      candidateBase64Bytes += base64Bytes;
+      candidateTextChars += textChars;
+    }
+
     const documentParts: Array<Record<string, unknown>> = [];
     const documentNames: string[] = [];
-    for (const doc of documents) {
-      documentNames.push(doc.name);
+    for (const candidate of selectedCandidates) {
+      const doc = candidate.doc;
+      documentNames.push(doc.name + " (" + candidate.path + ")");
       if (doc.text) {
-        documentParts.push({ text: "\n\n[INÍCIO DO DOCUMENTO: " + doc.name + "]\n" + doc.text.slice(0, 30000) + "\n[FIM DO DOCUMENTO: " + doc.name + "]" });
+        documentParts.push({ text: "\\n\\n[INÍCIO DO DOCUMENTO DO DRIVE: " + doc.name + "]\\nPasta: " + candidate.path + "\\n" + doc.text.slice(0, 12000) + "\\n[FIM DO DOCUMENTO: " + doc.name + "]" });
       } else if (doc.base64 && ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(doc.mimeType)) {
-        documentParts.push({ text: "\nDocumento anexado para leitura: " + doc.name });
+        documentParts.push({ text: "\\nDocumento existente no Drive para comparação: " + doc.name + "\\nPasta: " + candidate.path });
         documentParts.push({ inlineData: { mimeType: doc.mimeType, data: doc.base64 } });
       }
     }
+    readResult.message = [
+      readResult.message || "",
+      "Comparação de conteúdo: " + selectedCandidates.length + " documento(s) lido(s) em " + (1 + duplicateFoldersAttempted) + " pasta(s) consultada(s) (incluindo a pasta aberta).",
+      duplicateFoldersAttempted < extraFolders.length ? "A consulta de algumas pastas foi limitada pelo tempo disponível." : "",
+    ].filter(Boolean).join(" ");
 
     const systemInstruction = [
       "Você é o Flamingo Assist, assistente generativo da Gestão Documental da Vice-Presidência da Farmácia Jr. Responda em português brasileiro, com clareza, simpatia e profissionalismo.",
@@ -207,7 +275,7 @@ export async function POST(request: NextRequest) {
       "Quando a usuária anexar um arquivo nesta conversa, analise o conteúdo real do anexo, não apenas o nome. Identifique a finalidade principal, o tipo documental, o setor responsável, o período/ano, se é um registro financeiro, administrativo, estratégico ou de reunião, e evidências textuais que sustentem a classificação. Para documentos financeiros, diferencie extrato bancário, comprovante de pagamento, nota fiscal/recibo de reembolso, fluxo de caixa, conciliação, relatório/fechamento, reserva/fundo e planejamento orçamentário. Para documentos administrativos, diferencie contrato, ata, cadastro, procedimento e comunicação institucional. Use o conteúdo para escolher a categoria e depois confronte o destino com a árvore real e as regras institucionais. O nome do arquivo é apenas uma pista secundária e nunca deve prevalecer sobre o conteúdo claro. Se o conteúdo não permitir identificar a finalidade com segurança, explique o que conseguiu identificar e faça somente uma pergunta objetiva. Cite o nome do anexo e não afirme ter lido partes ilegíveis.",
       "Arquivos anexados para análise são processados apenas para responder à conversa; não os salve, não os envie ao Drive e não os trate como autorização para executar qualquer ação.",
       "Seja proativo e seguro: responda diretamente quando houver evidência suficiente. Não faça perguntas por hábito nem repita perguntas já respondidas no histórico. Ao recomendar um destino, apresente primeiro uma recomendação principal e explique brevemente por quê. Só pergunte quando faltar uma informação realmente decisiva.",
-      "VERIFICAÇÃO DE POSSÍVEL DUPLICIDADE: quando a usuária anexar ou descrever um documento para arquivamento, compare-o com os arquivos listados na árvore do Drive e com o conteúdo dos documentos que foram efetivamente lidos. Procure correspondência de nome e, principalmente quando os dados estiverem disponíveis, número do documento, emissor/fornecedor, data, valor, identificação da solicitação e demais informações principais. Só sinalize possível duplicidade quando houver semelhança relevante de identidade documental; documentos do mesmo tipo, mês ou fornecedor não são automaticamente duplicados. Ao encontrar candidato, informe o nome e o caminho da pasta conforme a árvore recebida e explique quais elementos coincidem. Use linguagem de alerta (\u201cpossível duplicidade\u201d), nunca afirme igualdade sem prova. Se só houver nome/metadados ou se a árvore estiver limitada, deixe claro que a comparação é preliminar e que o conteúdo do arquivo candidato não foi lido. Se não houver evidência suficiente, diga que não encontrou indício na parte consultada, sem garantir que não exista duplicidade em todo o Drive. O alerta nunca bloqueia o arquivamento nem autoriza mover, excluir ou editar arquivos.",
+      "VERIFICAÇÃO DE POSSÍVEL DUPLICIDADE: quando a usuária anexar um documento, compare-o com os documentos efetivamente lidos em todas as pastas percorridas, usando nome e conteúdo. Priorize identidade documental: número da nota/documento, CNPJ ou emissor, destinatário quando pertinente, data, valor, itens/descrição e demais dados coincidentes. Nomes diferentes não eliminam duplicidade se o conteúdo e os dados principais coincidirem; nomes iguais, isoladamente, não provam duplicidade. Diferencie documentos relacionados de documentos duplicados. Ao encontrar candidato, informe nome e caminho da pasta e quais dados coincidem. Use linguagem de alerta (\u201cpossível duplicidade\u201d), nunca afirme igualdade sem prova. Se o conteúdo de um candidato não foi lido, diga que a comparação daquele arquivo foi apenas por metadados/nome. Se a consulta não alcançou todas as pastas ou arquivos, informe que o resultado cobre apenas os documentos efetivamente consultados; nunca diga simplesmente que não há duplicidade no Drive inteiro. O alerta nunca bloqueia o arquivamento nem autoriza mover, excluir ou editar arquivos.",
       "Ao recomendar onde guardar um documento, examine toda a árvore de pastas recebida, não apenas a pasta atualmente aberta. Escolha a subpasta existente mais específica que corresponda ao tipo e à finalidade do documento. Considere nomes de pastas, subpastas e arquivos existentes como evidências. Não peça que a usuária abra manualmente cada pasta para você descobrir o destino. Se a árvore estiver limitada ou não houver subpasta claramente adequada, indique a melhor pasta existente e explique a limitação.",
       "Para atas de reunião, procure primeiro subpastas existentes relacionadas a atas, reuniões, assembleias, diretoria, governança ou registros de reuniões dentro da área administrativa. Só recomende a pasta principal '1. Gestão Administrativa' se não houver subpasta mais específica comprovada pela árvore.",
       "REGRAS FINANCEIRAS OBRIGATÓRIAS E PLANEJAMENTO DE PASTAS: a estrutura institucional aprovada para 2027 é Meu Drive > 2. Controle Financeiro > Controle 2027, com: 1. Extratos Bancários (uma pasta individual por conta bancária, mesmo que várias contas sejam do mesmo banco, e dentro dela pastas mensais de janeiro a dezembro); 2. Gestão Financeira Mensal (pastas mensais de janeiro a dezembro, destinadas a documentos produzidos pela Gestão Financeira, como fluxo de caixa, conciliações, relatórios, análises e fechamentos); 3. Reembolsos; 4. Reservas e Fundos; 5. Planejamento Financeiro; 6. Notas Fiscais e Comprovantes de Despesas (organizada por mês, para notas fiscais de compras realizadas diretamente pela Farmácia Jr., comprovantes de pagamento e outros documentos comprobatórios de despesas). Extratos bancários devem ter como destino planejado Meu Drive > 2. Controle Financeiro > Controle 2027 > 1. Extratos Bancários > [Banco - identificação da conta] > [mês]. Documentos produzidos pela Gestão Financeira devem ter como destino planejado Meu Drive > 2. Controle Financeiro > Controle 2027 > 2. Gestão Financeira Mensal > [mês] > [tipo de documento]. Notas fiscais de compras realizadas diretamente pela Farmácia Jr., comprovantes de pagamento dessas compras e outros comprovantes de despesas não vinculados a reembolso devem ter como destino planejado Meu Drive > 2. Controle Financeiro > Controle 2027 > 6. Notas Fiscais e Comprovantes de Despesas > [mês], podendo ser organizados em subpastas por tipo documental quando necessário. Documentos fiscais e comprovantes que integrem uma solicitação de reembolso devem permanecer juntos em 3. Reembolsos > [período/solicitação], nunca duplicados na pasta 6. Documentos de reembolso devem ter como destino Meu Drive > 2. Controle Financeiro > Controle 2027 > 3. Reembolsos > [período/solicitação]. Reservas e fundos pertencem a 4. Reservas e Fundos; planejamento financeiro pertence a 5. Planejamento Financeiro. Não classifique uma nota fiscal de compra direta ou comprovante de despesa como Gestão Financeira Mensal apenas porque a área financeira é responsável por arquivá-lo: classifique pela finalidade documental e use a pasta 6. Notas Fiscais e Comprovantes de Despesas. A pasta 2. Gestão Financeira Mensal é reservada aos documentos de gestão produzidos no acompanhamento financeiro. A área 2. Controle Financeiro tem prioridade sobre pastas administrativas genéricas para documentos da rotina financeira. IMPORTANTE: essa estrutura de 2027 foi aprovada, mas sua criação no Google Drive foi explicitamente adiada; não presuma que as pastas já existem. Sempre confronte o caminho planejado com a árvore real recebida. Se as pastas planejadas ainda não aparecerem na árvore, diga claramente que esse é o destino institucional planejado, ainda não criado/confirmado no Drive, e não o apresente como pasta existente nem diga que analisou seu conteúdo. Se houver uma pasta antiga como '1. Gestão Administrativa > Documentos Financeiros', não a recomende como destino final para extratos; explique que a organização correta planejada é Controle Financeiro e que a pasta de destino ainda precisa ser criada quando a usuária autorizar. Não peça que a usuária crie ou navegue manualmente agora. Para escolher a subpasta da conta, use apenas identificações de banco/conta efetivamente disponíveis na árvore ou no contexto da conversa; se não houver identificação suficiente, pergunte apenas qual conta gerou o extrato. Nunca crie pastas, mova arquivos ou execute ações no Drive.",
