@@ -53,10 +53,11 @@ async function loadSnapshot(ctx: Ctx) {
   const accountReserved = new Map<string, number>();
   for (const row of allocations || []) {
     const amount = Number(row.valor || 0);
-    const sign = row.natureza === "utilizacao" ? -1 : 1;
+    const sign = row.natureza === "utilizacao" ? -1 : row.natureza === "transferencia_real" ? 0 : 1;
     fundBalances.set(row.fundo_id, round((fundBalances.get(row.fundo_id) || 0) + sign * amount));
-    if (row.natureza === "transferencia_real" && row.conta_destino_id) {
-      accountReserved.set(row.conta_destino_id, round((accountReserved.get(row.conta_destino_id) || 0) + amount));
+    if (row.natureza === "transferencia_real") {
+      accountReserved.set(row.conta_origem_id, round((accountReserved.get(row.conta_origem_id) || 0) - amount));
+      if (row.conta_destino_id) accountReserved.set(row.conta_destino_id, round((accountReserved.get(row.conta_destino_id) || 0) + amount));
     } else {
       accountReserved.set(row.conta_origem_id, round((accountReserved.get(row.conta_origem_id) || 0) + sign * amount));
     }
@@ -134,8 +135,9 @@ export async function POST(request: NextRequest) {
       const heldInSelectedAccount = (snapshot.allocations || []).reduce((sum: number, row: any) => {
         if (row.fundo_id !== fundId) return sum;
         if (row.natureza === "transferencia_real" && row.conta_destino_id === accountId) return sum + Number(row.valor);
+        if (row.natureza === "transferencia_real" && row.conta_origem_id === accountId) return sum - Number(row.valor);
         if (row.natureza === "utilizacao" && row.conta_origem_id === accountId) return sum - Number(row.valor);
-        if (row.natureza !== "transferencia_real" && row.conta_origem_id === accountId) return sum + Number(row.natureza === "utilizacao" ? -row.valor : row.valor);
+        if (row.natureza !== "transferencia_real" && row.conta_origem_id === accountId) return sum + Number(row.valor);
         return sum;
       }, 0);
       if (!movement || movement.status !== "confirmada" || movement.tipo !== "despesa" || amount > Number(movement.valor) + 0.009 || amount > Number(fund?.saldo_atual || 0) + 0.009 || amount > heldInSelectedAccount + 0.009) {
@@ -151,10 +153,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Vincule a saída e a entrada confirmadas da transferência, em contas diferentes e com o mesmo valor informado." }, { status: 409 });
       }
       const targetAccount = snapshot.accounts.find((a: any) => a.id === destinationAccountId && a.ativa);
-      if (!targetAccount || amount > Number(targetAccount.disponivel_para_destinacao || 0) + 0.009) return NextResponse.json({ error: "A conta de destino não possui saldo livre suficiente para receber a reserva." }, { status: 409 });
-      if (mandatory(fund) && amount > Number(snapshot.summary.lacunaReservasObrigatorias || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o necessário para completar as reservas obrigatórias." }, { status: 409 });
-      if (!mandatory(fund) && amount > Number(snapshot.summary.excedenteLivre || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o excedente livre após a preservação das reservas obrigatórias." }, { status: 409 });
-      if (fund.tipo === "desenvolvimento" && amount > Number(snapshot.summary.sugestaoDesenvolvimento || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa a destinação sugerida para o Fundo de Desenvolvimento." }, { status: 409 });
+      const heldInSource = (snapshot.allocations || []).reduce((sum: number, row: any) => {
+        if (row.fundo_id !== fundId) return sum;
+        if (row.natureza === "transferencia_real" && row.conta_destino_id === accountId) return sum + Number(row.valor);
+        if (row.natureza === "transferencia_real" && row.conta_origem_id === accountId) return sum - Number(row.valor);
+        if (row.natureza === "utilizacao" && row.conta_origem_id === accountId) return sum - Number(row.valor);
+        if (row.natureza !== "transferencia_real" && row.conta_origem_id === accountId) return sum + Number(row.valor);
+        return sum;
+      }, 0);
+      if (!targetAccount || amount > Number(targetAccount.disponivel_para_destinacao || 0) + 0.009 || amount > heldInSource + 0.009) return NextResponse.json({ error: "A transferência deve mover um valor já reservado nesta conta e a conta de destino precisa ter saldo livre suficiente." }, { status: 409 });
     } else {
       const available = Number(account.disponivel_para_destinacao || 0);
       if (amount > available + 0.009) return NextResponse.json({ error: "O valor ultrapassa o saldo ainda disponível nessa conta depois das reservas já vinculadas." }, { status: 409 });
