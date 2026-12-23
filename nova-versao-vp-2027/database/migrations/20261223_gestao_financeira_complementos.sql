@@ -1,0 +1,43 @@
+-- Complementos da Gestão Financeira 2027
+-- Aditivo e seguro: preserva os registros existentes.
+ALTER TABLE public.vp_movimentacoes
+  ADD COLUMN IF NOT EXISTS departamento text,
+  ADD COLUMN IF NOT EXISTS valor_bruto numeric(14,2),
+  ADD COLUMN IF NOT EXISTS taxas numeric(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS nota_fiscal_status text NOT NULL DEFAULT 'nao_se_aplica',
+  ADD COLUMN IF NOT EXISTS status_contabil text NOT NULL DEFAULT 'nao_enviado';
+
+ALTER TABLE public.vp_movimentacoes
+  DROP CONSTRAINT IF EXISTS vp_movimentacoes_valor_bruto_check,
+  DROP CONSTRAINT IF EXISTS vp_movimentacoes_taxas_check,
+  DROP CONSTRAINT IF EXISTS vp_movimentacoes_nota_fiscal_status_check,
+  DROP CONSTRAINT IF EXISTS vp_movimentacoes_status_contabil_check;
+
+ALTER TABLE public.vp_movimentacoes
+  ADD CONSTRAINT vp_movimentacoes_valor_bruto_check CHECK (valor_bruto IS NULL OR valor_bruto >= 0),
+  ADD CONSTRAINT vp_movimentacoes_taxas_check CHECK (taxas >= 0),
+  ADD CONSTRAINT vp_movimentacoes_nota_fiscal_status_check CHECK (nota_fiscal_status IN ('emitida','aguardando_emissao','nao_se_aplica')),
+  ADD CONSTRAINT vp_movimentacoes_status_contabil_check CHECK (status_contabil IN ('nao_enviado','enviado'));
+
+ALTER TABLE public.vp_fundo_destinacoes
+  ADD COLUMN IF NOT EXISTS conta_destino_id uuid REFERENCES public.vp_contas_bancarias(id),
+  ADD COLUMN IF NOT EXISTS movimentacao_destino_id uuid REFERENCES public.vp_movimentacoes(id);
+
+ALTER TABLE public.vp_fundos DROP CONSTRAINT IF EXISTS vp_fundos_tipo_check;
+ALTER TABLE public.vp_fundos
+  ADD CONSTRAINT vp_fundos_tipo_check CHECK (
+    tipo IN ('reserva_seguranca','reserva_gestao_seguinte','desenvolvimento','reserva_evento','outro')
+  );
+
+CREATE UNIQUE INDEX IF NOT EXISTS vp_movimentacoes_linha_extrato_uidx
+  ON public.vp_movimentacoes(linha_extrato_id)
+  WHERE linha_extrato_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS vp_movimentacoes_conta_data_status_idx
+  ON public.vp_movimentacoes(conta_id,data_movimento,status);
+
+CREATE INDEX IF NOT EXISTS vp_fundo_destinacoes_fundo_data_idx
+  ON public.vp_fundo_destinacoes(fundo_id,data_destinacao);
+
+CREATE INDEX IF NOT EXISTS vp_orcamentos_competencia_idx
+  ON public.vp_orcamentos(competencia);
