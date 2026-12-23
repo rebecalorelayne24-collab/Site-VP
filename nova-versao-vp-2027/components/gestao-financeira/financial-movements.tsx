@@ -18,7 +18,7 @@ type Movement = {
 type Data = { movements: Movement[]; accounts: Account[]; categories: Category[]; profiles: Profile[]; canCreate: boolean; canEdit: boolean };
 const money = (v: number | string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v || 0));
 const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
-const blank = () => ({ conta_id: "", data_movimento: new Date().toISOString().slice(0,10), descricao_bancaria: "", finalidade: "", tipo: "despesa", valor: "", valor_bruto: "", taxas: "0", departamento: "VP", nota_fiscal_status: "nao_se_aplica", status_contabil: "nao_enviado", categoria_id: "", projeto_atividade: "", observacoes: "", responsavel_user_id: "" });
+const blank = () => ({ conta_id: "", data_movimento: new Date().toISOString().slice(0,10), descricao_bancaria: "", finalidade: "", tipo: "despesa", valor: "", valor_bruto: "", taxas: "0", departamento: "VP", nota_fiscal_status: "nao_se_aplica", status_contabil: "nao_enviado", status: "confirmada", categoria_id: "", projeto_atividade: "", observacoes: "", responsavel_user_id: "" });
 
 export default function FinancialMovements() {
   const [data, setData] = useState<Data | null>(null);
@@ -68,7 +68,7 @@ export default function FinancialMovements() {
     if (!editing) return;
     setSaving(true); setError(""); setMessage("");
     try {
-      const body = { id: editing.id, finalidade: editing.finalidade, categoria_id: editing.categoria_id, projeto_atividade: editing.projeto_atividade, observacoes: editing.observacoes, responsavel_user_id: editing.responsavel_user_id, incluir_conciliacao_totem: !!editing.incluir_conciliacao_totem, departamento: editing.departamento, nota_fiscal_status: editing.nota_fiscal_status, status_contabil: editing.status_contabil, valor_bruto: editing.valor_bruto, taxas: Number(editing.taxas || 0),
+      const body = { id: editing.id, status: editing.status, finalidade: editing.finalidade, categoria_id: editing.categoria_id, projeto_atividade: editing.projeto_atividade, observacoes: editing.observacoes, responsavel_user_id: editing.responsavel_user_id, incluir_conciliacao_totem: !!editing.incluir_conciliacao_totem, departamento: editing.departamento, nota_fiscal_status: editing.nota_fiscal_status, status_contabil: editing.status_contabil, valor_bruto: editing.valor_bruto, taxas: Number(editing.taxas || 0),
         ...(editing.origem === "manual" ? { data_movimento: editing.data_movimento, tipo: editing.tipo, valor: Number(editing.valor), descricao_bancaria: editing.descricao_bancaria } : {}) };
       const r = await fetch("/api/gestao-financeira/movimentacoes", { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
       const b = await r.json(); if (!r.ok) throw new Error(b.error || "Não foi possível salvar.");
@@ -110,6 +110,7 @@ export default function FinancialMovements() {
         <label>Valor líquido na conta (R$)<input type="number" min="0.01" step="0.01" value={draft.valor} onChange={e=>setDraft({...draft,valor:e.target.value})} placeholder="0,00"/></label>
         <label>Valor bruto (R$)<input type="number" min="0" step="0.01" value={draft.valor_bruto} onChange={e=>setDraft({...draft,valor_bruto:e.target.value})} placeholder="Opcional"/></label>
         <label>Taxas (R$)<input type="number" min="0" step="0.01" value={draft.taxas} onChange={e=>setDraft({...draft,taxas:e.target.value})}/></label>
+        <label>Situação<select value={draft.status} onChange={e=>setDraft({...draft,status:e.target.value})}><option value="confirmada">Pago / recebido</option><option value="rascunho">Pendente / previsto</option></select></label>
         <label>Diretoria<select value={draft.departamento} onChange={e=>setDraft({...draft,departamento:e.target.value})}><option>VP</option><option>IMAGEM</option><option>AR</option><option>PRESIDÊNCIA</option><option>PROJETOS</option><option>NEGÓCIOS</option><option>GERAL</option></select></label>
         <label className="movement-wide">Descrição original / referência<input value={draft.descricao_bancaria} onChange={e=>setDraft({...draft,descricao_bancaria:e.target.value})} placeholder="Identificação do lançamento"/></label>
         <label className="movement-wide">Finalidade (obrigatória)<input value={draft.finalidade} onChange={e=>setDraft({...draft,finalidade:e.target.value})} placeholder="O que foi pago ou recebido?"/></label>
@@ -134,7 +135,7 @@ export default function FinancialMovements() {
       <td><strong>{item.finalidade || "Aguardando identificação"}</strong>{item.descricao_bancaria && <small className="movement-description">{item.descricao_bancaria}</small>}{item.projeto_atividade && <small className="movement-description">Projeto: {item.projeto_atividade}</small>}{item.departamento && <small className="movement-description">Diretoria: {item.departamento}</small>}<small className="movement-description">NF: {item.nota_fiscal_status==="emitida"?"Emitida":item.nota_fiscal_status==="aguardando_emissao"?"Aguardando emissão":"Não se aplica"} · Onvio: {item.status_contabil==="enviado"?"Enviado":"Não enviado"}</small></td>
       <td>{data.categories.find(c=>c.id===item.categoria_id)?.nome || item.vp_categorias_financeiras?.nome || "Sem categoria"}</td>
       <td>{item.tipo==="receita"?"Entrada":"Saída"}</td><td className={item.tipo==="receita"?"statement-credit":"statement-debit"}>{money(item.valor)}</td><td>{personName(item.responsavel_user_id)}</td>
-      <td><span className={item.status==="confirmada"?"account-active":item.status==="estornada"?"account-inactive":"finance-count"}>{item.status==="confirmada"?"Confirmada":item.status==="estornada"?"Estornada":"Rascunho"}</span></td>
+      <td><span className={item.status==="confirmada"?"account-active":item.status==="estornada"?"account-inactive":"finance-count"}>{item.status==="confirmada"?"Pago / recebido":item.status==="estornada"?"Estornado":"Pendente / previsto"}</span></td>
       <td><div className="movement-actions"><button type="button" className="admin-refresh" disabled={!data.canEdit || item.status==="estornada"} onClick={()=>setEditing({...item})}>Editar</button>{item.status==="confirmada" && <button type="button" className="admin-refresh" disabled={!data.canEdit || saving} onClick={()=>void reverse(item)}>Estornar</button>}</div></td>
     </tr>)}</tbody></table></div>}
     {editing && <div className="finance-panel finance-confirm-panel">
@@ -149,6 +150,7 @@ export default function FinancialMovements() {
           <label>Diretoria<select value={editing.departamento||"GERAL"} onChange={e=>setEditing({...editing,departamento:e.target.value})}><option>VP</option><option>IMAGEM</option><option>AR</option><option>PRESIDÊNCIA</option><option>PROJETOS</option><option>NEGÓCIOS</option><option>GERAL</option></select></label>
           <label>Descrição original<input value={editing.descricao_bancaria || ""} onChange={e=>setEditing({...editing,descricao_bancaria:e.target.value})}/></label>
         </>}
+        <label>Situação<select value={editing.status} disabled={editing.origem!=="manual"} onChange={e=>setEditing({...editing,status:e.target.value})}><option value="confirmada">Pago / recebido</option><option value="rascunho">Pendente / previsto</option><option value="estornada">Estornado</option></select></label>
         <label className="movement-wide">Finalidade<input value={editing.finalidade || ""} onChange={e=>setEditing({...editing,finalidade:e.target.value})}/></label>
         <label className="movement-wide"><input type="checkbox" checked={!!editing.incluir_conciliacao_totem} onChange={e=>setEditing({...editing,incluir_conciliacao_totem:e.target.checked})}/> Incluir este recebimento na conciliação com Vendas do Totem</label>
         <label>Categoria<select value={editing.categoria_id || ""} onChange={e=>setEditing({...editing,categoria_id:e.target.value || null})}><option value="">Sem categoria</option>{categoryOptions(editing.tipo).map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
