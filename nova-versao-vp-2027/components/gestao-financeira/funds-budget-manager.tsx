@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 type Account = { id:string; nome:string; banco:string; ativa:boolean; saldo_atual:number; reservado_no_fundo:number; disponivel_para_destinacao:number };
-type Fund = { id:string; codigo:string; nome:string; tipo:string; meta_valor:number|null; percentual_excedente:number|null; ativo:boolean; saldo_atual:number };
+type Fund = { id:string; codigo:string; nome:string; tipo:string; meta_valor:number|null; percentual_excedente:number|null; obrigatoria:boolean; ativo:boolean; saldo_atual:number };
 type Allocation = { id:string; fundo_id:string; conta_origem_id:string; conta_destino_id:string|null; movimentacao_id:string|null; movimentacao_destino_id:string|null; valor:number; data_destinacao:string; natureza:string; justificativa:string };
 type Movement = { id:string; conta_id:string; data_movimento:string; descricao_bancaria:string|null; finalidade:string|null; tipo:string; valor:number; status:string };
 type Category = { id:string; nome:string; tipo:string; ativa:boolean; ordem:number };
@@ -21,12 +21,12 @@ export default function FundsBudgetManager(){
  const [tab,setTab]=useState<"fundos"|"orcamento"|"categorias">("fundos");
  const [data,setData]=useState<Snapshot|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[message,setMessage]=useState("");
- const [fundForm,setFundForm]=useState({codigo:"",nome:"",tipo:"reserva_evento",meta_valor:"",percentual_excedente:""});
+ const [fundForm,setFundForm]=useState({codigo:"",nome:"",tipo:"reserva_evento",meta_valor:"",percentual_excedente:"",obrigatoria:false});
  const [destForm,setDestForm]=useState({fundo_id:"",conta_origem_id:"",natureza:"destinacao_contabil",valor:"",data_destinacao:todayLocal(),justificativa:"",movimentacao_id:"",conta_destino_id:"",movimentacao_destino_id:""});
  const [budgetForm,setBudgetForm]=useState({competencia:todayLocal().slice(0,7),categoria_id:"",valor_previsto:"",justificativa:""});
  const [categoryForm,setCategoryForm]=useState({nome:"",tipo:"despesa"});
  const [editingFund,setEditingFund]=useState<string|null>(null);
- const [fundDraft,setFundDraft]=useState({nome:"",meta_valor:"",percentual_excedente:"",ativo:true});
+ const [fundDraft,setFundDraft]=useState({nome:"",meta_valor:"",percentual_excedente:"",obrigatoria:false,ativo:true});
  const [budgetMonth,setBudgetMonth]=useState(todayLocal().slice(0,7));
  const [categories,setCategories]=useState<Category[]>([]);
  const [canEdit,setCanEdit]=useState(false);
@@ -68,12 +68,12 @@ export default function FundsBudgetManager(){
 
  async function saveFund(e:React.FormEvent){
   e.preventDefault();setSaving(true);setError("");setMessage("");
-  try{const r=await fetch("/api/gestao-financeira/fundos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"createFund",...fundForm,meta_valor:fundForm.meta_valor===""?null:Number(fundForm.meta_valor),percentual_excedente:fundForm.percentual_excedente===""?null:Number(fundForm.percentual_excedente)})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível cadastrar o fundo.");setFundForm({codigo:"",nome:"",tipo:"reserva_evento",meta_valor:"",percentual_excedente:""});setMessage("Fundo cadastrado.");await load();}
+  try{const r=await fetch("/api/gestao-financeira/fundos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"createFund",...fundForm,meta_valor:fundForm.meta_valor===""?null:Number(fundForm.meta_valor),percentual_excedente:fundForm.percentual_excedente===""?null:Number(fundForm.percentual_excedente),obrigatoria:fundForm.obrigatoria})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível cadastrar o fundo.");setFundForm({codigo:"",nome:"",tipo:"reserva_evento",meta_valor:"",percentual_excedente:"",obrigatoria:false});setMessage("Fundo cadastrado.");await load();}
   catch(e){setError(e instanceof Error?e.message:"Erro ao cadastrar fundo.");}finally{setSaving(false);}
  }
  async function updateFund(e:React.FormEvent){
   e.preventDefault();if(!editingFund)return;setSaving(true);setError("");setMessage("");
-  try{const r=await fetch("/api/gestao-financeira/fundos",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:editingFund,...fundDraft,meta_valor:fundDraft.meta_valor===""?null:Number(fundDraft.meta_valor),percentual_excedente:fundDraft.percentual_excedente===""?null:Number(fundDraft.percentual_excedente)})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível atualizar o fundo.");setEditingFund(null);setMessage("Configuração do fundo atualizada.");await load();}
+  try{const r=await fetch("/api/gestao-financeira/fundos",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:editingFund,...fundDraft,meta_valor:fundDraft.meta_valor===""?null:Number(fundDraft.meta_valor),percentual_excedente:fundDraft.percentual_excedente===""?null:Number(fundDraft.percentual_excedente),obrigatoria:fundDraft.obrigatoria})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível atualizar o fundo.");setEditingFund(null);setMessage("Configuração do fundo atualizada.");await load();}
   catch(e){setError(e instanceof Error?e.message:"Erro ao atualizar fundo.");}finally{setSaving(false);}
  }
  async function saveDestination(e:React.FormEvent){
@@ -124,12 +124,13 @@ export default function FundsBudgetManager(){
     {data.funds.map(f=><article className="fund-card" key={f.id}>
      <div className="fund-card-top"><span>{typeLabel(f.tipo)}</span><strong>{f.ativo?"Ativo":"Inativo"}</strong></div>
      <h3>{f.nome}</h3><div className="fund-card-balance">{money(f.saldo_atual)}</div>
-     <div className="fund-card-meta">Meta: {f.meta_valor==null?"Não definida":money(Number(f.meta_valor))}{f.percentual_excedente!=null?" · "+f.percentual_excedente+"% do excedente":""}</div>
+     <div className="fund-card-meta">Meta: {f.meta_valor==null?"Não definida":money(Number(f.meta_valor))}{f.percentual_excedente!=null?" · "+f.percentual_excedente+"% do excedente":""}{f.obrigatoria?" · Reserva obrigatória":""}</div>
      {canEdit&&<details className="fund-edit"><summary>Editar configuração</summary><form onSubmit={updateFund}>
-      <label>Nome<input required value={editingFund===f.id?fundDraft.nome:f.nome} onFocus={()=>{setEditingFund(f.id);setFundDraft({nome:f.nome,meta_valor:f.meta_valor==null?"":String(f.meta_valor),percentual_excedente:f.percentual_excedente==null?"":String(f.percentual_excedente),ativo:f.ativo});}} onChange={e=>setFundDraft(v=>({...v,nome:e.target.value}))}/></label>
+      <label>Nome<input required value={editingFund===f.id?fundDraft.nome:f.nome} onFocus={()=>{setEditingFund(f.id);setFundDraft({nome:f.nome,meta_valor:f.meta_valor==null?"":String(f.meta_valor),percentual_excedente:f.percentual_excedente==null?"":String(f.percentual_excedente),obrigatoria:f.obrigatoria,ativo:f.ativo});}} onChange={e=>setFundDraft(v=>({...v,nome:e.target.value}))}/></label>
       <label>Meta (R$)<input type="number" min="0" step="0.01" value={editingFund===f.id?fundDraft.meta_valor:(f.meta_valor??"")} onFocus={()=>{if(editingFund!==f.id){setEditingFund(f.id);setFundDraft({nome:f.nome,meta_valor:f.meta_valor==null?"":String(f.meta_valor),percentual_excedente:f.percentual_excedente==null?"":String(f.percentual_excedente),ativo:f.ativo});}}} onChange={e=>setFundDraft(v=>({...v,meta_valor:e.target.value}))}/></label>
       <label>Percentual do excedente (%)<input type="number" min="0" max="100" step="0.01" value={editingFund===f.id?fundDraft.percentual_excedente:(f.percentual_excedente??"")} onFocus={()=>{if(editingFund!==f.id){setEditingFund(f.id);setFundDraft({nome:f.nome,meta_valor:f.meta_valor==null?"":String(f.meta_valor),percentual_excedente:f.percentual_excedente==null?"":String(f.percentual_excedente),ativo:f.ativo});}}} onChange={e=>setFundDraft(v=>({...v,percentual_excedente:e.target.value}))}/></label>
-      <label className="fund-edit-active"><input type="checkbox" checked={editingFund===f.id?fundDraft.ativo:f.ativo} onChange={e=>{if(editingFund!==f.id)setFundDraft({nome:f.nome,meta_valor:f.meta_valor==null?"":String(f.meta_valor),percentual_excedente:f.percentual_excedente==null?"":String(f.percentual_excedente),ativo:f.ativo});setEditingFund(f.id);setFundDraft(v=>({...v,ativo:e.target.checked}));}}/> Fundo ativo</label>
+      <label className="fund-edit-active"><input type="checkbox" checked={editingFund===f.id?fundDraft.obrigatoria:f.obrigatoria} onChange={e=>{if(editingFund!==f.id)setFundDraft({nome:f.nome,meta_valor:f.meta_valor==null?"":String(f.meta_valor),percentual_excedente:f.percentual_excedente==null?"":String(f.percentual_excedente),obrigatoria:f.obrigatoria,ativo:f.ativo});setEditingFund(f.id);setFundDraft(v=>({...v,obrigatoria:e.target.checked}));}}/> Preservar meta antes de calcular excedente</label>
+      <label className="fund-edit-active"><input type="checkbox" checked={editingFund===f.id?fundDraft.ativo:f.ativo} onChange={e=>{if(editingFund!==f.id)setFundDraft({nome:f.nome,meta_valor:f.meta_valor==null?"":String(f.meta_valor),percentual_excedente:f.percentual_excedente==null?"":String(f.percentual_excedente),obrigatoria:f.obrigatoria,ativo:f.ativo});setEditingFund(f.id);setFundDraft(v=>({...v,ativo:e.target.checked}));}}/> Fundo ativo</label>
       <button className="finance-confirm-button" disabled={saving||editingFund!==f.id}>Salvar alterações</button>
      </form></details>}
     </article>)}
@@ -140,6 +141,7 @@ export default function FundsBudgetManager(){
     <label>Tipo<select value={fundForm.tipo} onChange={e=>setFundForm(v=>({...v,tipo:e.target.value}))}>{types.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
     <label>Meta (R$)<input type="number" min="0" step="0.01" value={fundForm.meta_valor} onChange={e=>setFundForm(v=>({...v,meta_valor:e.target.value}))}/></label>
     <label>Percentual do excedente (%)<input type="number" min="0" max="100" step="0.01" value={fundForm.percentual_excedente} onChange={e=>setFundForm(v=>({...v,percentual_excedente:e.target.value}))}/></label>
+    <label className="fund-edit-active"><input type="checkbox" checked={fundForm.obrigatoria} onChange={e=>setFundForm(v=>({...v,obrigatoria:e.target.checked}))}/> Preservar esta meta antes de calcular o excedente</label>
     <button className="finance-confirm-button" disabled={saving}>{saving?"Salvando…":"Cadastrar fundo"}</button>
    </form></details>}
    {canEdit&&<><h3 className="funds-section-title">Registrar movimentação de reserva</h3>
