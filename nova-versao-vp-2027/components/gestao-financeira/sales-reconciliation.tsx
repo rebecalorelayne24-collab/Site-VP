@@ -43,12 +43,15 @@ export default function SalesReconciliation() {
   const sale = useMemo(() => data?.sales.find((item) => item.id === saleId), [data, saleId]);
 
   useEffect(() => {
+    setRequestKey("");
     if (movement && sale) setAmount(Math.min(movement.valorPendente, sale.valorPendente).toFixed(2));
     else setAmount("");
   }, [movementId, saleId]);
 
   async function reconcile() {
     if (!movement || !sale || !amount) return;
+    const idempotencyKey = requestKey || crypto.randomUUID();
+    setRequestKey(idempotencyKey);
     setSaving(true); setError(""); setMessage("");
     try {
       const response = await fetch("/api/gestao-financeira/vendas", {
@@ -58,7 +61,7 @@ export default function SalesReconciliation() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Não foi possível conciliar.");
       setMessage("Vínculo registrado. A receita bancária não foi lançada novamente.");
-      setMovementId(""); setSaleId(""); setAmount("");
+      setMovementId(""); setSaleId(""); setAmount(""); setRequestKey("");
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Erro ao conciliar."); }
     finally { setSaving(false); }
@@ -84,7 +87,7 @@ export default function SalesReconciliation() {
             <div className="finance-panel-heading"><div><span className="eyebrow">EXTRATO BANCÁRIO</span><h2>Recebimentos confirmados</h2></div><span className="finance-count">{data.movements.length}</span></div>
             <p className="finance-help">Escolha a entrada bancária que deseja relacionar.</p>
             <div className="finance-select-list">
-              {data.movements.filter(x => x.valorPendente > 0.009).map(item => <button key={item.id} className={"finance-select-card " + (movementId === item.id ? "selected" : "")} onClick={() => setMovementId(item.id)}>
+              {data.movements.filter(x => x.valorPendente > 0.009).map(item => <button key={item.id} className={"finance-select-card " + (movementId === item.id ? "selected" : "")} onClick={() => { setRequestKey(""); setMovementId(item.id); }}>
                 <span className="finance-card-top"><strong>{money(item.valor)}</strong><small>{date(item.data_movimento)}</small></span>
                 <span className="finance-card-description">{item.finalidade || item.descricao_bancaria || "Recebimento sem identificação"}</span>
                 <span className="finance-card-bottom">Disponível para conciliar: <b>{money(item.valorPendente)}</b></span>
@@ -96,7 +99,7 @@ export default function SalesReconciliation() {
             <div className="finance-panel-heading"><div><span className="eyebrow">TOTEM DE VENDAS</span><h2>Vendas registradas</h2></div><span className="finance-count">{data.sales.length}</span></div>
             <p className="finance-help">As vendas são consultadas no Totem sem modificá-las.</p>
             <div className="finance-select-list">
-              {data.sales.filter(x => x.valorPendente > 0.009).map(item => <button key={item.id} className={"finance-select-card " + (saleId === item.id ? "selected" : "")} onClick={() => setSaleId(item.id)}>
+              {data.sales.filter(x => x.valorPendente > 0.009).map(item => <button key={item.id} className={"finance-select-card " + (saleId === item.id ? "selected" : "")} onClick={() => { setRequestKey(""); setSaleId(item.id); }}>
                 <span className="finance-card-top"><strong>{money(item.valor)}</strong><small>{date(item.created_at)}</small></span>
                 <span className="finance-card-description">{item.descricao || "Venda sem descrição"}</span>
                 <span className="finance-card-bottom">{item.categoria || "Categoria não informada"} · {item.forma_pagamento || "Pagamento não informado"}</span>
