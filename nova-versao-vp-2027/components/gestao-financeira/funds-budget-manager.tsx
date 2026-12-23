@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 type Account = { id:string; nome:string; banco:string; ativa:boolean; saldo_atual:number; reservado_no_fundo:number; disponivel_para_destinacao:number };
 type Fund = { id:string; codigo:string; nome:string; tipo:string; meta_valor:number|null; percentual_excedente:number|null; obrigatoria:boolean; ativo:boolean; saldo_atual:number };
 type Allocation = { id:string; fundo_id:string; conta_origem_id:string; conta_destino_id:string|null; movimentacao_id:string|null; movimentacao_destino_id:string|null; valor:number; data_destinacao:string; natureza:string; justificativa:string };
-type Movement = { id:string; conta_id:string; data_movimento:string; descricao_bancaria:string|null; finalidade:string|null; tipo:string; valor:number; status:string };
+type Movement = { id:string; conta_id:string; data_movimento:string; descricao_bancaria:string|null; finalidade:string|null; tipo:string; valor:number; categoria_id:string|null; status:string };
 type Category = { id:string; nome:string; tipo:string; ativa:boolean; ordem:number };
 type Budget = { id:string; competencia:string; categoria_id:string; valor_previsto:number; justificativa:string|null };
 type Snapshot = { accounts:Account[]; funds:Fund[]; allocations:Allocation[]; movements:Movement[]; categories:Category[]; budgets:Budget[]; summary:{saldoBancarioConsolidado:number;reservaObrigatoriaAlvo:number;reservaObrigatoriaRegistrada:number;lacunaReservasObrigatorias:number;excedenteLivre:number;sugestaoDesenvolvimento:number;percentualDesenvolvimento:number|null} };
