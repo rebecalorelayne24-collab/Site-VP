@@ -49,7 +49,11 @@ export async function POST(request: NextRequest) {
     if (!Array.isArray(categories) || !categories[0]?.ativa || categories[0].tipo === "receita") return NextResponse.json({ error: "O orçamento deve usar uma categoria de despesa ativa." }, { status: 400 });
     const rows = await db(ctx, "/vp_orcamentos?on_conflict=competencia,categoria_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify({ competencia: competence, categoria_id: categoryId, valor_previsto: Math.round(value * 100) / 100, justificativa: reason || null, criado_por: ctx.session.user.id, atualizado_em: new Date().toISOString() }) });
     const budget = Array.isArray(rows) ? rows[0] : rows;
-    if (budget?.id) await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_orcamentos", entidade_id: budget.id, acao: "orcamento_salvo", ator_user_id: ctx.session.user.id, detalhes: { competencia: competence, categoria_id: categoryId, valor_previsto: value } }) });
-    return NextResponse.json({ budget });
+    let auditWarning = false;
+    if (budget?.id) {
+      try { await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_orcamentos", entidade_id: budget.id, acao: "orcamento_salvo", ator_user_id: ctx.session.user.id, detalhes: { competencia: competence, categoria_id: categoryId, valor_previsto: value } }) }); }
+      catch (auditError) { auditWarning = true; console.error("[financeiro][orcamento] Histórico não foi registrado:", auditError); }
+    }
+    return NextResponse.json({ budget, auditWarning });
   } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível salvar o orçamento." }, { status: 422 }); }
 }
