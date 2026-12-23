@@ -31,7 +31,7 @@ async function getContext() {
   if (tokenResult.error || !token || !apiUrl) return { response: NextResponse.json({ error: "Não foi possível validar o acesso ao banco." }, { status: 503 }) };
 
   const headers = { Authorization: "Bearer " + token };
-  const profileResponse = await fetch(apiUrl + "/vp_perfis?select=status&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
+  const profileResponse = await fetch(apiUrl + "/vp_perfis?select=status,cargo&user_id=eq." + encodeURIComponent(session.user.id), { headers, cache: "no-store" });
   const profiles = await profileResponse.json();
   if (!profileResponse.ok || profiles?.[0]?.status !== "ativo") return { response: NextResponse.json({ error: "Perfil inativo ou não cadastrado." }, { status: 403 }) };
 
@@ -39,7 +39,7 @@ async function getContext() {
   const permissions = await permissionsResponse.json();
   if (!permissionsResponse.ok) return { response: NextResponse.json({ error: "Não foi possível consultar as permissões." }, { status: 503 }) };
 
-  const isAdmin = ((session.user as { role?: string }).role || "user") === "admin";
+  const isAdmin = ((session.user as { role?: string }).role || "user") === "admin" || profiles?.[0]?.cargo === "vice_presidente";
   const allowed = (action: string) => isAdmin || permissions.some((p: { acao: string; permitido: boolean }) => p.acao === action && p.permitido);
   return { session, token, apiUrl, allowed };
 }
@@ -116,58 +116,39 @@ export async function POST(request: NextRequest) {
     const movementId = typeof body.movementId === "string" ? body.movementId : "";
     const saleId = typeof body.saleId === "string" ? body.saleId : "";
     const amount = Number(body.amount);
-    if (!movementId || !saleId || !Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: "Selecione uma movimentação, uma venda e informe um valor válido." }, { status: 400 });
+    const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
+    if (!movementId || !saleId || !Number.isFinite(amount) || amount <= 0 || !idempotencyKey) {
+      return NextResponse.json({ error: "Selecione uma movimentação, uma venda, um valor válido e confirme a chave de segurança." }, { status: 400 });
     }
 
-    const [movementRows, saleRows, existingRows] = await Promise.all([
+    const priorRows = await dbRequest(ctx.apiUrl, ctx.token, "/vp_vinculos_vendas?select=id,movimentacao_id,registro_origem_id,valor_conciliado,chave_idempotencia&chave_idempotencia=eq." + encodeURIComponent(idempotencyKey) + "&limit=1");
+    if (Array.isArray(priorRows) && priorRows[0]) return NextResponse.json({ link: priorRows[0], alreadyRecorded: true });
+
+    const [movementRows, saleRows] = await Promise.all([
       dbRequest(ctx.apiUrl, ctx.token, "/vp_movimentacoes?select=id,valor,tipo,status,incluir_conciliacao_totem&id=eq." + encodeURIComponent(movementId)),
       getTotemSales(),
-      dbRequest(ctx.apiUrl, ctx.token, "/vp_vinculos_vendas?select=movimentacao_id,registro_origem_id,valor_conciliado&status=neq.desfeito"),
     ]);
     const movement = Array.isArray(movementRows) ? movementRows[0] : null;
     const sale = saleRows.find((item) => item.id === saleId);
     if (!movement || movement.tipo !== "receita" || movement.status !== "confirmada" || movement.incluir_conciliacao_totem !== true) return NextResponse.json({ error: "A movimentação não está disponível para conciliação." }, { status: 404 });
     if (!sale) return NextResponse.json({ error: "A venda não foi encontrada no Totem." }, { status: 404 });
 
-    const saleLinked = (existingRows || []).filter((item: { registro_origem_id: string }) => item.registro_origem_id === saleId).reduce((sum: number, item: { valor_conciliado: number | string }) => sum + Number(item.valor_conciliado || 0), 0);
-    const movementLinked = (existingRows || []).filter((item: { movimentacao_id: string }) => item.movimentacao_id === movementId).reduce((sum: number, item: { valor_conciliado: number | string }) => sum + Number(item.valor_conciliado || 0), 0);
-    const saleRemaining = Number(sale.valor) - saleLinked;
-    const movementRemaining = Number(movement.valor) - movementLinked;
-    if (amount > saleRemaining + 0.009) return NextResponse.json({ error: "O valor ultrapassa o saldo ainda não conciliado desta venda." }, { status: 400 });
-    if (amount > movementRemaining + 0.009) return NextResponse.json({ error: "O valor ultrapassa o saldo ainda não conciliado desta movimentação." }, { status: 400 });
-
-    const created = await dbRequest(ctx.apiUrl, ctx.token, "/vp_vinculos_vendas", {
+    const link = await dbRequest(ctx.apiUrl, ctx.token, "/rpc/vp_conciliar_venda", {
       method: "POST",
-      headers: { Prefer: "return=representation" },
       body: JSON.stringify({
-        movimentacao_id: movementId,
-        sistema_origem: "app_vendas",
-        tabela_origem: "vendas",
-        registro_origem_id: sale.id,
-        valor_venda: Number(sale.valor),
-        valor_conciliado: amount,
-        data_venda: sale.created_at,
-        descricao_venda: sale.descricao || "",
-        categoria_venda: sale.categoria || "Outro",
-        detalhes_venda: { forma_pagamento: sale.forma_pagamento, membro: sale.membro, cliente_nome: sale.cliente_nome, device_name: sale.device_name, produtos: sale.payload },
-        status: "conciliado",
-        vinculado_por: ctx.session.user.id,
-      }),
-    });
-    const link = Array.isArray(created) ? created[0] : created;
-    await dbRequest(ctx.apiUrl, ctx.token, "/vp_financeiro_historico", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({
-        entidade: "vp_vinculos_vendas",
-        entidade_id: link.id,
-        acao: "venda_conciliada",
-        ator_user_id: ctx.session.user.id,
-        detalhes: { movimentacao_id: movementId, venda_id: saleId, valor_conciliado: amount },
+        p_movimentacao_id: movementId,
+        p_venda_id: sale.id,
+        p_valor: amount,
+        p_valor_venda: Number(sale.valor),
+        p_data_venda: sale.created_at,
+        p_descricao_venda: sale.descricao || "",
+        p_categoria_venda: sale.categoria || "Outro",
+        p_detalhes_venda: { forma_pagamento: sale.forma_pagamento, membro: sale.membro, cliente_nome: sale.cliente_nome, device_name: sale.device_name, produtos: sale.payload },
+        p_chave_idempotencia: idempotencyKey,
       }),
     });
     return NextResponse.json({ link });
+
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível conciliar a venda." }, { status: 502 });
   }
