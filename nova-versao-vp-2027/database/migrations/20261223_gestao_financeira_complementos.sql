@@ -266,3 +266,46 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.vp_link_statement_line_to_source(uuid,text,text,numeric,date,text,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.vp_link_statement_line_to_source(uuid,text,text,numeric,date,text,text,jsonb) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.vp_link_statement_line_to_manual_movement(p_line_id uuid,p_movement_id uuid,p_actor uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SET search_path TO 'public'
+AS $$
+DECLARE
+  v_line public.vp_linhas_extrato%ROWTYPE;
+  v_import public.vp_importacoes_extrato%ROWTYPE;
+  v_movement public.vp_movimentacoes%ROWTYPE;
+  v_days integer;
+BEGIN
+  IF auth.uid() IS NULL OR auth.uid() <> p_actor THEN
+    RAISE EXCEPTION 'Usuário da conciliação não corresponde à sessão autenticada.';
+  END IF;
+  SELECT * INTO v_line FROM public.vp_linhas_extrato WHERE id=p_line_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Linha do extrato não encontrada.'; END IF;
+  IF v_line.status='vinculada' AND v_line.movimentacao_id=p_movement_id THEN RETURN p_movement_id; END IF;
+  IF v_line.status<>'pendente' OR v_line.movimentacao_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Esta linha do extrato já foi conciliada ou não está disponível.';
+  END IF;
+  SELECT * INTO v_import FROM public.vp_importacoes_extrato WHERE id=v_line.importacao_id FOR UPDATE;
+  IF NOT FOUND OR v_import.status NOT IN ('em_conferencia','parcial') OR v_import.conta_id IS NULL THEN
+    RAISE EXCEPTION 'O extrato precisa estar em conferência e associado a uma conta bancária.';
+  END IF;
+  SELECT * INTO v_movement FROM public.vp_movimentacoes WHERE id=p_movement_id FOR UPDATE;
+  IF NOT FOUND OR v_movement.origem<>'manual' OR v_movement.status<>'confirmada' OR v_movement.linha_extrato_id IS NOT NULL THEN
+    RAISE EXCEPTION 'A movimentação manual já está vinculada ou não pode ser conciliada.';
+  END IF;
+  v_days:=abs(v_movement.data_movimento-v_line.data_movimento);
+  IF v_movement.conta_id<>v_import.conta_id OR v_movement.tipo<>v_line.tipo OR round(v_movement.valor,2)<>round(v_line.valor,2) OR v_days>2 THEN
+    RAISE EXCEPTION 'Os dados não correspondem: confira conta, tipo, valor e diferença de até dois dias.';
+  END IF;
+  UPDATE public.vp_linhas_extrato SET status='vinculada',movimentacao_id=p_movement_id
+  WHERE id=p_line_id AND status='pendente' AND movimentacao_id IS NULL;
+  UPDATE public.vp_movimentacoes SET linha_extrato_id=p_line_id,importacao_id=v_line.importacao_id,atualizado_em=now()
+  WHERE id=p_movement_id AND linha_extrato_id IS NULL;
+  INSERT INTO public.vp_financeiro_historico(entidade,entidade_id,acao,detalhes,ator_user_id)
+  VALUES('vp_movimentacoes',p_movement_id,'movimentacao_conciliada_com_extrato',
+    jsonb_build_object('importacao_id',v_line.importacao_id,'linha_extrato_id',p_line_id,'descricao_extrato',v_line.descricao_original,'data_extrato',v_line.data_movimento,'valor',v_line.valor,'tipo',v_line.tipo,'diferenca_dias',v_days,'origem_mantida','manual'),p_actor);
+  RETURN p_movement_id;
+END;
+$$
