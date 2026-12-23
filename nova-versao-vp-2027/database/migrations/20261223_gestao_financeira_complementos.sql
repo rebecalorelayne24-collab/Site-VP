@@ -96,7 +96,7 @@ DECLARE
   v_total_venda numeric(14,2);
   v_total_movimento numeric(14,2);
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.vp_tem_permissao('financeiro','conciliar') THEN
+  IF auth.uid() IS NULL OR NOT (public.vp_tem_permissao('financeiro','conciliar') OR public.vp_tem_permissao('financeiro','editar')) THEN
     RAISE EXCEPTION 'Sem permissão para conciliar vendas.' USING ERRCODE = '42501';
   END IF;
   IF p_movimentacao_id IS NULL OR COALESCE(trim(p_venda_id),'') = '' OR p_valor IS NULL OR p_valor <= 0
@@ -159,19 +159,12 @@ $$;
 REVOKE ALL ON FUNCTION public.vp_conciliar_venda(uuid,text,numeric,numeric,timestamptz,text,text,jsonb,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.vp_conciliar_venda(uuid,text,numeric,numeric,timestamptz,text,text,jsonb,text) TO authenticated;
 
+
 CREATE OR REPLACE FUNCTION public.vp_link_statement_line_to_source(
-  p_line_id uuid,
-  p_source_type text,
-  p_source_id text,
-  p_source_value numeric,
-  p_source_date date,
-  p_source_description text,
-  p_source_category text,
-  p_source_details jsonb
+  p_line_id uuid, p_source_type text, p_source_id text, p_source_value numeric,
+  p_source_date date, p_source_description text, p_source_category text, p_source_details jsonb
 ) RETURNS uuid
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_line public.vp_linhas_extrato%ROWTYPE;
@@ -179,6 +172,7 @@ DECLARE
   v_reembolso public.vp_reembolsos%ROWTYPE;
   v_movement public.vp_movimentacoes%ROWTYPE;
   v_amount numeric(14,2);
+  v_source_value numeric(14,2);
   v_source_date date;
   v_days integer;
   v_linked numeric(14,2);
@@ -189,7 +183,6 @@ BEGIN
   IF p_line_id IS NULL OR COALESCE(trim(p_source_id),'') = '' OR p_source_type NOT IN ('venda','reembolso') THEN
     RAISE EXCEPTION 'Dados da conciliação incompletos.' USING ERRCODE = '22023';
   END IF;
-
   SELECT * INTO v_line FROM public.vp_linhas_extrato WHERE id = p_line_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Linha do extrato não encontrada.' USING ERRCODE = 'P0002'; END IF;
   IF v_line.status = 'vinculada' AND v_line.movimentacao_id IS NOT NULL THEN
@@ -203,12 +196,10 @@ BEGIN
   IF v_line.status <> 'pendente' OR v_line.movimentacao_id IS NOT NULL THEN
     RAISE EXCEPTION 'Esta linha do extrato não está mais pendente.' USING ERRCODE = '23505';
   END IF;
-
   SELECT * INTO v_import FROM public.vp_importacoes_extrato WHERE id = v_line.importacao_id FOR UPDATE;
   IF NOT FOUND OR v_import.status NOT IN ('em_conferencia','parcial') OR v_import.conta_id IS NULL THEN
     RAISE EXCEPTION 'O extrato precisa estar em conferência e associado a uma conta bancária.' USING ERRCODE = '22023';
   END IF;
-
   v_amount := round(v_line.valor,2);
   IF p_source_type = 'reembolso' THEN
     SELECT * INTO v_reembolso FROM public.vp_reembolsos WHERE id = p_source_id::uuid FOR UPDATE;
@@ -226,57 +217,50 @@ BEGIN
       RAISE EXCEPTION 'Este reembolso já está vinculado a uma movimentação financeira.' USING ERRCODE = '23505';
     END IF;
   ELSE
-    IF p_source_value IS NULL OR p_source_value <= 0 OR p_source_date IS NULL OR v_line.tipo <> 'receita'
-       OR round(p_source_value,2) <> v_amount THEN
+    v_source_value := p_source_value;
+    v_source_date := p_source_date;
+    IF v_source_value IS NULL OR v_source_value <= 0 OR v_source_date IS NULL OR v_line.tipo <> 'receita'
+       OR round(v_source_value,2) <> v_amount THEN
       RAISE EXCEPTION 'O valor ou tipo da venda não corresponde à linha do extrato.' USING ERRCODE = '22023';
     END IF;
-    v_days := abs(p_source_date - v_line.data_movimento);
+    v_days := abs(v_source_date - v_line.data_movimento);
     IF v_days > 2 THEN RAISE EXCEPTION 'A data da venda difere mais de dois dias do extrato.' USING ERRCODE = '22023'; END IF;
     PERFORM pg_advisory_xact_lock(hashtext(p_source_id)::bigint);
-    SELECT COALESCE(SUM(valor_conciliado),0) INTO v_linked
-    FROM public.vp_vinculos_vendas WHERE registro_origem_id=p_source_id AND status <> 'desfeito';
-    IF v_linked + v_amount > p_source_value + 0.009 THEN
+    SELECT COALESCE(SUM(valor_conciliado),0) INTO v_linked FROM public.vp_vinculos_vendas
+    WHERE registro_origem_id=p_source_id AND status <> 'desfeito';
+    IF v_linked + v_amount > v_source_value + 0.009 THEN
       RAISE EXCEPTION 'A venda já possui conciliações que ultrapassam seu valor disponível.' USING ERRCODE = '23505';
     END IF;
   END IF;
-
   INSERT INTO public.vp_movimentacoes (
-    conta_id, importacao_id, linha_extrato_id, data_movimento, descricao_bancaria,
-    finalidade, tipo, valor, valor_bruto, taxas, departamento, nota_fiscal_status, status_contabil,
-    categoria_id, projeto_atividade, status_identificacao, status, origem, referencia_origem,
-    registrado_por, confirmado_por, confirmado_em
+    conta_id,importacao_id,linha_extrato_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,
+    valor_bruto,taxas,departamento,nota_fiscal_status,status_contabil,categoria_id,projeto_atividade,
+    status_identificacao,status,origem,referencia_origem,registrado_por,confirmado_por,confirmado_em
   ) VALUES (
-    v_import.conta_id, v_line.importacao_id, v_line.id, v_line.data_movimento, v_line.descricao_original,
+    v_import.conta_id,v_line.importacao_id,v_line.id,v_line.data_movimento,v_line.descricao_original,
     CASE WHEN p_source_type='reembolso'
       THEN 'Pagamento de reembolso #' || v_reembolso.codigo || ' · ' || v_reembolso.membro_nome
       ELSE 'Recebimento de venda do Totem · ' || COALESCE(p_source_description,p_source_category,'Venda') END,
-    v_line.tipo, v_line.valor, NULL, 0, 'GERAL', 'nao_se_aplica', 'nao_enviado',
-    v_line.categoria_id, v_line.projeto_atividade, 'identificada', 'confirmada',
-    CASE WHEN p_source_type='reembolso' THEN 'reembolso' ELSE 'venda_app' END,
-    p_source_id, auth.uid(), auth.uid(), now()
+    v_line.tipo,v_line.valor,NULL,0,'GERAL','nao_se_aplica','nao_enviado',v_line.categoria_id,v_line.projeto_atividade,
+    'identificada','confirmada',CASE WHEN p_source_type='reembolso' THEN 'reembolso' ELSE 'venda_app' END,
+    p_source_id,auth.uid(),auth.uid(),now()
   ) RETURNING * INTO v_movement;
-
   IF p_source_type = 'venda' THEN
     INSERT INTO public.vp_vinculos_vendas (
       movimentacao_id,sistema_origem,tabela_origem,registro_origem_id,valor_venda,valor_conciliado,
       data_venda,descricao_venda,categoria_venda,detalhes_venda,status,vinculado_por,chave_idempotencia
     ) VALUES (
-      v_movement.id,'app_vendas','vendas',p_source_id,p_source_value,v_amount,p_source_date,
+      v_movement.id,'app_vendas','vendas',p_source_id,v_source_value,v_amount,v_source_date,
       COALESCE(p_source_description,''),COALESCE(p_source_category,'Outro'),COALESCE(p_source_details,'{}'::jsonb),
       'conciliado',auth.uid(),'statement-line:' || p_line_id::text
     );
   END IF;
-
   UPDATE public.vp_linhas_extrato SET status='vinculada',movimentacao_id=v_movement.id
   WHERE id=p_line_id AND status='pendente' AND movimentacao_id IS NULL;
-
   INSERT INTO public.vp_financeiro_historico(entidade,entidade_id,acao,ator_user_id,detalhes)
-  VALUES (
-    'vp_movimentacoes',v_movement.id,
+  VALUES ('vp_movimentacoes',v_movement.id,
     CASE WHEN p_source_type='venda' THEN 'venda_totem_conciliada_extrato' ELSE 'reembolso_conciliado_extrato' END,
-    auth.uid(),
-    jsonb_build_object('linha_extrato_id',p_line_id,'source_id',p_source_id,'valor',v_amount,'origem',p_source_type)
-  );
+    auth.uid(),jsonb_build_object('linha_extrato_id',p_line_id,'source_id',p_source_id,'valor',v_amount,'origem',p_source_type));
   RETURN v_movement.id;
 END;
 $$;
