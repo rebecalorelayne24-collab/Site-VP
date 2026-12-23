@@ -43,5 +43,80 @@ export async function downloadCashFlowExcel(d:D,start:string,end:string){
  const links=(d.salesLinks||[]).filter(x=>x.status==="conciliado");rec.addRow(["Vendas conciliadas",links.length,links.reduce((s,x)=>s+ +x.valor_conciliado,0),"Vínculos existentes com vendas do aplicativo."]);money(rec.getCell(rec.rowCount,3));rec.addRow(["Movimentações aguardando identificação",(d.pending||[]).length,(d.pending||[]).reduce((s,x)=>s+ +x.valor,0),"Movimentações confirmadas sem finalidade identificada."]);money(rec.getCell(rec.rowCount,3));[38,18,20,62,20,20].forEach((v,i)=>rec.getColumn(i+1).width=v);
  const dept=w.addWorksheet("Resumo por Diretoria");dept.views=[{showGridLines:false}];dept.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1};title(dept,"RESUMO FINANCEIRO POR DIRETORIA",sub,5);const dh=dept.addRow(["Diretoria","Receitas","Despesas","Saldo Líquido","Registros"]);head(dh);const dm=new Map<string,{i:number;o:number;n:number}>();for(const m of ok){const name=m.departamento?.trim()||"Não informado",v=dm.get(name)||{i:0,o:0,n:0};v[m.tipo==="receita"?"i":"o"]+=+m.valor;v.n++;dm.set(name,v);}for(const [name,v] of dm){const r=dept.addRow([name,v.i,v.o,v.i-v.o,v.n]);money(r.getCell(2),G);money(r.getCell(3),RD);money(r.getCell(4),v.i-v.o>=0?G:RD);}[28,20,20,20,14].forEach((v,i)=>dept.getColumn(i+1).width=v);
  const trend=w.addWorksheet("Evolução Mensal");trend.views=[{showGridLines:false}];trend.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1};title(trend,"EVOLUÇÃO MENSAL DO FLUXO DE CAIXA",sub,4);const th=trend.addRow(["Competência","Receitas","Despesas","Resultado"]);head(th);const tm=new Map<string,{i:number;o:number}>();for(const m of ok){const month=m.data_movimento.slice(0,7),v=tm.get(month)||{i:0,o:0};v[m.tipo==="receita"?"i":"o"]+=+m.valor;tm.set(month,v);}for(const [month,v] of [...tm.entries()].sort((a,b)=>a[0].localeCompare(b[0]))){const r=trend.addRow([month,v.i,v.o,v.i-v.o]);money(r.getCell(2),G);money(r.getCell(3),RD);money(r.getCell(4),v.i-v.o>=0?G:RD);}[20,22,22,22].forEach((v,i)=>trend.getColumn(i+1).width=v);
+
+ // Padronização visual e usabilidade de todas as abas do arquivo.
+ w.subject="Relatório gerencial de fluxo de caixa";
+ w.title="Relatório Financeiro Gerencial — Farmácia Jr.";
+ w.company="Farmácia Jr. — Vice-Presidência";
+ w.created=new Date();
+ const headerWords=new Set(["Métrica","Projeto / Atividade","Categoria","ID","Banco","Fundo","Competência","Indicador","Diretoria","Data","Conta","Natureza","Indicador","Mês"]);
+ for(const ws of w.worksheets){
+  ws.views=[{showGridLines:false,...(ws.views?.[0]||{})}];
+  ws.properties.tabColor={argb:"FFD96A91"};
+  ws.pageSetup={...ws.pageSetup,orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.25,right:0.25,top:0.5,bottom:0.5,header:0.2,footer:0.2}};
+  ws.headerFooter={oddHeader:"&B&CFarmácia Jr. | Vice-Presidência",oddFooter:"&LRelatório gerencial&C Página &P de &N&RConfidencial"};
+  ws.eachRow((row,rowNumber)=>{
+   if(rowNumber>2){
+    row.height=Math.max(row.height||0,20);
+    row.eachCell({includeEmpty:false},cell=>{
+     cell.font={name:"Aptos",size:10,...(cell.font||{})};
+     cell.alignment={vertical:"middle",wrapText:true,...(cell.alignment||{})};
+     cell.border={bottom:{style:"hair",color:{argb:"FFEADDE3"}},...(cell.border||{})};
+    });
+   }
+  });
+  // Localiza cabeçalhos das tabelas para filtros e leitura rápida.
+  const headerRows:number[]=[];
+  ws.eachRow((row,rowNumber)=>{
+   if(rowNumber<3)return;
+   const values=row.values as unknown[];
+   const strings=values.filter(v=>typeof v==="string") as string[];
+   if(strings.length>=2&&strings.some(v=>headerWords.has(v.trim()))&&row.cellCount>=3){
+    headerRows.push(rowNumber);
+    row.height=30;
+    row.eachCell(cell=>{
+     cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF9D4568"}};
+     cell.font={name:"Aptos",bold:true,size:10,color:{argb:"FFFFFFFF"}};
+     cell.alignment={horizontal:"center",vertical:"middle",wrapText:true};
+     cell.border={top:{style:"thin",color:{argb:"FF9D4568"}},bottom:{style:"medium",color:{argb:"FF7D3151"}}};
+    });
+   }
+  });
+  // Faixas alternadas sem remover destaques semânticos de receitas/despesas.
+  for(const hr of headerRows){
+   for(let rn=hr+1;rn<=ws.rowCount;rn++){
+    const row=ws.getRow(rn);
+    if(rn%2===0)row.eachCell(cell=>{
+     if(!cell.fill||cell.fill.type!=="pattern"||!cell.fill.fgColor?.argb||cell.fill.fgColor.argb==="00000000"){
+      cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFFFF8FB"}};
+     }
+    });
+   }
+   const last=ws.getRow(ws.rowCount);
+   const lastCol=Math.max(rowWidth(ws,hr),1);
+   if(!ws.autoFilter)ws.autoFilter={from:{row:hr,column:1},to:{row:Math.max(hr,ws.rowCount),column:lastCol}};
+  }
+  if(ws.name!=="Dashboard Executivo")ws.views=[{showGridLines:false,state:"frozen",ySplit:headerRows[0]||2}];
+ }
+ // Realce da leitura executiva: títulos, indicadores e avisos com hierarquia consistente.
+ const executive=w.getWorksheet("Dashboard Executivo");
+ if(executive){
+  executive.getRow(4).height=24;
+  for(const address of ["A4","A11","D11","A20"]){
+   const c=executive.getCell(address);c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF9EAF0"}};c.font={name:"Aptos Display",bold:true,size:11,color:{argb:"FF873B5B"}};c.alignment={vertical:"middle"};
+  }
+  executive.getRow(21).height=32;executive.getRow(22).height=24;executive.getRow(23).height=24;
+  for(let r=21;r<=23;r++)for(let c=1;c<=9;c++)executive.getCell(r,c).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFFFF6F9"}};
+  executive.getCell("A21").font={name:"Aptos",bold:true,size:11,color:{argb:net>=0?"FF286B43":"FFB42332"}};
+  executive.getCell("A21").alignment={wrapText:true,vertical:"middle"};
+  executive.getColumn(1).width=24;executive.getColumn(2).width=19;executive.getColumn(3).width=4;executive.getColumn(4).width=22;executive.getColumn(5).width=19;executive.getColumn(6).width=22;executive.getColumn(7).width=21;executive.getColumn(8).width=19;executive.getColumn(9).width=18;
+ }
+ // Totais e legibilidade para abas analíticas.
+ for(const name of ["Resumo por Projeto","Resumo por Diretoria","Evolução Mensal","Análise por Banco"]){
+  const ws=w.getWorksheet(name);if(!ws)continue;
+  ws.eachRow((row)=>{if(row.values.some(v=>typeof v==="string"&&String(v).toUpperCase().includes("TOTAL CONSOLIDADO"))){row.font={bold:true,color:{argb:"FF65364C"}};row.eachCell(cell=>{cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF8E8EF"}};cell.border={top:{style:"medium",color:{argb:"FFD9A2B7"}}};});}});
+ }
+ function rowWidth(ws:ExcelJS.Worksheet,rn:number){let last=0;ws.getRow(rn).eachCell((cell,col)=>{if(cell.value!==null&&cell.value!==undefined)last=col;});return last;}
+
  const buf=await w.xlsx.writeBuffer();const blob=new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`Relatorio_Financeiro_FarmaciaJr_${start}_a_${end}.xlsx`;a.click();URL.revokeObjectURL(url);
 }
