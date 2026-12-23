@@ -74,3 +74,87 @@ ALTER TABLE public.vp_vinculos_vendas
 CREATE UNIQUE INDEX IF NOT EXISTS vp_vinculos_vendas_chave_idempotencia_uidx
   ON public.vp_vinculos_vendas(chave_idempotencia)
   WHERE chave_idempotencia IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.vp_conciliar_venda(
+  p_movimentacao_id uuid,
+  p_venda_id text,
+  p_valor numeric,
+  p_valor_venda numeric,
+  p_data_venda timestamptz,
+  p_descricao_venda text,
+  p_categoria_venda text,
+  p_detalhes_venda jsonb,
+  p_chave_idempotencia text
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_movimento public.vp_movimentacoes%ROWTYPE;
+  v_vinculo public.vp_vinculos_vendas%ROWTYPE;
+  v_total_venda numeric(14,2);
+  v_total_movimento numeric(14,2);
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.vp_tem_permissao('financeiro','conciliar') THEN
+    RAISE EXCEPTION 'Sem permissão para conciliar vendas.' USING ERRCODE = '42501';
+  END IF;
+  IF p_movimentacao_id IS NULL OR COALESCE(trim(p_venda_id),'') = '' OR p_valor IS NULL OR p_valor <= 0
+     OR p_valor_venda IS NULL OR p_valor_venda <= 0 OR COALESCE(trim(p_chave_idempotencia),'') = '' THEN
+    RAISE EXCEPTION 'Dados da conciliação incompletos ou inválidos.' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_vinculo
+  FROM public.vp_vinculos_vendas
+  WHERE chave_idempotencia = p_chave_idempotencia
+  LIMIT 1;
+  IF FOUND THEN RETURN to_jsonb(v_vinculo); END IF;
+
+  -- Serializa conciliações concorrentes da mesma venda e trava o recebimento bancário.
+  PERFORM pg_advisory_xact_lock(hashtext(p_venda_id)::bigint);
+  SELECT * INTO v_movimento
+  FROM public.vp_movimentacoes
+  WHERE id = p_movimentacao_id
+  FOR UPDATE;
+  IF NOT FOUND OR v_movimento.tipo <> 'receita' OR v_movimento.status <> 'confirmada'
+     OR COALESCE(v_movimento.incluir_conciliacao_totem,false) <> true THEN
+    RAISE EXCEPTION 'A movimentação não está disponível para conciliação.' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT COALESCE(SUM(valor_conciliado),0) INTO v_total_venda
+  FROM public.vp_vinculos_vendas
+  WHERE registro_origem_id = p_venda_id AND status <> 'desfeito';
+  SELECT COALESCE(SUM(valor_conciliado),0) INTO v_total_movimento
+  FROM public.vp_vinculos_vendas
+  WHERE movimentacao_id = p_movimentacao_id AND status <> 'desfeito';
+
+  IF p_valor > p_valor_venda - v_total_venda + 0.009 THEN
+    RAISE EXCEPTION 'O valor ultrapassa o saldo ainda não conciliado desta venda.' USING ERRCODE = '22023';
+  END IF;
+  IF p_valor > v_movimento.valor - v_total_movimento + 0.009 THEN
+    RAISE EXCEPTION 'O valor ultrapassa o saldo ainda não conciliado desta movimentação.' USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.vp_vinculos_vendas (
+    movimentacao_id, sistema_origem, tabela_origem, registro_origem_id,
+    valor_venda, valor_conciliado, data_venda, descricao_venda,
+    categoria_venda, detalhes_venda, status, vinculado_por, chave_idempotencia
+  ) VALUES (
+    p_movimentacao_id, 'app_vendas', 'vendas', p_venda_id,
+    p_valor_venda, p_valor, p_data_venda, COALESCE(p_descricao_venda,''),
+    COALESCE(p_categoria_venda,'Outro'), COALESCE(p_detalhes_venda,'{}'::jsonb),
+    'conciliado', auth.uid(), p_chave_idempotencia
+  ) RETURNING * INTO v_vinculo;
+
+  INSERT INTO public.vp_financeiro_historico (
+    entidade, entidade_id, acao, ator_user_id, detalhes
+  ) VALUES (
+    'vp_vinculos_vendas', v_vinculo.id, 'venda_conciliada', auth.uid(),
+    jsonb_build_object('movimentacao_id',p_movimentacao_id,'venda_id',p_venda_id,'valor_conciliado',p_valor,'chave_idempotencia',p_chave_idempotencia)
+  );
+
+  RETURN to_jsonb(v_vinculo);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.vp_conciliar_venda(uuid,text,numeric,numeric,timestamptz,text,text,jsonb,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.vp_conciliar_venda(uuid,text,numeric,numeric,timestamptz,text,text,jsonb,text) TO authenticated;
