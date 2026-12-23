@@ -18,7 +18,18 @@ export default async function GestaoFinanceiraPage() {
           <div className="crumb"><a href="/">Vice-Presidência</a> <span>/</span> Gestão Financeira</div>
           <a className="finance-back" href="/">Voltar ao início</a>
         </header>
-        <div className="content"><BankAccountsManager /><FinancialMovements /><FundsBudgetManager /><CashFlowReport /><FinancialReconciliation /><BankStatementImport /><SalesReconciliation /></div>
+        <div className="content">
+          <div className="finance-module-intro"><span className="eyebrow">VICE-PRESIDÊNCIA · FARMÁCIA JR.</span><h1>Gestão Financeira</h1><p>Contas, extratos, movimentações, conciliação, reservas e planejamento em um só lugar.</p></div>
+          <nav className="finance-module-nav" aria-label="Seções da Gestão Financeira">
+            <a href="#contas">Contas</a><a href="#extratos">Importar extratos</a><a href="#movimentacoes">Movimentações</a><a href="#conciliacao">Conciliação</a><a href="#fundos">Reservas e orçamento</a><a href="#relatorios">Relatórios</a>
+          </nav>
+          <div id="contas" className="finance-section-anchor"><BankAccountsManager /></div>
+          <div id="extratos" className="finance-section-anchor"><BankStatementImport /></div>
+          <div id="movimentacoes" className="finance-section-anchor"><FinancialMovements /></div>
+          <div id="conciliacao" className="finance-section-anchor"><FinancialReconciliation /><SalesReconciliation /></div>
+          <div id="fundos" className="finance-section-anchor"><FundsBudgetManager /></div>
+          <div id="relatorios" className="finance-section-anchor"><CashFlowReport /></div>
+        </div>
       </section>
     </main>
   );
