@@ -129,6 +129,7 @@ export async function PATCH(request: NextRequest) {
       if (current.origem === "manual") {
         if (b.status !== undefined) {
           if (!["confirmada","rascunho"].includes(b.status)) return NextResponse.json({ error: "Situação inválida para movimentação manual." }, { status: 400 });
+          if (current.status === "confirmada" && b.status === "rascunho") return NextResponse.json({ error: "Uma movimentação já confirmada não pode voltar a pendente. Use o estorno para corrigir o registro." }, { status: 409 });
           patch.status = b.status;
           patch.confirmado_por = b.status === "confirmada" ? ctx.session.user.id : null;
           patch.confirmado_em = b.status === "confirmada" ? new Date().toISOString() : null;
