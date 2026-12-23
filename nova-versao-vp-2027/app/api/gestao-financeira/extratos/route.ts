@@ -45,12 +45,15 @@ function parseDate(value: string): string | null {
 }
 
 function amountValue(value: string): number | null {
-  let s = value.trim().replace(/R\$|\s/g, "").replace(/[()]/g, "");
-  if (!s) return null;
+  const raw = value.trim();
+  if (!raw) return null;
+  const accountingNegative = /^\(.*\)$/.test(raw);
+  let s = raw.replace(/R\$|\s/g, "").replace(/[()]/g, "");
   if (s.includes(",") && s.includes(".")) s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   else if (s.includes(",")) s = s.replace(",", ".");
   const n = Number(s);
-  return Number.isFinite(n) ? n : null;
+  if (!Number.isFinite(n)) return null;
+  return accountingNegative ? -Math.abs(n) : n;
 }
 
 function parseCsv(text: string): ParsedLine[] {
@@ -90,13 +93,14 @@ function parseCsv(text: string): ParsedLine[] {
 
 function parseOfx(text: string): ParsedLine[] {
   const result: ParsedLine[] = [];
-  const blocks = text.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || [];
+  // OFX 1.x costuma usar SGML sem tags de fechamento; OFX XML usa fechamento explícito.
+  const blocks = text.match(/<STMTTRN>\\s*[\\s\\S]*?(?=<STMTTRN>|<\\/BANKTRANLIST>|<\\/STMTRS>|<\\/OFX>|$)/gi) || [];
   for (const block of blocks) {
-    const get = (tag: string) => (block.match(new RegExp("<" + tag + ">([^<\\r\\n]+)", "i")) || [])[1]?.trim() || "";
-    const rawDate = get("DTPOSTED").slice(0, 8);
+    const get = (tag: string) => (block.match(new RegExp("<" + tag + ">\\s*([^<\\r\\n]+)", "i")) || [])[1]?.trim() || "";
+    const rawDate = get("DTPOSTED").replace(/[^0-9].*$/, "").slice(0, 8);
     const date = rawDate.length === 8 ? rawDate.slice(0,4) + "-" + rawDate.slice(4,6) + "-" + rawDate.slice(6,8) : null;
     const amount = amountValue(get("TRNAMT"));
-    const description = get("MEMO") || get("NAME") || get("CHECKNUM") || "Movimentação OFX";
+    const description = get("MEMO") || get("NAME") || get("CHECKNUM") || get("TRNTYPE") || "Movimentação OFX";
     if (!date || amount === null || amount === 0) continue;
     result.push({ date, description, amount: Math.abs(amount), type: amount < 0 ? "despesa" : "receita", fitId: get("FITID") || null });
   }
@@ -430,7 +434,10 @@ export async function GET(request: NextRequest) {
     let pendingImport = null;
     if (Array.isArray(pendingImports) && pendingImports[0]) {
       const item = pendingImports[0];
-      const savedLines = await db(ctx, "/vp_linhas_extrato?select=id,data_movimento,horario_movimento,forma_pagamento,descricao_original,valor,tipo,saldo_apos,confianca_leitura,hash_linha,status,finalidade,categoria_id,projeto_atividade,observacoes_conferencia,responsavel_user_id&importacao_id=eq." + encodeURIComponent(item.id) + "&order=data_movimento.asc");
+      const [savedLines, savedDailyBalances] = await Promise.all([
+        db(ctx, "/vp_linhas_extrato?select=id,data_movimento,horario_movimento,forma_pagamento,descricao_original,valor,tipo,saldo_apos,confianca_leitura,hash_linha,status,finalidade,categoria_id,projeto_atividade,observacoes_conferencia,responsavel_user_id&importacao_id=eq." + encodeURIComponent(item.id) + "&order=data_movimento.asc"),
+        db(ctx, "/vp_saldos_diarios_extrato?select=data_saldo,saldo_fechamento&importacao_id=eq." + encodeURIComponent(item.id) + "&order=data_saldo.asc"),
+      ]);
       pendingImport = {
         importacao: { id: item.id, nome_arquivo: item.nome_arquivo, periodo_inicio: item.periodo_inicio, periodo_fim: item.periodo_fim, status: item.status },
         linhas: (Array.isArray(savedLines) ? savedLines : []).map((line: any) => ({
@@ -440,7 +447,8 @@ export async function GET(request: NextRequest) {
           finalidade: line.finalidade, categoria_id: line.categoria_id, projeto_atividade: line.projeto_atividade,
           observacoes_conferencia: line.observacoes_conferencia, responsavel_user_id: line.responsavel_user_id,
         })),
-        saldosDiarios: [], count: Array.isArray(savedLines) ? savedLines.length : 0, fileArchived: Boolean(item.drive_file_id),
+        saldosDiarios: (Array.isArray(savedDailyBalances) ? savedDailyBalances : []).map((row: any) => ({ date: row.data_saldo, balance: Number(row.saldo_fechamento) })),
+        count: Array.isArray(savedLines) ? savedLines.length : 0, fileArchived: Boolean(item.drive_file_id),
         bancoIdentificado: item.banco_identificado, agenciaIdentificada: item.agencia_identificada, contaIdentificada: item.conta_identificada,
         saldoInicial: item.saldo_inicial == null ? null : Number(item.saldo_inicial), saldoFinal: item.saldo_final == null ? null : Number(item.saldo_final),
         saldoDisponivel: item.saldo_disponivel == null ? null : Number(item.saldo_disponivel),
