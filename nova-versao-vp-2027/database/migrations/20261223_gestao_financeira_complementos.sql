@@ -67,3 +67,10 @@ CREATE POLICY vp_fin_orcamentos_insert ON public.vp_orcamentos
 CREATE POLICY vp_fin_orcamentos_update ON public.vp_orcamentos
   FOR UPDATE USING (vp_tem_permissao('financeiro','editar'))
   WITH CHECK (vp_tem_permissao('financeiro','editar'));
+
+-- Evita que uma repetição de requisição registre duas vezes a mesma conciliação com o Totem.
+ALTER TABLE public.vp_vinculos_vendas
+  ADD COLUMN IF NOT EXISTS chave_idempotencia text;
+CREATE UNIQUE INDEX IF NOT EXISTS vp_vinculos_vendas_chave_idempotencia_uidx
+  ON public.vp_vinculos_vendas(chave_idempotencia)
+  WHERE chave_idempotencia IS NOT NULL;
