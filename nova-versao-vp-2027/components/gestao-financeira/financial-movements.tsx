@@ -17,7 +17,8 @@ type Movement = {
 };
 type Data = { movements: Movement[]; accounts: Account[]; categories: Category[]; profiles: Profile[]; canCreate: boolean; canEdit: boolean };
 const money = (v: number | string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v || 0));
-const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";\nconst todayLocal = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
+const todayLocal = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const blank = () => ({ conta_id: "", data_movimento: todayLocal(), descricao_bancaria: "", finalidade: "", tipo: "despesa", valor: "", valor_bruto: "", taxas: "0", departamento: "VP", nota_fiscal_status: "nao_se_aplica", status_contabil: "nao_enviado", status: "confirmada", categoria_id: "", projeto_atividade: "", observacoes: "", responsavel_user_id: "" });
 
 export default function FinancialMovements() {
