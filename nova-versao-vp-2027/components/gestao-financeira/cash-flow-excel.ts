@@ -114,7 +114,7 @@ export async function downloadCashFlowExcel(d:D,start:string,end:string){
  // Totais e legibilidade para abas analíticas.
  for(const name of ["Resumo por Projeto","Resumo por Diretoria","Evolução Mensal","Análise por Banco"]){
   const ws=w.getWorksheet(name);if(!ws)continue;
-  ws.eachRow((row)=>{if(row.values.some(v=>typeof v==="string"&&String(v).toUpperCase().includes("TOTAL CONSOLIDADO"))){row.font={bold:true,color:{argb:"FF65364C"}};row.eachCell(cell=>{cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF8E8EF"}};cell.border={top:{style:"medium",color:{argb:"FFD9A2B7"}}};});}});
+  ws.eachRow((row)=>{let hasTotal=false;row.eachCell(cell=>{if(typeof cell.value==="string"&&cell.value.toUpperCase().includes("TOTAL CONSOLIDADO"))hasTotal=true;});if(hasTotal){row.font={bold:true,color:{argb:"FF65364C"}};row.eachCell(cell=>{cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF8E8EF"}};cell.border={top:{style:"medium",color:{argb:"FFD9A2B7"}}};});}});
  }
  function rowWidth(ws:ExcelJS.Worksheet,rn:number){let last=0;ws.getRow(rn).eachCell((cell,col)=>{if(cell.value!==null&&cell.value!==undefined)last=col;});return last;}
 
