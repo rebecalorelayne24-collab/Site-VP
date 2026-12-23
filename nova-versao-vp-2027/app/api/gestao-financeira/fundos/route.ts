@@ -97,9 +97,13 @@ export async function POST(request: NextRequest) {
       const codigo = clean(body.codigo).toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 32);
       const nome = clean(body.nome), tipo = clean(body.tipo);
       const meta = body.meta_valor === "" || body.meta_valor == null ? null : Number(body.meta_valor);
-      const pct = body.percentual_excedente === "" || body.percentual_excedente == null ? null : Number(body.percentual_excedente);\n    const obrigatoria = body.obrigatoria === true;\n      const obrigatoria = body.obrigatoria === true;
+      const pct = body.percentual_excedente === "" || body.percentual_excedente == null ? null : Number(body.percentual_excedente);
+    const obrigatoria = body.obrigatoria === true;
+      const obrigatoria = body.obrigatoria === true;
       if (!codigo || !nome || !allowedTypes.includes(tipo)) return NextResponse.json({ error: "Informe código, nome e tipo de fundo válidos." }, { status: 400 });
-      if (meta !== null && (!Number.isFinite(meta) || meta < 0)) return NextResponse.json({ error: "A meta deve ser um valor igual ou maior que zero." }, { status: 400 });\n      if (obrigatoria && meta === null) return NextResponse.json({ error: "Uma reserva obrigatória precisa ter uma meta definida." }, { status: 400 });\n      if (tipo === "desenvolvimento") { const existingDevelopment = await db(ctx, "/vp_fundos?select=id&tipo=eq.desenvolvimento&ativo=eq.true&limit=1"); if (Array.isArray(existingDevelopment) && existingDevelopment.length) return NextResponse.json({ error: "Já existe um Fundo de Desenvolvimento ativo. Edite o fundo existente." }, { status: 409 }); }
+      if (meta !== null && (!Number.isFinite(meta) || meta < 0)) return NextResponse.json({ error: "A meta deve ser um valor igual ou maior que zero." }, { status: 400 });
+      if (obrigatoria && meta === null) return NextResponse.json({ error: "Uma reserva obrigatória precisa ter uma meta definida." }, { status: 400 });
+      if (tipo === "desenvolvimento") { const existingDevelopment = await db(ctx, "/vp_fundos?select=id&tipo=eq.desenvolvimento&ativo=eq.true&limit=1"); if (Array.isArray(existingDevelopment) && existingDevelopment.length) return NextResponse.json({ error: "Já existe um Fundo de Desenvolvimento ativo. Edite o fundo existente." }, { status: 409 }); }
       if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) return NextResponse.json({ error: "O percentual deve estar entre 0 e 100%." }, { status: 400 });
       const rows = await db(ctx, "/vp_fundos", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ codigo, nome, tipo, meta_valor: meta, percentual_excedente: pct, obrigatoria, ativo: true }) });
       const fund = Array.isArray(rows) ? rows[0] : rows;
@@ -193,6 +197,7 @@ export async function PATCH(request: NextRequest) {
     const id = clean(body.id), nome = clean(body.nome);
     const meta = body.meta_valor === "" || body.meta_valor == null ? null : Number(body.meta_valor);
     const pct = body.percentual_excedente === "" || body.percentual_excedente == null ? null : Number(body.percentual_excedente);
+    const obrigatoria = body.obrigatoria === true;
     if (!id || !nome || (meta !== null && (!Number.isFinite(meta) || meta < 0)) || (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) || (obrigatoria && meta === null)) return NextResponse.json({ error: "Confira o nome, a meta e o percentual do fundo." }, { status: 400 });
     const rows = await db(ctx, "/vp_fundos?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ nome, meta_valor: meta, percentual_excedente: pct, obrigatoria, ativo: body.ativo !== false }) });
     const fund = Array.isArray(rows) ? rows[0] : null;
