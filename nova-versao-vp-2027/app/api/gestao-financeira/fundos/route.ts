@@ -128,8 +128,15 @@ export async function POST(request: NextRequest) {
       sourceMovementId = clean(body.movimentacao_id);
       const rows = sourceMovementId ? await db(ctx, "/vp_movimentacoes?select=id,conta_id,tipo,valor,status&id=eq." + encodeURIComponent(sourceMovementId) + "&limit=1") : [];
       const movement = Array.isArray(rows) ? rows[0] : null;
-      if (!movement || movement.status !== "confirmada" || movement.tipo !== "despesa" || movement.conta_id !== accountId || amount > Number(movement.valor) + 0.009 || amount > Number(fund?.saldo_atual || 0) + 0.009) {
-        return NextResponse.json({ error: "Para registrar uma utilização, vincule uma despesa confirmada da mesma conta, não ultrapasse seu valor e respeite o saldo registrado no fundo." }, { status: 409 });
+      const heldInSelectedAccount = (snapshot.allocations || []).reduce((sum: number, row: any) => {
+        if (row.fundo_id !== fundId) return sum;
+        if (row.natureza === "transferencia_real" && row.conta_destino_id === accountId) return sum + Number(row.valor);
+        if (row.natureza === "utilizacao" && row.conta_origem_id === accountId) return sum - Number(row.valor);
+        if (row.natureza !== "transferencia_real" && row.conta_origem_id === accountId) return sum + Number(row.natureza === "utilizacao" ? -row.valor : row.valor);
+        return sum;
+      }, 0);
+      if (!movement || movement.status !== "confirmada" || movement.tipo !== "despesa" || amount > Number(movement.valor) + 0.009 || amount > Number(fund?.saldo_atual || 0) + 0.009 || amount > heldInSelectedAccount + 0.009) {
+        return NextResponse.json({ error: "Para registrar uma utilização, vincule uma despesa confirmada, respeite o saldo do fundo e selecione uma conta onde esse fundo tenha valor reservado." }, { status: 409 });
       }
     } else if (nature === "transferencia_real") {
       sourceMovementId = clean(body.movimentacao_id); destinationMovementId = clean(body.movimentacao_destino_id);
