@@ -35,7 +35,7 @@ export async function GET(request:NextRequest){
    db(apiUrl,token,"/vp_contas_bancarias?select=id,nome,banco,saldo_inicial,data_saldo_inicial,ativa&order=nome.asc"),
    db(apiUrl,token,"/vp_categorias_financeiras?select=id,nome"),
    db(apiUrl,token,"/vp_movimentacoes?select=id,conta_id,data_movimento,finalidade,descricao_bancaria,tipo,valor,valor_bruto,taxas,departamento,nota_fiscal_status,status_contabil,categoria_id,projeto_atividade,status,status_identificacao,origem,referencia_origem,linha_extrato_id,vp_contas_bancarias(nome,banco),vp_categorias_financeiras(nome)&order=data_movimento.asc&limit=10000"),
-   db(apiUrl,token,"/vp_fundos?select=id,codigo,nome,tipo,meta_valor,percentual_excedente,ativo&order=codigo.asc"),
+   db(apiUrl,token,"/vp_fundos?select=id,codigo,nome,tipo,meta_valor,percentual_excedente,obrigatoria,ativo&order=codigo.asc"),
    db(apiUrl,token,"/vp_fundo_destinacoes?select=id,fundo_id,conta_origem_id,conta_destino_id,movimentacao_id,movimentacao_destino_id,valor,data_destinacao,natureza,justificativa,conta:vp_contas_bancarias(nome,banco),fundo:vp_fundos(nome)&data_destinacao=lte."+end+"&order=data_destinacao.asc&limit=10000"),
    db(apiUrl,token,"/vp_orcamentos?select=id,competencia,categoria_id,valor_previsto,justificativa&competencia=gte."+start.slice(0,7)+"-01&competencia=lte."+end.slice(0,7)+"-01&order=competencia.asc&limit=10000"),
    db(apiUrl,token,"/vp_linhas_extrato?select=id,data_movimento,descricao_original,valor,tipo,status,movimentacao_id,importacao_id,vp_importacoes_extrato(conta_id)&data_movimento=gte."+start+"&data_movimento=lte."+end+"&order=data_movimento.asc&limit=10000"),
