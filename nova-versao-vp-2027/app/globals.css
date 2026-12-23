@@ -751,3 +751,28 @@ a { color: inherit; text-decoration: none; }
 .statement-account-notice strong{font-size:11px;color:#684353}.statement-account-notice p{margin:4px 0 0;font-size:11px;line-height:1.55;color:#876f7a}.statement-account-notice a{color:#a34d6d;font-weight:800;text-decoration:underline;text-underline-offset:2px}
 @media(max-width:900px){.finance-dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-dashboard-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-dashboard-filters{grid-template-columns:1fr 1fr}.finance-dashboard-filters label:nth-child(3){grid-column:span 2}.finance-dashboard-filters button{grid-column:span 2}}
 @media(max-width:620px){.finance-dashboard{padding:15px;border-radius:17px}.finance-dashboard-grid{grid-template-columns:1fr}.finance-dashboard-wide{grid-column:auto}.finance-fund-overview{grid-template-columns:1fr}.finance-dashboard-heading p{max-width:260px}.finance-dashboard-mark{width:38px;height:38px}.finance-dashboard-filters{grid-template-columns:1fr 1fr}.finance-dashboard-kpis{gap:8px}.finance-kpi{padding:13px}.finance-kpi>strong{font-size:18px}.finance-dashboard-secondary>div{align-items:flex-start;flex-direction:column;gap:5px}}
+
+
+/* Acabamento consistente dos módulos financeiros */
+.finance-workspace .content{gap:20px}
+.finance-module-intro{padding:9px 2px 16px}
+.finance-module-intro .eyebrow{color:#ad5878;letter-spacing:.13em}
+.finance-module-intro h1{color:#482d39;font:800 clamp(27px,3.4vw,36px) 'Manrope',sans-serif;letter-spacing:-.045em}
+.finance-module-intro p{max-width:650px;color:#88747e;line-height:1.6}
+.finance-module-nav{gap:8px;padding:12px 0 14px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-bottom:1px solid #f0e4e9}
+.finance-module-nav a{border-color:#eee1e7;background:#fff;color:#705662;transition:all .18s ease}
+.finance-module-nav a:hover,.finance-module-nav a:focus-visible{transform:translateY(-1px);background:#fff1f6;border-color:#e8b9cb;color:#913d60;box-shadow:0 4px 12px rgba(145,61,96,.08)}
+.finance-section-anchor{scroll-margin-top:82px}
+.finance-section-anchor>section{margin-top:18px}
+.finance-panel{border-color:#eee3e8;border-radius:17px;box-shadow:0 5px 18px rgba(80,42,58,.035);transition:box-shadow .2s ease,border-color .2s ease}
+.finance-panel:hover{border-color:#e8d3dd;box-shadow:0 9px 25px rgba(80,42,58,.055)}
+.finance-panel-heading h2{font-size:18px;letter-spacing:-.02em}
+.finance-help{color:#8b7781;line-height:1.6}
+.statement-field select:focus,.statement-field input:focus,.finance-dashboard-filters input:focus,.finance-dashboard-filters select:focus{outline:3px solid rgba(191,105,139,.13);border-color:#c77b98}
+.finance-refresh,.finance-confirm-footer button,.finance-confirm-button{transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+.finance-refresh:hover,.finance-confirm-footer button:hover,.finance-confirm-button:hover{filter:brightness(.97);transform:translateY(-1px);box-shadow:0 5px 12px rgba(135,48,79,.15)}
+.statement-table tbody tr{transition:background .15s ease}
+.statement-table tbody tr:hover{background:#fff8fb}
+.statement-table th{letter-spacing:.035em}
+.finance-alert,.statement-warning{border-radius:12px}
+@media(max-width:760px){.finance-module-nav{top:0}.finance-module-intro{padding-top:3px}.finance-panel{padding:15px}}
