@@ -21,7 +21,8 @@ ALTER TABLE public.vp_movimentacoes
 
 ALTER TABLE public.vp_fundo_destinacoes
   ADD COLUMN IF NOT EXISTS conta_destino_id uuid REFERENCES public.vp_contas_bancarias(id),
-  ADD COLUMN IF NOT EXISTS movimentacao_destino_id uuid REFERENCES public.vp_movimentacoes(id);
+  ADD COLUMN IF NOT EXISTS movimentacao_destino_id uuid REFERENCES public.vp_movimentacoes(id),
+  ADD COLUMN IF NOT EXISTS chave_idempotencia text;
 
 ALTER TABLE public.vp_fundos DROP CONSTRAINT IF EXISTS vp_fundos_tipo_check;
 ALTER TABLE public.vp_fundos
@@ -41,3 +42,7 @@ CREATE INDEX IF NOT EXISTS vp_fundo_destinacoes_fundo_data_idx
 
 CREATE INDEX IF NOT EXISTS vp_orcamentos_competencia_idx
   ON public.vp_orcamentos(competencia);
+
+CREATE UNIQUE INDEX IF NOT EXISTS vp_fundo_destinacoes_chave_idempotencia_uidx
+  ON public.vp_fundo_destinacoes(chave_idempotencia)
+  WHERE chave_idempotencia IS NOT NULL;
