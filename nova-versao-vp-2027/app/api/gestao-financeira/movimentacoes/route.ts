@@ -120,7 +120,9 @@ export async function PATCH(request: NextRequest) {
         const gross = b.valor_bruto === "" || b.valor_bruto === null ? null : Number(b.valor_bruto);
         const fees = Number(b.taxas ?? current.taxas ?? 0);
         if ((gross !== null && (!Number.isFinite(gross) || gross < 0)) || !Number.isFinite(fees) || fees < 0) return NextResponse.json({ error: "Valor bruto e taxas devem ser não negativos." }, { status: 400 });
-        if (current.tipo === "receita" && gross !== null && Math.abs(gross - fees - Number(current.valor)) > 0.02) return NextResponse.json({ error: "Valor bruto menos taxas deve corresponder ao valor líquido da receita." }, { status: 400 });
+        const effectiveType = ["receita","despesa"].includes(b.tipo) ? b.tipo : current.tipo;
+        const effectiveValue = b.valor === undefined ? Number(current.valor) : Number(b.valor);
+        if (effectiveType === "receita" && gross !== null && Math.abs(gross - fees - effectiveValue) > 0.02) return NextResponse.json({ error: "Valor bruto menos taxas deve corresponder ao valor líquido da receita." }, { status: 400 });
         patch.valor_bruto = gross;
         patch.taxas = fees;
       }
