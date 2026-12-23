@@ -56,3 +56,14 @@ CREATE POLICY vp_fin_import_update ON public.vp_importacoes_extrato
   FOR UPDATE
   USING (vp_tem_permissao('financeiro','editar') OR vp_tem_permissao('financeiro','cadastrar'))
   WITH CHECK (vp_tem_permissao('financeiro','editar') OR vp_tem_permissao('financeiro','cadastrar'));
+
+-- Permite que qualquer pessoa autorizada pela VP atualize orçamentos,
+-- preservando a autoria original no campo criado_por.
+DROP POLICY IF EXISTS vp_fin_orcamentos_write ON public.vp_orcamentos;
+DROP POLICY IF EXISTS vp_fin_orcamentos_insert ON public.vp_orcamentos;
+DROP POLICY IF EXISTS vp_fin_orcamentos_update ON public.vp_orcamentos;
+CREATE POLICY vp_fin_orcamentos_insert ON public.vp_orcamentos
+  FOR INSERT WITH CHECK (vp_tem_permissao('financeiro','editar') AND criado_por = auth.uid());
+CREATE POLICY vp_fin_orcamentos_update ON public.vp_orcamentos
+  FOR UPDATE USING (vp_tem_permissao('financeiro','editar'))
+  WITH CHECK (vp_tem_permissao('financeiro','editar'));
