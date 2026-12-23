@@ -68,12 +68,12 @@ export default function FundsBudgetManager(){
 
  async function saveFund(e:React.FormEvent){
   e.preventDefault();setSaving(true);setError("");setMessage("");
-  try{const r=await fetch("/api/gestao-financeira/fundos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"createFund",...fundForm,meta_valor:fundForm.meta_valor===""?null:Number(fundForm.meta_valor),percentual_excedente:fundForm.percentual_excedente===""?null:Number(fundForm.percentual_excedente),obrigatoria:fundForm.obrigatoria})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível cadastrar o fundo.");setFundForm({codigo:"",nome:"",tipo:"reserva_evento",meta_valor:"",percentual_excedente:"",obrigatoria:false});setMessage("Fundo cadastrado.");await load();}
+  try{const r=await fetch("/api/gestao-financeira/fundos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"createFund",...fundForm,meta_valor:fundForm.meta_valor===""?null:Number(fundForm.meta_valor),percentual_excedente:fundForm.percentual_excedente===""?null:Number(fundForm.percentual_excedente),obrigatoria:fundForm.obrigatoria})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível cadastrar o fundo.");setFundForm({codigo:"",nome:"",tipo:"reserva_evento",meta_valor:"",percentual_excedente:"",obrigatoria:false});setMessage(b.auditWarning?"Fundo cadastrado, mas o histórico de auditoria não foi gravado. Avise a Vice-Presidência antes de repetir a operação.":"Fundo cadastrado.");await load();}
   catch(e){setError(e instanceof Error?e.message:"Erro ao cadastrar fundo.");}finally{setSaving(false);}
  }
  async function updateFund(e:React.FormEvent){
   e.preventDefault();if(!editingFund)return;setSaving(true);setError("");setMessage("");
-  try{const r=await fetch("/api/gestao-financeira/fundos",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:editingFund,...fundDraft,meta_valor:fundDraft.meta_valor===""?null:Number(fundDraft.meta_valor),percentual_excedente:fundDraft.percentual_excedente===""?null:Number(fundDraft.percentual_excedente),obrigatoria:fundDraft.obrigatoria})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível atualizar o fundo.");setEditingFund(null);setMessage("Configuração do fundo atualizada.");await load();}
+  try{const r=await fetch("/api/gestao-financeira/fundos",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:editingFund,...fundDraft,meta_valor:fundDraft.meta_valor===""?null:Number(fundDraft.meta_valor),percentual_excedente:fundDraft.percentual_excedente===""?null:Number(fundDraft.percentual_excedente),obrigatoria:fundDraft.obrigatoria})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível atualizar o fundo.");setEditingFund(null);setMessage(b.auditWarning?"Fundo atualizado, mas o histórico de auditoria não foi gravado.":"Configuração do fundo atualizada.");await load();}
   catch(e){setError(e instanceof Error?e.message:"Erro ao atualizar fundo.");}finally{setSaving(false);}
  }
  async function saveDestination(e:React.FormEvent){
@@ -86,7 +86,7 @@ export default function FundsBudgetManager(){
  }
  async function saveBudget(e:React.FormEvent){
   e.preventDefault();setSaving(true);setError("");setMessage("");
-  try{const r=await fetch("/api/gestao-financeira/orcamentos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...budgetForm,competencia:budgetForm.competencia+"-01",valor_previsto:Number(budgetForm.valor_previsto)})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível salvar o orçamento.");setMessage("Orçamento salvo para a competência selecionada.");await load();}
+  try{const r=await fetch("/api/gestao-financeira/orcamentos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...budgetForm,competencia:budgetForm.competencia+"-01",valor_previsto:Number(budgetForm.valor_previsto)})});const b=await r.json();if(!r.ok)throw new Error(b.error||"Não foi possível salvar o orçamento.");setMessage(b.auditWarning?"Orçamento salvo, mas o histórico de auditoria não foi gravado.":"Orçamento salvo para a competência selecionada.");await load();}
   catch(e){setError(e instanceof Error?e.message:"Erro ao salvar orçamento.");}finally{setSaving(false);}
  }
  async function saveCategory(e:React.FormEvent){
