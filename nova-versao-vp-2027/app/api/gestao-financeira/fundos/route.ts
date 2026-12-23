@@ -62,7 +62,7 @@ async function loadSnapshot(ctx: Ctx) {
     }
   }
   const fundsWithBalance = (funds || []).map((f: any) => ({ ...f, saldo_atual: round(fundBalances.get(f.id) || 0) }));
-  const totalCash = round(accountRows.filter((a: any) => a.ativa).reduce((sum: number, a: any) => sum + Number(a.saldo_atual), 0));
+  const totalCash = round(accountRows.reduce((sum: number, a: any) => sum + Number(a.saldo_atual), 0));
   const mandatoryTarget = round(fundsWithBalance.filter((f: any) => mandatory(f.tipo)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.meta_valor || 0)), 0));
   const mandatoryRecorded = round(fundsWithBalance.filter((f: any) => mandatory(f.tipo)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
   const optionalReserved = round(fundsWithBalance.filter((f: any) => !mandatory(f.tipo)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
@@ -128,8 +128,8 @@ export async function POST(request: NextRequest) {
       sourceMovementId = clean(body.movimentacao_id);
       const rows = sourceMovementId ? await db(ctx, "/vp_movimentacoes?select=id,conta_id,tipo,valor,status&id=eq." + encodeURIComponent(sourceMovementId) + "&limit=1") : [];
       const movement = Array.isArray(rows) ? rows[0] : null;
-      if (!movement || movement.status !== "confirmada" || movement.tipo !== "despesa" || movement.conta_id !== accountId || amount > Number(movement.valor) + 0.009) {
-        return NextResponse.json({ error: "Para registrar uma utilização, vincule uma despesa confirmada da mesma conta e não ultrapasse seu valor." }, { status: 409 });
+      if (!movement || movement.status !== "confirmada" || movement.tipo !== "despesa" || movement.conta_id !== accountId || amount > Number(movement.valor) + 0.009 || amount > Number(fund?.saldo_atual || 0) + 0.009) {
+        return NextResponse.json({ error: "Para registrar uma utilização, vincule uma despesa confirmada da mesma conta, não ultrapasse seu valor e respeite o saldo registrado no fundo." }, { status: 409 });
       }
     } else if (nature === "transferencia_real") {
       sourceMovementId = clean(body.movimentacao_id); destinationMovementId = clean(body.movimentacao_destino_id);
@@ -140,6 +140,11 @@ export async function POST(request: NextRequest) {
       if (!source || !destination || source.status !== "confirmada" || destination.status !== "confirmada" || source.tipo !== "despesa" || destination.tipo !== "receita" || source.conta_id !== accountId || destination.conta_id !== destinationAccountId || !destinationAccountId || destinationAccountId === accountId || Math.abs(Number(source.valor) - amount) > 0.009 || Math.abs(Number(destination.valor) - amount) > 0.009) {
         return NextResponse.json({ error: "Vincule a saída e a entrada confirmadas da transferência, em contas diferentes e com o mesmo valor informado." }, { status: 409 });
       }
+      const targetAccount = snapshot.accounts.find((a: any) => a.id === destinationAccountId && a.ativa);
+      if (!targetAccount || amount > Number(targetAccount.disponivel_para_destinacao || 0) + 0.009) return NextResponse.json({ error: "A conta de destino não possui saldo livre suficiente para receber a reserva." }, { status: 409 });
+      if (mandatory(fund.tipo) && amount > Number(snapshot.summary.lacunaReservasObrigatorias || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o necessário para completar as reservas obrigatórias." }, { status: 409 });
+      if (!mandatory(fund.tipo) && amount > Number(snapshot.summary.excedenteLivre || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o excedente livre após a preservação das reservas obrigatórias." }, { status: 409 });
+      if (fund.tipo === "desenvolvimento" && amount > Number(snapshot.summary.sugestaoDesenvolvimento || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa a destinação sugerida para o Fundo de Desenvolvimento." }, { status: 409 });
     } else {
       const available = Number(account.disponivel_para_destinacao || 0);
       if (amount > available + 0.009) return NextResponse.json({ error: "O valor ultrapassa o saldo ainda disponível nessa conta depois das reservas já vinculadas." }, { status: 409 });
