@@ -46,3 +46,10 @@ CREATE INDEX IF NOT EXISTS vp_orcamentos_competencia_idx
 CREATE UNIQUE INDEX IF NOT EXISTS vp_fundo_destinacoes_chave_idempotencia_uidx
   ON public.vp_fundo_destinacoes(chave_idempotencia)
   WHERE chave_idempotencia IS NOT NULL;
+
+-- A confirmação de extrato pode ser realizada por quem possui permissão de cadastro.
+DROP POLICY IF EXISTS vp_fin_import_update ON public.vp_importacoes_extrato;
+CREATE POLICY vp_fin_import_update ON public.vp_importacoes_extrato
+  FOR UPDATE
+  USING (vp_tem_permissao('financeiro','editar') OR vp_tem_permissao('financeiro','cadastrar'))
+  WITH CHECK (vp_tem_permissao('financeiro','editar') OR vp_tem_permissao('financeiro','cadastrar'));
