@@ -98,7 +98,6 @@ export async function POST(request: NextRequest) {
       const nome = clean(body.nome), tipo = clean(body.tipo);
       const meta = body.meta_valor === "" || body.meta_valor == null ? null : Number(body.meta_valor);
       const pct = body.percentual_excedente === "" || body.percentual_excedente == null ? null : Number(body.percentual_excedente);
-    const obrigatoria = body.obrigatoria === true;
       const obrigatoria = body.obrigatoria === true;
       if (!codigo || !nome || !allowedTypes.includes(tipo)) return NextResponse.json({ error: "Informe código, nome e tipo de fundo válidos." }, { status: 400 });
       if (meta !== null && (!Number.isFinite(meta) || meta < 0)) return NextResponse.json({ error: "A meta deve ser um valor igual ou maior que zero." }, { status: 400 });
