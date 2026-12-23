@@ -10,7 +10,8 @@ type Category = { id:string; nome:string; tipo:string; ativa:boolean; ordem:numb
 type Budget = { id:string; competencia:string; categoria_id:string; valor_previsto:number; justificativa:string|null };
 type Snapshot = { accounts:Account[]; funds:Fund[]; allocations:Allocation[]; movements:Movement[]; categories:Category[]; budgets:Budget[]; summary:{saldoBancarioConsolidado:number;reservaObrigatoriaAlvo:number;reservaObrigatoriaRegistrada:number;lacunaReservasObrigatorias:number;excedenteLivre:number;sugestaoDesenvolvimento:number;percentualDesenvolvimento:number|null} };
 const money=(v:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(v||0));
-const date=(v:string)=>v?new Date(v+"T12:00:00").toLocaleDateString("pt-BR"):"—";\nconst todayLocal=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date());
+const date=(v:string)=>v?new Date(v+"T12:00:00").toLocaleDateString("pt-BR"):"—";
+const todayLocal=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date());
 const types=[{value:"reserva_seguranca",label:"Reserva de Segurança"},{value:"reserva_gestao_seguinte",label:"Reserva da Gestão Seguinte"},{value:"desenvolvimento",label:"Fundo de Desenvolvimento"},{value:"reserva_evento",label:"Reserva de Evento"},{value:"outro",label:"Outro fundo"}];
 const natures=[{value:"destinacao_contabil",label:"Destinação contábil"},{value:"recomposicao",label:"Recomposição de reserva"},{value:"utilizacao",label:"Utilização de reserva"},{value:"transferencia_real",label:"Transferência real entre contas"}];
 const natureLabel=(v:string)=>natures.find(x=>x.value===v)?.label||v;
@@ -56,7 +57,8 @@ export default function FundsBudgetManager(){
  const activeAccounts=(data?.accounts||[]).filter(a=>a.ativa);
  const selectedFund=activeFunds.find(f=>f.id===destForm.fundo_id);
  const sourceAccount=activeAccounts.find(a=>a.id===destForm.conta_origem_id);
- const expenseMovements=(data?.movements||[]).filter(m=>m.tipo==="despesa");\n const transferExpenseMovements=expenseMovements.filter(m=>m.conta_id===destForm.conta_origem_id);
+ const expenseMovements=(data?.movements||[]).filter(m=>m.tipo==="despesa");
+ const transferExpenseMovements=expenseMovements.filter(m=>m.conta_id===destForm.conta_origem_id);
  const incomeMovements=(data?.movements||[]).filter(m=>m.tipo==="receita"&&m.conta_id===destForm.conta_destino_id);
  const selectedExpense=expenseMovements.find(m=>m.id===destForm.movimentacao_id);
  const selectedIncome=incomeMovements.find(m=>m.id===destForm.movimentacao_destino_id);
