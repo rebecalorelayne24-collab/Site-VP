@@ -142,23 +142,18 @@ export async function POST(request: NextRequest) {
       const sales = await getTotemSales();
       const sale = sales.find((item: any) => item.id === sourceId);
       if (!sale || Math.round(Number(sale.valor) * 100) !== Math.round(Number(movement.valor) * 100) || Math.abs(day(String(sale.created_at).slice(0,10)) - day(movement.data_movimento)) > 2) return NextResponse.json({ error: "A venda do Totem não corresponde à movimentação selecionada." }, { status: 409 });
-      const links = await db(ctx, "/vp_vinculos_vendas?select=id,movimentacao_id,valor_conciliado&registro_origem_id=eq." + encodeURIComponent(sourceId) + "&status=neq.desfeito");
-      const linked = Array.isArray(links) ? links : [];
-      const alreadyLinked = linked.reduce((sum: number, item: any) => sum + Number(item.valor_conciliado || 0), 0);
-      if (alreadyLinked + 0.009 >= Number(sale.valor)) return NextResponse.json({ error: "Esta venda já está totalmente conciliada." }, { status: 409 });
-      if (linked.some((item: any) => item.movimentacao_id === movement.id)) return NextResponse.json({ error: "Esta movimentação já está vinculada a essa venda." }, { status: 409 });
-      await db(ctx, "/vp_vinculos_vendas", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
-        movimentacao_id: movement.id, sistema_origem: "app_vendas", tabela_origem: "vendas", registro_origem_id: sale.id,
-        valor_venda: Number(sale.valor), valor_conciliado: Number(movement.valor), data_venda: sale.created_at,
-        descricao_venda: sale.descricao || "", categoria_venda: sale.categoria || "Outro",
-        detalhes_venda: { forma_pagamento: sale.forma_pagamento, membro: sale.membro, cliente_nome: sale.cliente_nome, device_name: sale.device_name, produtos: sale.payload },
-        status: "conciliado", vinculado_por: ctx.session.user.id
-      }) });
-      await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
-        entidade: "vp_movimentacoes", entidade_id: movement.id, acao: "movimentacao_existente_vinculada_venda_totem",
-        ator_user_id: ctx.session.user.id, detalhes: { source_id: sale.id, valor: Number(movement.valor), sem_criar_nova_movimentacao: true }
-      }) });
-      return NextResponse.json({ ok: true, movementId: movement.id, message: "Venda do Totem vinculada à movimentação existente. Nenhum lançamento financeiro novo foi criado." });
+      const link = await db(ctx, "/rpc/vp_conciliar_venda", {
+        method: "POST",
+        body: JSON.stringify({
+          p_movimentacao_id: movement.id, p_venda_id: sale.id,
+          p_valor: Number(movement.valor), p_valor_venda: Number(sale.valor),
+          p_data_venda: sale.created_at, p_descricao_venda: sale.descricao || "",
+          p_categoria_venda: sale.categoria || "Outro",
+          p_detalhes_venda: { forma_pagamento: sale.forma_pagamento, membro: sale.membro, cliente_nome: sale.cliente_nome, device_name: sale.device_name, produtos: sale.payload },
+          p_chave_idempotencia: "direct:" + movement.id + ":" + sale.id,
+        }),
+      });
+      return NextResponse.json({ ok: true, movementId: movement.id, link, message: "Venda do Totem vinculada à movimentação existente. Nenhum lançamento financeiro novo foi criado." });
     }
     if (!lineId) return NextResponse.json({ error: "Selecione a linha do extrato." }, { status: 400 });
     if (sourceType === "manual") {
@@ -173,7 +168,7 @@ export async function POST(request: NextRequest) {
     if (!sourceId || !["venda", "reembolso"].includes(sourceType)) return NextResponse.json({ error: "Origem de conciliação inválida." }, { status: 400 });
     const lines = await db(ctx, "/vp_linhas_extrato?select=id,importacao_id,data_movimento,descricao_original,valor,tipo,finalidade,categoria_id,projeto_atividade,status,movimentacao_id&id=eq." + encodeURIComponent(lineId) + "&limit=1");
     const line = Array.isArray(lines) ? lines[0] : null;
-    if (!line || line.status !== "pendente") return NextResponse.json({ error: "Esta linha do extrato não está mais pendente." }, { status: 409 });
+    if (!line) return NextResponse.json({ error: "Linha do extrato não encontrada." }, { status: 404 });
     const imports = await db(ctx, "/vp_importacoes_extrato?select=id,conta_id&id=eq." + encodeURIComponent(line.importacao_id) + "&limit=1");
     const imported = Array.isArray(imports) ? imports[0] : null;
     if (!imported?.conta_id) return NextResponse.json({ error: "A importação não está associada a uma conta bancária." }, { status: 409 });
@@ -186,8 +181,6 @@ export async function POST(request: NextRequest) {
         || !source.data_pagamento || Math.abs(day(String(source.data_pagamento).slice(0,10)) - day(line.data_movimento)) > 2) {
         return NextResponse.json({ error: "O reembolso não corresponde mais a esta linha do extrato." }, { status: 409 });
       }
-      const existing = await db(ctx, "/vp_movimentacoes?select=id&referencia_origem=eq." + encodeURIComponent(sourceId) + "&origem=eq.reembolso&limit=1");
-      if (Array.isArray(existing) && existing.length) return NextResponse.json({ error: "Este reembolso já está vinculado a uma movimentação financeira." }, { status: 409 });
     } else {
       const sales = await getTotemSales();
       source = sales.find((item: any) => item.id === sourceId);
@@ -195,45 +188,24 @@ export async function POST(request: NextRequest) {
         || Math.abs(day(String(source.created_at).slice(0,10)) - day(line.data_movimento)) > 2) {
         return NextResponse.json({ error: "A venda do Totem não corresponde mais a esta linha do extrato." }, { status: 409 });
       }
-      const links = await db(ctx, "/vp_vinculos_vendas?select=id,valor_conciliado&registro_origem_id=eq." + encodeURIComponent(sourceId) + "&status=neq.desfeito");
-      const alreadyLinked = (Array.isArray(links) ? links : []).reduce((sum: number, item: any) => sum + Number(item.valor_conciliado || 0), 0);
-      if (alreadyLinked + 0.009 >= Number(source.valor)) return NextResponse.json({ error: "Esta venda já está totalmente conciliada." }, { status: 409 });
     }
-    const movementRows = await db(ctx, "/vp_movimentacoes", {
-      method: "POST", headers: { Prefer: "return=representation" },
+    const result = await db(ctx, "/rpc/vp_link_statement_line_to_source", {
+      method: "POST",
       body: JSON.stringify({
-        conta_id: imported.conta_id, importacao_id: line.importacao_id, linha_extrato_id: line.id,
-        data_movimento: line.data_movimento, descricao_bancaria: line.descricao_original,
-        finalidade: sourceType === "reembolso" ? "Pagamento de reembolso #" + source.codigo + " · " + source.membro_nome : "Recebimento de venda do Totem · " + (source.descricao || source.categoria || "Venda"),
-        tipo: line.tipo, valor: line.valor, categoria_id: line.categoria_id || null,
-        projeto_atividade: line.projeto_atividade || null, status_identificacao: "identificada",
-        status: "confirmada", origem: sourceType === "reembolso" ? "reembolso" : "venda_app",
-        referencia_origem: sourceId, registrado_por: ctx.session.user.id, confirmado_por: ctx.session.user.id, confirmado_em: new Date().toISOString(),
+        p_line_id: line.id,
+        p_source_type: sourceType,
+        p_source_id: sourceId,
+        p_source_value: sourceType === "venda" ? Number(source.valor) : null,
+        p_source_date: sourceType === "venda" ? String(source.created_at).slice(0,10) : null,
+        p_source_description: sourceType === "venda" ? source.descricao || "" : null,
+        p_source_category: sourceType === "venda" ? source.categoria || "Outro" : null,
+        p_source_details: sourceType === "venda" ? { forma_pagamento: source.forma_pagamento, membro: source.membro, cliente_nome: source.cliente_nome, device_name: source.device_name, produtos: source.payload } : {},
       }),
     });
-    const movement = Array.isArray(movementRows) ? movementRows[0] : null;
-    if (!movement?.id) throw new Error("Não foi possível criar a movimentação vinculada.");
-    if (sourceType === "venda") {
-      await db(ctx, "/vp_vinculos_vendas", {
-        method: "POST", headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          movimentacao_id: movement.id, sistema_origem: "app_vendas", tabela_origem: "vendas",
-          registro_origem_id: source.id, valor_venda: Number(source.valor), valor_conciliado: Number(line.valor),
-          data_venda: source.created_at, descricao_venda: source.descricao || "", categoria_venda: source.categoria || "Outro",
-          detalhes_venda: { forma_pagamento: source.forma_pagamento, membro: source.membro, cliente_nome: source.cliente_nome, device_name: source.device_name, produtos: source.payload },
-          status: "conciliado", vinculado_por: ctx.session.user.id,
-        }),
-      });
-    }
-    await db(ctx, "/vp_linhas_extrato?id=eq." + encodeURIComponent(line.id), {
-      method: "PATCH", headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ status: "vinculada", movimentacao_id: movement.id }),
-    });
-    await db(ctx, "/vp_financeiro_historico", {
-      method: "POST", headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ entidade: "vp_movimentacoes", entidade_id: movement.id, acao: sourceType === "venda" ? "venda_totem_conciliada_extrato" : "reembolso_conciliado_extrato", ator_user_id: ctx.session.user.id, detalhes: { line_id: line.id, source_id: sourceId, valor: Number(line.valor) } }),
-    });
-    return NextResponse.json({ ok: true, movementId: movement.id, message: sourceType === "venda" ? "Venda do Totem vinculada ao extrato." : "Reembolso pago vinculado ao extrato." });
+    if (!result) throw new Error("O banco não confirmou a conciliação.");
+    const movementIdCreated = typeof result === "string" ? result : result.id || result.movement_id;
+    if (!movementIdCreated) throw new Error("O banco não retornou a movimentação conciliada.");
+    return NextResponse.json({ ok: true, movementId: movementIdCreated, message: sourceType === "venda" ? "Venda do Totem vinculada ao extrato." : "Reembolso pago vinculado ao extrato." });
   } catch (e) {
     console.error("[financeiro][conciliacao] Falha ao vincular:", e);
     return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível confirmar a conciliação." }, { status: 409 });
