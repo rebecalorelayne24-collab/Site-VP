@@ -24,7 +24,7 @@ ALTER TABLE public.vp_fundo_destinacoes
   ADD COLUMN IF NOT EXISTS movimentacao_destino_id uuid REFERENCES public.vp_movimentacoes(id),
   ADD COLUMN IF NOT EXISTS chave_idempotencia text;
 
-ALTER TABLE public.vp_fundos DROP CONSTRAINT IF EXISTS vp_fundos_tipo_check;
+ALTER TABLE public.vp_fundos ADD COLUMN IF NOT EXISTS obrigatoria boolean NOT NULL DEFAULT false;\nUPDATE public.vp_fundos SET obrigatoria = true WHERE tipo IN ('reserva_seguranca','reserva_gestao_seguinte');\n\nALTER TABLE public.vp_fundos DROP CONSTRAINT IF EXISTS vp_fundos_tipo_check;
 ALTER TABLE public.vp_fundos
   ADD CONSTRAINT vp_fundos_tipo_check CHECK (
     tipo IN ('reserva_seguranca','reserva_gestao_seguinte','desenvolvimento','reserva_evento','outro')
