@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
     let destinationAccountId: string | null = null, sourceMovementId: string | null = null, destinationMovementId: string | null = null;
     if (nature === "utilizacao") {
       sourceMovementId = clean(body.movimentacao_id);
-      const rows = sourceMovementId ? await db(ctx, "/vp_movimentacoes?select=id,conta_id,tipo,valor,status&id=eq." + encodeURIComponent(sourceMovementId) + "&limit=1") : [];
+      const rows = sourceMovementId ? await db(ctx, "/vp_movimentacoes?select=id,conta_id,tipo,valor,status,data_movimento&id=eq." + encodeURIComponent(sourceMovementId) + "&limit=1") : [];
       const movement = Array.isArray(rows) ? rows[0] : null;
       const heldInSelectedAccount = (snapshot.allocations || []).reduce((sum: number, row: any) => {
         if (row.fundo_id !== fundId) return sum;
@@ -145,11 +145,11 @@ export async function POST(request: NextRequest) {
       }
     } else if (nature === "transferencia_real") {
       sourceMovementId = clean(body.movimentacao_id); destinationMovementId = clean(body.movimentacao_destino_id);
-      const destinationRows = await db(ctx, "/vp_movimentacoes?select=id,conta_id,tipo,valor,status&id=eq." + encodeURIComponent(destinationMovementId) + "&limit=1");
+      const destinationRows = await db(ctx, "/vp_movimentacoes?select=id,conta_id,tipo,valor,status,data_movimento&id=eq." + encodeURIComponent(destinationMovementId) + "&limit=1");
       const sourceRows = await db(ctx, "/vp_movimentacoes?select=id,conta_id,tipo,valor,status&id=eq." + encodeURIComponent(sourceMovementId) + "&limit=1");
       const source = Array.isArray(sourceRows) ? sourceRows[0] : null, destination = Array.isArray(destinationRows) ? destinationRows[0] : null;
       destinationAccountId = clean(body.conta_destino_id) || null;
-      if (!source || !destination || source.status !== "confirmada" || destination.status !== "confirmada" || source.tipo !== "despesa" || destination.tipo !== "receita" || source.conta_id !== accountId || destination.conta_id !== destinationAccountId || !destinationAccountId || destinationAccountId === accountId || Math.abs(Number(source.valor) - amount) > 0.009 || Math.abs(Number(destination.valor) - amount) > 0.009) {
+      if (!source || !destination || source.status !== "confirmada" || destination.status !== "confirmada" || source.tipo !== "despesa" || destination.tipo !== "receita" || source.conta_id !== accountId || destination.conta_id !== destinationAccountId || !destinationAccountId || destinationAccountId === accountId || Math.abs(Number(source.valor) - amount) > 0.009 || Math.abs(Number(destination.valor) - amount) > 0.009 || Math.abs(new Date(source.data_movimento+"T12:00:00").getTime() - new Date(destination.data_movimento+"T12:00:00").getTime()) > 86400000) {
         return NextResponse.json({ error: "Vincule a saída e a entrada confirmadas da transferência, em contas diferentes e com o mesmo valor informado." }, { status: 409 });
       }
       const targetAccount = snapshot.accounts.find((a: any) => a.id === destinationAccountId && a.ativa);
