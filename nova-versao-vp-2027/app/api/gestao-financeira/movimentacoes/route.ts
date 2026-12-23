@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Sem permissão para visualizar movimentações." }, { status: 403 });
   try {
     const q = request.nextUrl.searchParams;
-    const filters = ["select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,categoria_id,projeto_atividade,observacoes,status_identificacao,status,origem,incluir_conciliacao_totem,registrado_por,confirmado_por,confirmado_em,responsavel_user_id,criado_em,atualizado_em,vp_contas_bancarias(nome,banco),vp_categorias_financeiras(nome)"];
+    const filters = ["select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,valor_bruto,taxas,departamento,nota_fiscal_status,status_contabil,categoria_id,projeto_atividade,observacoes,status_identificacao,status,origem,incluir_conciliacao_totem,registrado_por,confirmado_por,confirmado_em,responsavel_user_id,criado_em,atualizado_em,vp_contas_bancarias(nome,banco),vp_categorias_financeiras(nome)"];
     if (q.get("inicio")) filters.push("data_movimento=gte." + encodeURIComponent(q.get("inicio")!));
     if (q.get("fim")) filters.push("data_movimento=lte." + encodeURIComponent(q.get("fim")!));
     if (q.get("conta")) filters.push("conta_id=eq." + encodeURIComponent(q.get("conta")!));
@@ -57,7 +57,13 @@ export async function POST(request: NextRequest) {
     const accountId = clean(b.conta_id), date = clean(b.data_movimento), purpose = clean(b.finalidade);
     const type = b.tipo === "despesa" ? "despesa" : b.tipo === "receita" ? "receita" : "";
     const value = Number(b.valor);
-    if (!accountId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !type || !Number.isFinite(value) || value <= 0 || !purpose) return NextResponse.json({ error: "Informe conta, data, tipo, valor positivo e finalidade." }, { status: 400 });
+    const gross = b.valor_bruto === "" || b.valor_bruto == null ? null : Number(b.valor_bruto);
+    const fees = Number(b.taxas || 0);
+    const invoiceStatus = ["emitida","aguardando_emissao","nao_se_aplica"].includes(b.nota_fiscal_status) ? b.nota_fiscal_status : "nao_se_aplica";
+    const accountingStatus = ["nao_enviado","enviado"].includes(b.status_contabil) ? b.status_contabil : "nao_enviado";
+    if (!accountId || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !type || !Number.isFinite(value) || value <= 0 || !purpose) return NextResponse.json({ error: "Informe conta, data, tipo, valor positivo e finalidade." }, { status: 400 });
+    if ((gross !== null && (!Number.isFinite(gross) || gross < 0)) || !Number.isFinite(fees) || fees < 0) return NextResponse.json({ error: "Valor bruto e taxas devem ser valores válidos e não negativos." }, { status: 400 });
+    if (type === "receita" && gross !== null && Math.abs(gross - fees - value) > 0.02) return NextResponse.json({ error: "Para receitas, valor bruto menos taxas deve corresponder ao valor líquido recebido na conta." }, { status: 400 });
     const accounts = await db(ctx, "/vp_contas_bancarias?select=id,ativa&id=eq." + encodeURIComponent(accountId) + "&limit=1");
     if (!accounts?.[0]?.ativa) return NextResponse.json({ error: "Selecione uma conta ativa." }, { status: 400 });
     const categoryId = clean(b.categoria_id) || null;
@@ -68,8 +74,10 @@ export async function POST(request: NextRequest) {
     const now = new Date().toISOString();
     const rows = await db(ctx, "/vp_movimentacoes", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({
       conta_id: accountId, data_movimento: date, descricao_bancaria: clean(b.descricao_bancaria) || null,
-      finalidade: purpose, tipo: type, valor: Math.round(value * 100) / 100, categoria_id: categoryId,
-      projeto_atividade: clean(b.projeto_atividade) || null, observacoes: clean(b.observacoes) || null,
+      finalidade: purpose, tipo: type, valor: Math.round(value * 100) / 100,
+      valor_bruto: gross === null ? null : Math.round(gross * 100) / 100, taxas: Math.round(fees * 100) / 100,
+      departamento: clean(b.departamento) || null, nota_fiscal_status: invoiceStatus, status_contabil: accountingStatus,
+      categoria_id: categoryId, projeto_atividade: clean(b.projeto_atividade) || null, observacoes: clean(b.observacoes) || null,
       responsavel_user_id: clean(b.responsavel_user_id) || ctx.session.user.id,
       status_identificacao: "identificada", status: "confirmada", origem: "manual",
       registrado_por: ctx.session.user.id, confirmado_por: ctx.session.user.id, confirmado_em: now,
@@ -104,6 +112,17 @@ export async function PATCH(request: NextRequest) {
       patch.categoria_id = clean(b.categoria_id) || null;
       patch.projeto_atividade = clean(b.projeto_atividade) || null;
       patch.observacoes = clean(b.observacoes) || null;
+      patch.departamento = clean(b.departamento) || null;
+      patch.nota_fiscal_status = ["emitida","aguardando_emissao","nao_se_aplica"].includes(b.nota_fiscal_status) ? b.nota_fiscal_status : current.nota_fiscal_status || "nao_se_aplica";
+      patch.status_contabil = ["nao_enviado","enviado"].includes(b.status_contabil) ? b.status_contabil : current.status_contabil || "nao_enviado";
+      if (b.valor_bruto !== undefined) {
+        const gross = b.valor_bruto === "" || b.valor_bruto === null ? null : Number(b.valor_bruto);
+        const fees = Number(b.taxas ?? current.taxas ?? 0);
+        if ((gross !== null && (!Number.isFinite(gross) || gross < 0)) || !Number.isFinite(fees) || fees < 0) return NextResponse.json({ error: "Valor bruto e taxas devem ser não negativos." }, { status: 400 });
+        if (current.tipo === "receita" && gross !== null && Math.abs(gross - fees - Number(current.valor)) > 0.02) return NextResponse.json({ error: "Valor bruto menos taxas deve corresponder ao valor líquido da receita." }, { status: 400 });
+        patch.valor_bruto = gross;
+        patch.taxas = fees;
+      }
       patch.responsavel_user_id = clean(b.responsavel_user_id) || null;
       if (typeof b.incluir_conciliacao_totem === "boolean") patch.incluir_conciliacao_totem = b.incluir_conciliacao_totem;
       if (current.origem === "manual") {
