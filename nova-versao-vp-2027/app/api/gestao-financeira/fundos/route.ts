@@ -107,8 +107,10 @@ export async function POST(request: NextRequest) {
       if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) return NextResponse.json({ error: "O percentual deve estar entre 0 e 100%." }, { status: 400 });
       const rows = await db(ctx, "/vp_fundos", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ codigo, nome, tipo, meta_valor: meta, percentual_excedente: pct, obrigatoria, ativo: true }) });
       const fund = Array.isArray(rows) ? rows[0] : rows;
-      await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_fundos", entidade_id: fund.id, acao: "fundo_cadastrado", ator_user_id: ctx.session.user.id, detalhes: { codigo, nome, tipo, meta_valor: meta, percentual_excedente: pct, obrigatoria } }) });
-      return NextResponse.json({ fund });
+      let auditWarning = false;
+      try { await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_fundos", entidade_id: fund.id, acao: "fundo_cadastrado", ator_user_id: ctx.session.user.id, detalhes: { codigo, nome, tipo, meta_valor: meta, percentual_excedente: pct, obrigatoria } }) }); }
+      catch (auditError) { auditWarning = true; console.error("[financeiro][fundos] Histórico de cadastro não foi registrado:", auditError); }
+      return NextResponse.json({ fund, auditWarning });
     }
     if (action !== "destination") return NextResponse.json({ error: "Ação financeira não reconhecida." }, { status: 400 });
 
@@ -208,7 +210,9 @@ export async function PATCH(request: NextRequest) {
     const rows = await db(ctx, "/vp_fundos?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ nome, meta_valor: meta, percentual_excedente: pct, obrigatoria, ativo: body.ativo !== false }) });
     const fund = Array.isArray(rows) ? rows[0] : null;
     if (!fund) return NextResponse.json({ error: "Fundo não encontrado." }, { status: 404 });
-    await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_fundos", entidade_id: id, acao: "fundo_atualizado", ator_user_id: ctx.session.user.id, detalhes: { nome, meta_valor: meta, percentual_excedente: pct, obrigatoria, ativo: fund.ativo } }) });
-    return NextResponse.json({ fund });
+    let auditWarning = false;
+    try { await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_fundos", entidade_id: id, acao: "fundo_atualizado", ator_user_id: ctx.session.user.id, detalhes: { nome, meta_valor: meta, percentual_excedente: pct, obrigatoria, ativo: fund.ativo } }) }); }
+    catch (auditError) { auditWarning = true; console.error("[financeiro][fundos] Histórico de atualização não foi registrado:", auditError); }
+    return NextResponse.json({ fund, auditWarning });
   } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível atualizar o fundo." }, { status: 422 }); }
 }
