@@ -17,8 +17,8 @@ type Movement = {
 };
 type Data = { movements: Movement[]; accounts: Account[]; categories: Category[]; profiles: Profile[]; canCreate: boolean; canEdit: boolean };
 const money = (v: number | string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v || 0));
-const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
-const blank = () => ({ conta_id: "", data_movimento: new Date().toISOString().slice(0,10), descricao_bancaria: "", finalidade: "", tipo: "despesa", valor: "", valor_bruto: "", taxas: "0", departamento: "VP", nota_fiscal_status: "nao_se_aplica", status_contabil: "nao_enviado", status: "confirmada", categoria_id: "", projeto_atividade: "", observacoes: "", responsavel_user_id: "" });
+const date = (v: string) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";\nconst todayLocal = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const blank = () => ({ conta_id: "", data_movimento: todayLocal(), descricao_bancaria: "", finalidade: "", tipo: "despesa", valor: "", valor_bruto: "", taxas: "0", departamento: "VP", nota_fiscal_status: "nao_se_aplica", status_contabil: "nao_enviado", status: "confirmada", categoria_id: "", projeto_atividade: "", observacoes: "", responsavel_user_id: "" });
 
 export default function FinancialMovements() {
   const [data, setData] = useState<Data | null>(null);
@@ -128,7 +128,7 @@ export default function FinancialMovements() {
       <label className="statement-field">Até<input type="date" value={filters.fim} onChange={e=>setFilters({...filters,fim:e.target.value})}/></label>
       <label className="statement-field">Conta<select value={filters.conta} onChange={e=>setFilters({...filters,conta:e.target.value})}><option value="">Todas as contas</option>{data?.accounts.map(a=><option key={a.id} value={a.id}>{a.nome}</option>)}</select></label>
       <label className="statement-field">Tipo<select value={filters.tipo} onChange={e=>setFilters({...filters,tipo:e.target.value})}><option value="">Entradas e saídas</option><option value="receita">Entradas</option><option value="despesa">Saídas</option></select></label>
-      <label className="statement-field">Situação<select value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="">Todas</option><option value="confirmada">Confirmadas</option><option value="rascunho">Rascunhos</option><option value="estornada">Estornadas</option></select></label>
+      <label className="statement-field">Situação<select value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="">Todas</option><option value="confirmada">Confirmadas</option><option value="rascunho">Pendentes / previstos</option><option value="estornada">Estornadas</option></select></label>
     </div>
     {loading ? <div className="finance-empty">Carregando movimentações…</div> : !data?.movements.length ? <div className="finance-empty">Nenhuma movimentação encontrada para os filtros selecionados.</div> : <div className="statement-table-wrap"><table className="statement-table movement-table"><thead><tr><th>Data</th><th>Conta</th><th>Finalidade / descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th><th>Responsável</th><th>Status</th><th>Ações</th></tr></thead><tbody>{data.movements.map(item=><tr key={item.id}>
       <td>{date(item.data_movimento)}</td><td>{item.vp_contas_bancarias?.nome || data.accounts.find(a=>a.id===item.conta_id)?.nome || "Conta"}</td>
