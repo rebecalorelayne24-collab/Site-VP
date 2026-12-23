@@ -64,7 +64,7 @@ async function loadSnapshot(ctx: Ctx) {
   const fundsWithBalance = (funds || []).map((f: any) => ({ ...f, saldo_atual: round(fundBalances.get(f.id) || 0) }));
   const totalCash = round(accountRows.reduce((sum: number, a: any) => sum + Number(a.saldo_atual), 0));
   const mandatoryTarget = round(fundsWithBalance.filter((f: any) => mandatory(f)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.meta_valor || 0)), 0));
-  const mandatoryRecorded = round(fundsWithBalance.filter((f: any) => mandatory(f.tipo)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
+  const mandatoryRecorded = round(fundsWithBalance.filter((f: any) => mandatory(f)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
   const optionalReserved = round(fundsWithBalance.filter((f: any) => !mandatory(f)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
   const availableForAllocation = round(Math.max(0, totalCash - mandatoryTarget - optionalReserved));
   const development = fundsWithBalance.find((f: any) => f.tipo === "desenvolvimento");
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
       }
       const targetAccount = snapshot.accounts.find((a: any) => a.id === destinationAccountId && a.ativa);
       if (!targetAccount || amount > Number(targetAccount.disponivel_para_destinacao || 0) + 0.009) return NextResponse.json({ error: "A conta de destino não possui saldo livre suficiente para receber a reserva." }, { status: 409 });
-      if (mandatory(fund.tipo) && amount > Number(snapshot.summary.lacunaReservasObrigatorias || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o necessário para completar as reservas obrigatórias." }, { status: 409 });
+      if (mandatory(fund) && amount > Number(snapshot.summary.lacunaReservasObrigatorias || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o necessário para completar as reservas obrigatórias." }, { status: 409 });
       if (!mandatory(fund) && amount > Number(snapshot.summary.excedenteLivre || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o excedente livre após a preservação das reservas obrigatórias." }, { status: 409 });
       if (fund.tipo === "desenvolvimento" && amount > Number(snapshot.summary.sugestaoDesenvolvimento || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa a destinação sugerida para o Fundo de Desenvolvimento." }, { status: 409 });
     } else {
