@@ -197,6 +197,7 @@ export async function POST(request: NextRequest) {
     const extraFolders = tree.filter((node) => node.id && node.id !== currentFolderId && node.arquivos.length > 0);
     const duplicateReads: Array<{ path: string; documents: ReadDocument[] }> = [];
     let duplicateFoldersAttempted = 0;
+    let duplicateFoldersRead = 0;
     for (let i = 0; i < extraFolders.length && Date.now() < duplicateReadDeadline; i += 3) {
       const batch = extraFolders.slice(i, i + 3);
       const results = await Promise.all(batch.map(async (node) => {
@@ -205,13 +206,14 @@ export async function POST(request: NextRequest) {
           const result = await driveRequest({ action: "readFolderContents", folderId: node.id, maxFiles: 8 }, remaining) as {
             documents?: ReadDocument[];
           };
-          return { path: node.caminho, documents: Array.isArray(result.documents) ? result.documents : [] };
+          return { path: node.caminho, documents: Array.isArray(result.documents) ? result.documents : [], ok: true };
         } catch (readError) {
           console.warn("[flamingo-assist] Duplicate candidate folder read skipped:", node.caminho, readError instanceof Error ? readError.message : "timeout");
-          return { path: node.caminho, documents: [] };
+          return { path: node.caminho, documents: [], ok: false };
         }
       }));
       duplicateFoldersAttempted += batch.length;
+      duplicateFoldersRead += results.filter((item) => item.ok).length;
       duplicateReads.push(...results);
     }
 
@@ -257,7 +259,7 @@ export async function POST(request: NextRequest) {
       const doc = candidate.doc;
       documentNames.push(doc.name + " (" + candidate.path + ")");
       if (doc.text) {
-        documentParts.push({ text: "\n\n[INÍCIO DO DOCUMENTO DO DRIVE: " + doc.name + "]\\nPasta: " + candidate.path + "\n" + doc.text.slice(0, 12000) + "\n[FIM DO DOCUMENTO: " + doc.name + "]" });
+        documentParts.push({ text: "\n\n[INÍCIO DO DOCUMENTO DO DRIVE: " + doc.name + "]\nPasta: " + candidate.path + "\n" + doc.text.slice(0, 12000) + "\n[FIM DO DOCUMENTO: " + doc.name + "]" });
       } else if (doc.base64 && ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(doc.mimeType)) {
         documentParts.push({ text: "\nDocumento existente no Drive para comparação: " + doc.name + "\nPasta: " + candidate.path });
         documentParts.push({ inlineData: { mimeType: doc.mimeType, data: doc.base64 } });
@@ -265,8 +267,8 @@ export async function POST(request: NextRequest) {
     }
     readResult.message = [
       readResult.message || "",
-      "Comparação de conteúdo: " + selectedCandidates.length + " documento(s) lido(s) em " + (1 + duplicateFoldersAttempted) + " pasta(s) consultada(s) (incluindo a pasta aberta).",
-      duplicateFoldersAttempted < extraFolders.length ? "A consulta de algumas pastas foi limitada pelo tempo disponível." : "",
+      "Comparação de conteúdo: " + selectedCandidates.length + " documento(s) incluído(s) na comparação; " + duplicateFoldersRead + " pasta(s) adicional(is) tiveram leitura concluída.",
+      duplicateFoldersRead < extraFolders.length ? "A leitura de algumas pastas não foi concluída por limite de tempo ou falha de consulta." : "",
     ].filter(Boolean).join(" ");
 
     const systemInstruction = [
