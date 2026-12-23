@@ -84,11 +84,12 @@ export async function POST(request: NextRequest) {
       registrado_por: ctx.session.user.id, confirmado_por: status === "confirmada" ? ctx.session.user.id : null, confirmado_em: status === "confirmada" ? now : null,
     }) });
     const movement = Array.isArray(rows) ? rows[0] : rows;
-    await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
+    let auditWarning = false;
+    try { await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
       entidade: "vp_movimentacoes", entidade_id: movement.id, acao: "movimentacao_manual_cadastrada",
       ator_user_id: ctx.session.user.id, detalhes: { tipo: type, valor: Math.round(value * 100) / 100, conta_id: accountId, finalidade: purpose },
-    }) });
-    return NextResponse.json({ ok: true, movement });
+    }) }); } catch (auditError) { auditWarning = true; console.error("[financeiro][movimentacoes] Histórico de cadastro não foi registrado:", auditError); }
+    return NextResponse.json({ ok: true, movement, auditWarning });
   } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível cadastrar a movimentação." }, { status: 422 }); }
 }
 export async function PATCH(request: NextRequest) {
@@ -145,10 +146,11 @@ export async function PATCH(request: NextRequest) {
     const updatedRows = await db(ctx, "/vp_movimentacoes?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) });
     const updated = Array.isArray(updatedRows) ? updatedRows[0] : null;
     if (!updated) return NextResponse.json({ error: "O banco não confirmou a alteração." }, { status: 409 });
-    await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
+    let auditWarning = false;
+    try { await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
       entidade: "vp_movimentacoes", entidade_id: id, acao: b.acao === "estornar" ? "movimentacao_estornada" : "movimentacao_atualizada",
       ator_user_id: ctx.session.user.id, detalhes: { antes: current, depois: updated },
-    }) });
-    return NextResponse.json({ ok: true, movement: updated });
+    }) }); } catch (auditError) { auditWarning = true; console.error("[financeiro][movimentacoes] Histórico de alteração não foi registrado:", auditError); }
+    return NextResponse.json({ ok: true, movement: updated, auditWarning });
   } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível atualizar a movimentação." }, { status: 422 }); }
 }
