@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
           finalidade: line.finalidade || null,
           tipo: line.tipo,
           valor: line.valor,
-          valor_bruto: line.valor,
+          valor_bruto: null,
           taxas: 0,
           departamento: "GERAL",
           nota_fiscal_status: "nao_se_aplica",
