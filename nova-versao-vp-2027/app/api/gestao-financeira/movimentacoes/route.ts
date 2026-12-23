@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     const fees = Number(b.taxas || 0);
     const invoiceStatus = ["emitida","aguardando_emissao","nao_se_aplica"].includes(b.nota_fiscal_status) ? b.nota_fiscal_status : "nao_se_aplica";
     const accountingStatus = ["nao_enviado","enviado"].includes(b.status_contabil) ? b.status_contabil : "nao_enviado";
-    if (!accountId || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !type || !["confirmada","rascunho"].includes(status) || !Number.isFinite(value) || value <= 0 || !purpose) return NextResponse.json({ error: "Informe conta, data, tipo, valor positivo e finalidade." }, { status: 400 });
+    if (!accountId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !type || !["confirmada","rascunho"].includes(status) || !Number.isFinite(value) || value <= 0 || !purpose) return NextResponse.json({ error: "Informe conta, data, tipo, valor positivo e finalidade." }, { status: 400 });
     if ((gross !== null && (!Number.isFinite(gross) || gross < 0)) || !Number.isFinite(fees) || fees < 0) return NextResponse.json({ error: "Valor bruto e taxas devem ser valores válidos e não negativos." }, { status: 400 });
     if (type === "receita" && gross !== null && Math.abs(gross - fees - value) > 0.02) return NextResponse.json({ error: "Para receitas, valor bruto menos taxas deve corresponder ao valor líquido recebido na conta." }, { status: 400 });
     const accounts = await db(ctx, "/vp_contas_bancarias?select=id,ativa&id=eq." + encodeURIComponent(accountId) + "&limit=1");
