@@ -190,19 +190,40 @@ export async function POST(request: NextRequest) {
     const documents = Array.isArray(readResult.documents) ? readResult.documents : [];
     const skipped = Array.isArray(readResult.skipped) ? readResult.skipped : [];
 
-    // A árvore sozinha contém metadados. Para comparar duplicidades reais, também
-    // lê o conteúdo das pastas percorridas, não apenas o da pasta atualmente aberta.
-    const duplicateReadDeadline = Date.now() + 14000;
+    // Verificação objetiva: prioriza pastas com documentos fiscais/financeiros
+    // e nomes relacionados ao anexo. Não faz leitura indiscriminada de todo o Drive.
+    const normalizeForMatch = (value: string) => value
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .replace(/\.[a-z0-9]{1,8}$/i, "").replace(/[^a-z0-9]+/g, " ").trim();
+    const attachmentTokens = new Set(normalizeForMatch(attachmentName).split(/\s+/).filter((token) => token.length > 2));
+    const financialName = (name: string) => /\b(nf|nfe|danfe|nota fiscal|nota|fiscal|comprovante|recibo|reembolso|despesa|compra|fatura|invoice|boleto|extrato)\b/i.test(normalizeForMatch(name));
+    const scoreName = (name: string) => {
+      const normalized = normalizeForMatch(name);
+      const tokens = normalized.split(/\s+/).filter((token) => token.length > 2);
+      const overlap = tokens.filter((token) => attachmentTokens.has(token)).length;
+      return (normalized === normalizeForMatch(attachmentName) ? 100 : 0) + overlap * 10 + (financialName(name) ? 5 : 0);
+    };
+
     const currentFolderId = folderId || drive.root?.id || "";
-    const extraFolders = tree.filter((node) => node.id && node.id !== currentFolderId && node.arquivos.length > 0);
+    const candidateFolders = tree
+      .filter((node) => node.id && node.id !== currentFolderId && node.arquivos.length > 0)
+      .map((node) => ({
+        ...node,
+        score: node.arquivos.reduce((best, file) => Math.max(best, scoreName(file.nome)), 0),
+        relevantFiles: node.arquivos.filter((file) => financialName(file.nome) || scoreName(file.nome) > 0).length,
+      }))
+      .filter((node) => node.relevantFiles > 0)
+      .sort((a, b) => b.score - a.score || b.relevantFiles - a.relevantFiles)
+      .slice(0, 6);
+
     const duplicateReads: Array<{ path: string; documents: ReadDocument[] }> = [];
     let duplicateFoldersAttempted = 0;
     let duplicateFoldersRead = 0;
-    for (let i = 0; i < extraFolders.length && Date.now() < duplicateReadDeadline; i += 3) {
-      const batch = extraFolders.slice(i, i + 3);
+    for (let i = 0; i < candidateFolders.length && Date.now() < duplicateReadDeadline; i += 2) {
+      const batch = candidateFolders.slice(i, i + 2);
       const results = await Promise.all(batch.map(async (node) => {
         try {
-          const remaining = Math.max(1000, Math.min(5000, duplicateReadDeadline - Date.now()));
+          const remaining = Math.max(1000, Math.min(4500, duplicateReadDeadline - Date.now()));
           const result = await driveRequest({ action: "readFolderContents", folderId: node.id, maxFiles: 8 }, remaining) as {
             documents?: ReadDocument[];
           };
@@ -217,10 +238,6 @@ export async function POST(request: NextRequest) {
       duplicateReads.push(...results);
     }
 
-    const normalizeForMatch = (value: string) => value
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-      .replace(/\.[a-z0-9]{1,8}$/i, "").replace(/[^a-z0-9]+/g, " ").trim();
-    const attachmentTokens = new Set(normalizeForMatch(attachmentName).split(/\s+/).filter((token) => token.length > 2));
     const candidates = [
       ...documents.map((doc) => ({ doc, path: currentPath })),
       ...duplicateReads.flatMap((folder) => folder.documents.map((doc) => ({ doc, path: folder.path }))),
@@ -230,45 +247,33 @@ export async function POST(request: NextRequest) {
       const key = candidate.doc.name + "|" + candidate.path;
       if (!uniqueCandidates.has(key)) uniqueCandidates.set(key, candidate);
     }
-    const rankedCandidates = [...uniqueCandidates.values()].map((candidate) => {
-      const tokens = normalizeForMatch(candidate.doc.name).split(/\s+/).filter((token) => token.length > 2);
-      const overlap = tokens.filter((token) => attachmentTokens.has(token)).length;
-      const exactName = normalizeForMatch(candidate.doc.name) === normalizeForMatch(attachmentName);
-      const supportedType = ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(candidate.doc.mimeType);
-      return { ...candidate, score: (exactName ? 100 : 0) + overlap * 5 + (supportedType ? 2 : 0) };
-    }).sort((a, b) => b.score - a.score);
 
-    // Mantém o contexto multimodal dentro de um limite previsível, priorizando
-    // nomes coincidentes e documentos que podem ser comparados visualmente.
-    const selectedCandidates: typeof rankedCandidates = [];
-    let candidateBase64Bytes = 0;
-    let candidateTextChars = 0;
-    for (const candidate of rankedCandidates) {
-      if (selectedCandidates.length >= 16) break;
-      const base64Bytes = candidate.doc.base64 ? Math.floor(candidate.doc.base64.length * 0.75) : 0;
-      const textChars = candidate.doc.text?.length || 0;
-      if (candidateBase64Bytes + base64Bytes > 5_000_000 || candidateTextChars + textChars > 120_000) continue;
-      selectedCandidates.push(candidate);
-      candidateBase64Bytes += base64Bytes;
-      candidateTextChars += textChars;
-    }
+    // Só envia ao modelo documentos com indício nominal de relação fiscal/financeira
+    // ou alguma coincidência com o nome do anexo. O conteúdo é comparado pela IA.
+    const rankedCandidates = [...uniqueCandidates.values()]
+      .map((candidate) => ({ ...candidate, score: scoreName(candidate.doc.name) }))
+      .filter((candidate) => financialName(candidate.doc.name) || candidate.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 12);
 
     const documentParts: Array<Record<string, unknown>> = [];
     const documentNames: string[] = [];
-    for (const candidate of selectedCandidates) {
+    for (const candidate of rankedCandidates) {
       const doc = candidate.doc;
       documentNames.push(doc.name + " (" + candidate.path + ")");
       if (doc.text) {
-        documentParts.push({ text: "\n\n[INÍCIO DO DOCUMENTO DO DRIVE: " + doc.name + "]\nPasta: " + candidate.path + "\n" + doc.text.slice(0, 12000) + "\n[FIM DO DOCUMENTO: " + doc.name + "]" });
+        documentParts.push({ text: "\\n\\n[DOCUMENTO FINANCEIRO EXISTENTE NO DRIVE: " + doc.name + "]\\nPasta: " + candidate.path + "\\n" + doc.text.slice(0, 10000) + "\\n[FIM DO DOCUMENTO]" });
       } else if (doc.base64 && ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(doc.mimeType)) {
-        documentParts.push({ text: "\nDocumento existente no Drive para comparação: " + doc.name + "\nPasta: " + candidate.path });
+        documentParts.push({ text: "\\nDocumento fiscal/financeiro existente para comparação: " + doc.name + "\\nPasta: " + candidate.path });
         documentParts.push({ inlineData: { mimeType: doc.mimeType, data: doc.base64 } });
       }
     }
+    const foldersNotRead = Math.max(0, tree.filter((node) => node.id && node.id !== currentFolderId && node.arquivos.length > 0).length - duplicateFoldersAttempted);
     readResult.message = [
-      readResult.message || "",
-      "Comparação de conteúdo: " + selectedCandidates.length + " documento(s) incluído(s) na comparação; " + duplicateFoldersRead + " pasta(s) adicional(is) tiveram leitura concluída.",
-      duplicateFoldersRead < extraFolders.length ? "A leitura de algumas pastas não foi concluída por limite de tempo ou falha de consulta." : "",
+      "Verificação direcionada: " + rankedCandidates.length + " documento(s) fiscal(is)/financeiro(s) ou com nome relacionado foram incluídos na comparação.",
+      duplicateFoldersRead + " pasta(s) relevante(s) adicional(is) tiveram leitura concluída.",
+      foldersNotRead > 0 || duplicateFoldersRead < duplicateFoldersAttempted ? "A consulta não cobriu todas as pastas do Drive; a conclusão é limitada aos documentos efetivamente lidos." : "",
+      rankedCandidates.length === 0 ? "Nenhum candidato fiscal/financeiro foi encontrado pelos nomes e metadados disponíveis; isso não comprova ausência de duplicidade." : "",
     ].filter(Boolean).join(" ");
 
     const systemInstruction = [
@@ -312,7 +317,7 @@ export async function POST(request: NextRequest) {
       "ARQUIVOS LIDOS: " + (documentNames.length ? documentNames.join("; ") : "nenhum conteúdo legível retornado"),
       "ANEXO DA CONVERSA: " + (attachmentName || "nenhum"),
       "ARQUIVOS NÃO LIDOS: " + (skipped.length ? skipped.map((item) => item.name + " (" + item.reason + ")").join("; ") : "nenhum"),
-      "A leitura de conteúdo inclui a pasta atualmente aberta e as demais pastas percorridas pela consulta, respeitando os limites de tempo e quantidade de arquivos. Informe quando a comparação ficou limitada e nunca presuma que arquivos não listados como lidos tiveram seu conteúdo comparado.",
+      "A leitura de conteúdo inclui a pasta atualmente aberta e até seis pastas adicionais selecionadas por nomes de arquivos fiscais/financeiros ou relacionados ao anexo. A verificação é direcionada, não uma auditoria integral do Drive. Informe quando não encontrou candidatos ou quando a leitura ficou limitada; nunca presuma que arquivos não listados como lidos tiveram seu conteúdo comparado.",
     ].join("\n");
     const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(process.env.GEMINI_MODEL || "gemini-3.5-flash-lite") + ":generateContent", {
       method: "POST",
