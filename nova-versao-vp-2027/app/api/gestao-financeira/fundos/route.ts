@@ -32,12 +32,12 @@ async function db(ctx: Ctx, path: string, init: RequestInit = {}) {
 const round = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const clean = (v: unknown) => typeof v === "string" ? v.trim() : "";
 const allowedTypes = ["reserva_seguranca", "reserva_gestao_seguinte", "desenvolvimento", "reserva_evento", "outro"];
-const mandatory = (type: string) => type === "reserva_seguranca" || type === "reserva_gestao_seguinte";
+const mandatory = (fund: any) => fund?.obrigatoria === true;
 
 async function loadSnapshot(ctx: Ctx) {
   const [accounts, funds, allocations, movements, categories, budgets] = await Promise.all([
     db(ctx, "/vp_contas_bancarias?select=id,nome,banco,saldo_inicial,data_saldo_inicial,ativa&order=nome.asc"),
-    db(ctx, "/vp_fundos?select=id,codigo,nome,tipo,meta_valor,percentual_excedente,ativo&order=codigo.asc"),
+    db(ctx, "/vp_fundos?select=id,codigo,nome,tipo,meta_valor,percentual_excedente,obrigatoria,ativo&order=codigo.asc"),
     db(ctx, "/vp_fundo_destinacoes?select=id,fundo_id,conta_origem_id,conta_destino_id,movimentacao_id,movimentacao_destino_id,valor,data_destinacao,natureza,justificativa,chave_idempotencia,registrado_por&order=data_destinacao.asc&limit=10000"),
     db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem&status=eq.confirmada&order=data_movimento.asc&limit=10000"),
     db(ctx, "/vp_categorias_financeiras?select=id,nome,tipo,ativa&ativa=eq.true&order=ordem.asc,nome.asc"),
@@ -63,12 +63,12 @@ async function loadSnapshot(ctx: Ctx) {
   }
   const fundsWithBalance = (funds || []).map((f: any) => ({ ...f, saldo_atual: round(fundBalances.get(f.id) || 0) }));
   const totalCash = round(accountRows.reduce((sum: number, a: any) => sum + Number(a.saldo_atual), 0));
-  const mandatoryTarget = round(fundsWithBalance.filter((f: any) => mandatory(f.tipo)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.meta_valor || 0)), 0));
+  const mandatoryTarget = round(fundsWithBalance.filter((f: any) => mandatory(f)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.meta_valor || 0)), 0));
   const mandatoryRecorded = round(fundsWithBalance.filter((f: any) => mandatory(f.tipo)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
-  const optionalReserved = round(fundsWithBalance.filter((f: any) => !mandatory(f.tipo)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
+  const optionalReserved = round(fundsWithBalance.filter((f: any) => !mandatory(f)).reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
   const availableForAllocation = round(Math.max(0, totalCash - mandatoryTarget - optionalReserved));
   const development = fundsWithBalance.find((f: any) => f.tipo === "desenvolvimento");
-  const otherOptional = round(fundsWithBalance.filter((f: any) => !mandatory(f.tipo) && f.tipo !== "desenvolvimento").reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
+  const otherOptional = round(fundsWithBalance.filter((f: any) => !mandatory(f) && f.tipo !== "desenvolvimento").reduce((sum: number, f: any) => sum + Math.max(0, Number(f.saldo_atual || 0)), 0));
   const developmentBase = Math.max(0, totalCash - mandatoryTarget - otherOptional);
   const developmentTarget = development ? round(developmentBase * Number(development.percentual_excedente || 0) / 100) : 0;
   const developmentSuggestion = development ? round(Math.min(availableForAllocation, Math.max(0, developmentTarget - Number(development.saldo_atual || 0)))) : 0;
@@ -97,13 +97,13 @@ export async function POST(request: NextRequest) {
       const codigo = clean(body.codigo).toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 32);
       const nome = clean(body.nome), tipo = clean(body.tipo);
       const meta = body.meta_valor === "" || body.meta_valor == null ? null : Number(body.meta_valor);
-      const pct = body.percentual_excedente === "" || body.percentual_excedente == null ? null : Number(body.percentual_excedente);
+      const pct = body.percentual_excedente === "" || body.percentual_excedente == null ? null : Number(body.percentual_excedente);\n    const obrigatoria = body.obrigatoria === true;\n      const obrigatoria = body.obrigatoria === true;
       if (!codigo || !nome || !allowedTypes.includes(tipo)) return NextResponse.json({ error: "Informe código, nome e tipo de fundo válidos." }, { status: 400 });
-      if (meta !== null && (!Number.isFinite(meta) || meta < 0)) return NextResponse.json({ error: "A meta deve ser um valor igual ou maior que zero." }, { status: 400 });
+      if (meta !== null && (!Number.isFinite(meta) || meta < 0)) return NextResponse.json({ error: "A meta deve ser um valor igual ou maior que zero." }, { status: 400 });\n      if (obrigatoria && meta === null) return NextResponse.json({ error: "Uma reserva obrigatória precisa ter uma meta definida." }, { status: 400 });\n      if (tipo === "desenvolvimento") { const existingDevelopment = await db(ctx, "/vp_fundos?select=id&tipo=eq.desenvolvimento&ativo=eq.true&limit=1"); if (Array.isArray(existingDevelopment) && existingDevelopment.length) return NextResponse.json({ error: "Já existe um Fundo de Desenvolvimento ativo. Edite o fundo existente." }, { status: 409 }); }
       if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) return NextResponse.json({ error: "O percentual deve estar entre 0 e 100%." }, { status: 400 });
-      const rows = await db(ctx, "/vp_fundos", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ codigo, nome, tipo, meta_valor: meta, percentual_excedente: pct, ativo: true }) });
+      const rows = await db(ctx, "/vp_fundos", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ codigo, nome, tipo, meta_valor: meta, percentual_excedente: pct, obrigatoria, ativo: true }) });
       const fund = Array.isArray(rows) ? rows[0] : rows;
-      await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_fundos", entidade_id: fund.id, acao: "fundo_cadastrado", ator_user_id: ctx.session.user.id, detalhes: { codigo, nome, tipo, meta_valor: meta, percentual_excedente: pct } }) });
+      await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_fundos", entidade_id: fund.id, acao: "fundo_cadastrado", ator_user_id: ctx.session.user.id, detalhes: { codigo, nome, tipo, meta_valor: meta, percentual_excedente: pct, obrigatoria } }) });
       return NextResponse.json({ fund });
     }
     if (action !== "destination") return NextResponse.json({ error: "Ação financeira não reconhecida." }, { status: 400 });
@@ -150,12 +150,12 @@ export async function POST(request: NextRequest) {
       const targetAccount = snapshot.accounts.find((a: any) => a.id === destinationAccountId && a.ativa);
       if (!targetAccount || amount > Number(targetAccount.disponivel_para_destinacao || 0) + 0.009) return NextResponse.json({ error: "A conta de destino não possui saldo livre suficiente para receber a reserva." }, { status: 409 });
       if (mandatory(fund.tipo) && amount > Number(snapshot.summary.lacunaReservasObrigatorias || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o necessário para completar as reservas obrigatórias." }, { status: 409 });
-      if (!mandatory(fund.tipo) && amount > Number(snapshot.summary.excedenteLivre || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o excedente livre após a preservação das reservas obrigatórias." }, { status: 409 });
+      if (!mandatory(fund) && amount > Number(snapshot.summary.excedenteLivre || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa o excedente livre após a preservação das reservas obrigatórias." }, { status: 409 });
       if (fund.tipo === "desenvolvimento" && amount > Number(snapshot.summary.sugestaoDesenvolvimento || 0) + 0.009) return NextResponse.json({ error: "O valor ultrapassa a destinação sugerida para o Fundo de Desenvolvimento." }, { status: 409 });
     } else {
       const available = Number(account.disponivel_para_destinacao || 0);
       if (amount > available + 0.009) return NextResponse.json({ error: "O valor ultrapassa o saldo ainda disponível nessa conta depois das reservas já vinculadas." }, { status: 409 });
-      if (mandatory(fund.tipo)) {
+      if (mandatory(fund)) {
         const gap = Number(snapshot.summary.lacunaReservasObrigatorias || 0);
         if (amount > gap + 0.009) return NextResponse.json({ error: "O valor ultrapassa o necessário para completar as reservas obrigatórias." }, { status: 409 });
       } else if (amount > Number(snapshot.summary.excedenteLivre || 0) + 0.009) {
@@ -193,11 +193,11 @@ export async function PATCH(request: NextRequest) {
     const id = clean(body.id), nome = clean(body.nome);
     const meta = body.meta_valor === "" || body.meta_valor == null ? null : Number(body.meta_valor);
     const pct = body.percentual_excedente === "" || body.percentual_excedente == null ? null : Number(body.percentual_excedente);
-    if (!id || !nome || (meta !== null && (!Number.isFinite(meta) || meta < 0)) || (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100))) return NextResponse.json({ error: "Confira o nome, a meta e o percentual do fundo." }, { status: 400 });
-    const rows = await db(ctx, "/vp_fundos?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ nome, meta_valor: meta, percentual_excedente: pct, ativo: body.ativo !== false }) });
+    if (!id || !nome || (meta !== null && (!Number.isFinite(meta) || meta < 0)) || (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) || (obrigatoria && meta === null)) return NextResponse.json({ error: "Confira o nome, a meta e o percentual do fundo." }, { status: 400 });
+    const rows = await db(ctx, "/vp_fundos?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ nome, meta_valor: meta, percentual_excedente: pct, obrigatoria, ativo: body.ativo !== false }) });
     const fund = Array.isArray(rows) ? rows[0] : null;
     if (!fund) return NextResponse.json({ error: "Fundo não encontrado." }, { status: 404 });
-    await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_fundos", entidade_id: id, acao: "fundo_atualizado", ator_user_id: ctx.session.user.id, detalhes: { nome, meta_valor: meta, percentual_excedente: pct, ativo: fund.ativo } }) });
+    await db(ctx, "/vp_financeiro_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ entidade: "vp_fundos", entidade_id: id, acao: "fundo_atualizado", ator_user_id: ctx.session.user.id, detalhes: { nome, meta_valor: meta, percentual_excedente: pct, obrigatoria, ativo: fund.ativo } }) });
     return NextResponse.json({ fund });
   } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível atualizar o fundo." }, { status: 422 }); }
 }
