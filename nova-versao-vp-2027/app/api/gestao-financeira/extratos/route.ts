@@ -94,7 +94,7 @@ function parseCsv(text: string): ParsedLine[] {
 function parseOfx(text: string): ParsedLine[] {
   const result: ParsedLine[] = [];
   // OFX 1.x costuma usar SGML sem tags de fechamento; OFX XML usa fechamento explícito.
-  const blocks = text.match(/<STMTTRN>\\s*[\\s\\S]*?(?=<STMTTRN>|<\\/BANKTRANLIST>|<\\/STMTRS>|<\\/OFX>|$)/gi) || [];
+  const blocks = text.match(/<STMTTRN>[\s\S]*?(?=<STMTTRN>|<\/BANKTRANLIST>|<\/STMTRS>|<\/OFX>|$)/gi) || [];
   for (const block of blocks) {
     const get = (tag: string) => (block.match(new RegExp("<" + tag + ">\\s*([^<\\r\\n]+)", "i")) || [])[1]?.trim() || "";
     const rawDate = get("DTPOSTED").replace(/[^0-9].*$/, "").slice(0, 8);
@@ -107,40 +107,6 @@ function parseOfx(text: string): ParsedLine[] {
   if (!result.length) throw new Error("Não encontrei movimentações no OFX. Verifique se o arquivo é um extrato OFX válido.");
   return result;
 }
-
-type StatementMetadata = {
-  bankName: string | null;
-  agency: string | null;
-  account: string | null;
-  periodStart: string | null;
-  periodEnd: string | null;
-  openingBalance: number | null;
-  closingBalance: number | null;
-  availableBalance: number | null;
-};
-type ParsedPdfResult = {
-  lines: (ParsedLine & { confidence: number })[];
-  dailyBalances: ParsedDailyBalance[];
-  metadata: StatementMetadata;
-  documentConfidence: number;
-  warnings: string[];
-  reconciliation: { expectedClosing: number | null; statedClosing: number | null; difference: number | null; consistent: boolean | null };
-};
-
-async function fetchWithTransientRetry(url: string, init: RequestInit): Promise<Response> {
-  const retryableStatuses = new Set([429, 500, 502, 503, 504]);
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const response = await fetch(url, init);
-    if (!retryableStatuses.has(response.status) || attempt === 2) return response;
-    const retryAfter = Number(response.headers.get("retry-after"));
-    const delay = Number.isFinite(retryAfter) && retryAfter > 0
-      ? Math.min(5000, retryAfter * 1000)
-      : 1200 * (attempt + 1);
-    await new Promise(resolve => setTimeout(resolve, delay));
-  }
-  throw new Error("Não foi possível concluir a leitura por IA.");
-}
-
 function parseStructuredModelJson(value: string): any {
   const trimmed = value.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
   const start = trimmed.indexOf("{");
