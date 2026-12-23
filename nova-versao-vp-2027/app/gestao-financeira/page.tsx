@@ -6,6 +6,7 @@ import FinancialMovements from "@/components/gestao-financeira/financial-movemen
 import FinancialReconciliation from "@/components/gestao-financeira/financial-reconciliation";
 import CashFlowReport from "@/components/gestao-financeira/cash-flow-report";
 import FundsBudgetManager from "@/components/gestao-financeira/funds-budget-manager";
+import FinancialDashboard from "@/components/gestao-financeira/financial-dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +22,9 @@ export default async function GestaoFinanceiraPage() {
         <div className="content">
           <div className="finance-module-intro"><span className="eyebrow">VICE-PRESIDÊNCIA · FARMÁCIA JR.</span><h1>Gestão Financeira</h1><p>Contas, extratos, movimentações, conciliação, reservas e planejamento em um só lugar.</p></div>
           <nav className="finance-module-nav" aria-label="Seções da Gestão Financeira">
-            <a href="#contas">Contas</a><a href="#extratos">Importar extratos</a><a href="#movimentacoes">Movimentações</a><a href="#conciliacao">Conciliação</a><a href="#fundos">Reservas e orçamento</a><a href="#relatorios">Relatórios</a>
+            <a href="#painel-executivo">Painel Executivo</a><a href="#contas">Contas</a><a href="#extratos">Importar extratos</a><a href="#movimentacoes">Movimentações</a><a href="#conciliacao">Conciliação</a><a href="#fundos">Reservas e orçamento</a><a href="#relatorios">Relatórios</a>
           </nav>
+          <FinancialDashboard />
           <div id="contas" className="finance-section-anchor"><BankAccountsManager /></div>
           <div id="extratos" className="finance-section-anchor"><BankStatementImport /></div>
           <div id="movimentacoes" className="finance-section-anchor"><FinancialMovements /></div>
