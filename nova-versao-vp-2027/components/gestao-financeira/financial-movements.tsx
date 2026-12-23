@@ -59,7 +59,7 @@ export default function FinancialMovements() {
     try {
       const r = await fetch("/api/gestao-financeira/movimentacoes", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(draft) });
       const b = await r.json(); if (!r.ok) throw new Error(b.error || "Não foi possível registrar.");
-      setMessage("Movimentação registrada e incluída no histórico financeiro.");
+      setMessage(b.auditWarning?"Movimentação registrada, mas o histórico de auditoria não foi gravado. Avise a Vice-Presidência antes de repetir a operação.":"Movimentação registrada e incluída no histórico financeiro.");
       setDraft(blank()); setShowForm(false); await load();
     } catch(e) { setError(e instanceof Error ? e.message : "Erro ao registrar movimentação."); }
     finally { setSaving(false); }
@@ -73,7 +73,7 @@ export default function FinancialMovements() {
         ...(editing.origem === "manual" ? { data_movimento: editing.data_movimento, tipo: editing.tipo, valor: Number(editing.valor), descricao_bancaria: editing.descricao_bancaria } : {}) };
       const r = await fetch("/api/gestao-financeira/movimentacoes", { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
       const b = await r.json(); if (!r.ok) throw new Error(b.error || "Não foi possível salvar.");
-      setMessage("Alterações salvas e registradas no histórico."); setEditing(null); await load();
+      setMessage(b.auditWarning?"Alterações salvas, mas o histórico de auditoria não foi gravado.":"Alterações salvas e registradas no histórico."); setEditing(null); await load();
     } catch(e) { setError(e instanceof Error ? e.message : "Erro ao salvar."); }
     finally { setSaving(false); }
   }
@@ -84,7 +84,7 @@ export default function FinancialMovements() {
     try {
       const r = await fetch("/api/gestao-financeira/movimentacoes", { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:item.id,acao:"estornar"}) });
       const b = await r.json(); if (!r.ok) throw new Error(b.error || "Não foi possível estornar.");
-      setMessage("Movimentação estornada. O registro original foi preservado."); await load();
+      setMessage(b.auditWarning?"Movimentação estornada, mas o histórico de auditoria não foi gravado.":"Movimentação estornada. O registro original foi preservado."); await load();
     } catch(e) { setError(e instanceof Error ? e.message : "Erro ao estornar."); }
     finally { setSaving(false); }
   }
