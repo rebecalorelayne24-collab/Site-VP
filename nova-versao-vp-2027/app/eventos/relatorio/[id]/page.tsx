@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {useParams} from "next/navigation";
+import "./event-report.module.css";
 type EventData={id:string;nome:string;tipo:string;data_inicio:string|null;data_fim:string|null;local:string|null;coordenador:string|null;diretoria_setor:string|null;assessora_responsavel:string|null;assessora_suplente:string|null;assessora_responsavel_nome?:string|null;assessora_suplente_nome?:string|null;publico_estimado:number|null;orcamento_limite:number|null;receita_prevista:number|null;objetivos:string|null;status:string};
 type Item={id:string;tipo:string;titulo:string;fornecedor:string|null;valor_previsto:number|null;valor_realizado:number|null;data_prevista:string|null;status:string;referencia_documento:string|null;observacoes:string|null};
 type Sale={id:string;produto:string;quantidade:number;valor_unitario:number;total:number;data_venda:string|null};
