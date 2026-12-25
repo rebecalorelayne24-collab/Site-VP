@@ -20,14 +20,14 @@ export async function GET(req:NextRequest){
  const c=await context("visualizar");if("response"in c)return c.response;
  const id=clean(req.nextUrl.searchParams.get("evento_id"));if(!id)return NextResponse.json({error:"Evento não informado."},{status:400});
  try{
-  const [events,items,sales,versions]=await Promise.all([
+  const [events,items,sales,versions,profiles]=await Promise.all([
    db(c,"/vp_eventos?select=*&id=eq."+encodeURIComponent(id)+"&limit=1"),
    db(c,"/vp_eventos_itens?select=*&evento_id=eq."+encodeURIComponent(id)+"&order=criado_em.asc"),
    db(c,"/vp_eventos_vendas?select=*&evento_id=eq."+encodeURIComponent(id)+"&order=criado_em.asc"),
    db(c,"/vp_eventos_documentos?select=id,versao,etapa,criado_em,snapshot&evento_id=eq."+encodeURIComponent(id)+"&order=versao.desc")
   ]);
   if(!events?.length)return NextResponse.json({error:"Evento não encontrado."},{status:404});
-  return NextResponse.json({event:events[0],items,sales,versions});
+  const names=new Map((profiles||[]).map((p:{user_id:string;nome_exibicao:string})=>[p.user_id,p.nome_exibicao]));\n  const event={...events[0],assessora_responsavel_nome:names.get(events[0].assessora_responsavel)||null,assessora_suplente_nome:names.get(events[0].assessora_suplente)||null};\n  return NextResponse.json({event,items,sales,versions});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível montar o relatório."},{status:502});}
 }
 export async function POST(req:NextRequest){
@@ -35,7 +35,7 @@ export async function POST(req:NextRequest){
  try{
   const b=await req.json(),id=clean(b.evento_id),etapa=["planejamento","acompanhamento","final"].includes(b.etapa)?b.etapa:"acompanhamento";
   if(!id)return NextResponse.json({error:"Evento não informado."},{status:400});
-  const [events,items,sales]=await Promise.all([
+  const [events,items,sales,profiles]=await Promise.all([
    db(c,"/vp_eventos?select=*&id=eq."+encodeURIComponent(id)+"&limit=1"),
    db(c,"/vp_eventos_itens?select=*&evento_id=eq."+encodeURIComponent(id)+"&order=criado_em.asc"),
    db(c,"/vp_eventos_vendas?select=*&evento_id=eq."+encodeURIComponent(id)+"&order=criado_em.asc")
@@ -43,7 +43,7 @@ export async function POST(req:NextRequest){
   if(!events?.length)return NextResponse.json({error:"Evento não encontrado."},{status:404});
   const prior=await db(c,"/vp_eventos_documentos?select=versao&evento_id=eq."+encodeURIComponent(id)+"&order=versao.desc&limit=1");
   const versao=Number(prior?.[0]?.versao||0)+1;
-  const snapshot={event:events[0],items,sales,etapa,gerado_em:new Date().toISOString()};
+  const names=new Map((profiles||[]).map((p:{user_id:string;nome_exibicao:string})=>[p.user_id,p.nome_exibicao]));\n  const event={...events[0],assessora_responsavel_nome:names.get(events[0].assessora_responsavel)||null,assessora_suplente_nome:names.get(events[0].assessora_suplente)||null};\n  const snapshot={event,items,sales,etapa,gerado_em:new Date().toISOString()};
   const rows=await db(c,"/vp_eventos_documentos",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({evento_id:id,versao,etapa,snapshot,criado_por:c.session.user.id})});
   const document=Array.isArray(rows)?rows[0]:rows;
   return NextResponse.json({document});
