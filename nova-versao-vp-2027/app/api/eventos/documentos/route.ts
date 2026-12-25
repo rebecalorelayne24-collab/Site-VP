@@ -24,7 +24,7 @@ export async function GET(req:NextRequest){
    db(c,"/vp_eventos?select=*&id=eq."+encodeURIComponent(id)+"&limit=1"),
    db(c,"/vp_eventos_itens?select=*&evento_id=eq."+encodeURIComponent(id)+"&order=criado_em.asc"),
    db(c,"/vp_eventos_vendas?select=*&evento_id=eq."+encodeURIComponent(id)+"&order=criado_em.asc"),
-   db(c,"/vp_eventos_documentos?select=id,versao,etapa,criado_em&evento_id=eq."+encodeURIComponent(id)+"&order=versao.desc")
+   db(c,"/vp_eventos_documentos?select=id,versao,etapa,criado_em,snapshot&evento_id=eq."+encodeURIComponent(id)+"&order=versao.desc")
   ]);
   if(!events?.length)return NextResponse.json({error:"Evento não encontrado."},{status:404});
   return NextResponse.json({event:events[0],items,sales,versions});
