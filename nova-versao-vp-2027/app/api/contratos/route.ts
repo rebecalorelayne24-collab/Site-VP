@@ -109,11 +109,21 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     if (b.type === "receivable") {
-      const valorPrevisto = numeric(b.valor_previsto), valorRecebido = numeric(b.valor_recebido);
-      if (valorRecebido === null || !Number.isFinite(valorRecebido) || valorRecebido < 0 || (valorPrevisto !== null && valorPrevisto !== null && valorRecebido > valorPrevisto))
+      const existingRows = await db(ctx, "/vp_recebiveis?select=id,valor_previsto&id=eq." + encodeURIComponent(id));
+      const existing = Array.isArray(existingRows) ? existingRows[0] : null;
+      if (!existing) return NextResponse.json({ error: "Recebível não encontrado." }, { status: 404 });
+      const valorPrevisto = Number(existing.valor_previsto), valorRecebido = numeric(b.valor_recebido);
+      if (valorRecebido === null || !Number.isFinite(valorRecebido) || valorRecebido < 0 || valorRecebido > valorPrevisto)
         return NextResponse.json({ error: "O valor recebido deve ser válido e não pode superar o valor previsto." }, { status: 400 });
-      const status = valorRecebido === 0 ? "previsto" : valorPrevisto !== null && valorRecebido >= valorPrevisto ? "recebido" : "parcial";
-      const patch = { valor_recebido: valorRecebido, data_recebimento: b.data_recebimento || (valorRecebido > 0 ? new Date().toISOString().slice(0, 10) : null), status, movimentacao_id: clean(b.movimentacao_id) || null, atualizado_em: new Date().toISOString() };
+      const movimentacaoId = clean(b.movimentacao_id) || null;
+      if (movimentacaoId) {
+        const movementRows = await db(ctx, "/vp_movimentacoes?select=id,tipo,status&id=eq." + encodeURIComponent(movimentacaoId) + "&limit=1");
+        const movement = Array.isArray(movementRows) ? movementRows[0] : null;
+        if (!movement || movement.tipo !== "receita" || movement.status !== "confirmada")
+          return NextResponse.json({ error: "Vincule somente uma receita confirmada já registrada na Gestão Financeira." }, { status: 400 });
+      }
+      const status = valorRecebido === 0 ? "previsto" : valorRecebido >= valorPrevisto ? "recebido" : "parcial";
+      const patch = { valor_recebido: valorRecebido, data_recebimento: b.data_recebimento || (valorRecebido > 0 ? new Date().toISOString().slice(0, 10) : null), status, movimentacao_id: movimentacaoId, atualizado_em: new Date().toISOString() };
       await db(ctx, "/vp_recebiveis?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
       await db(ctx, "/vp_auditoria", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ator_user_id: ctx.session.user.id, acao: "recebivel_atualizado", entidade: "vp_recebiveis", entidade_id: id, detalhes: { valor_recebido: valorRecebido, status, movimentacao_id: patch.movimentacao_id } }) });
       return NextResponse.json({ ok: true });
