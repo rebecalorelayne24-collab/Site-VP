@@ -834,3 +834,56 @@ a { color: inherit; text-decoration: none; }
 @media(max-width:700px){.event-report-shell{padding:10px}.event-report-toolbar{align-items:flex-start}.event-report-actions{width:100%}.event-report-document{overflow:hidden}.event-report-cover,.event-report-page{padding:35px 25px;min-height:900px}.event-report-foot{left:25px;right:25px}.event-report-page table{font-size:10px}.event-report-page th,.event-report-page td{padding:5px}.event-report-metrics{grid-template-columns:1fr 1fr}}
 @page{size:A4;margin:0}
 @media print{html,body{background:#fff!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.event-report-shell{background:#fff!important;padding:0!important;min-height:0}.event-report-toolbar,.event-report-error{display:none!important}.event-report-document{max-width:none;margin:0;box-shadow:none}.event-report-cover,.event-report-page{width:210mm;min-height:297mm;height:297mm;padding:18mm 20mm 23mm;box-sizing:border-box}.event-report-cover{padding:18mm 20mm}.event-report-foot{left:20mm;right:20mm;bottom:10mm}.event-report-page table{break-inside:auto}.event-report-page tr{break-inside:avoid}.event-report-page h2,.event-report-page h3{break-after:avoid}.event-report-pagehead{margin-bottom:25px}}
+
+/* Contratos e recebíveis */
+.contract-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 18px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.contract-tabs button{border:1px solid transparent;background:transparent;color:var(--muted);padding:10px 15px;border-radius:11px;cursor:pointer;font-weight:700}
+.contract-tabs button.active{background:var(--pink-100);color:var(--pink-900);border-color:#f1d4de}
+.contract-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}
+.contract-stats>div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:19px;min-width:0}
+.contract-stats span,.contract-stats small{display:block;color:var(--muted);font-size:12px}
+.contract-stats strong{display:block;font:800 23px 'Manrope',sans-serif;margin:9px 0 5px;color:var(--pink-950);overflow-wrap:anywhere}
+.contract-dashboard-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin:16px 0}
+.contract-due-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.contract-due-row:last-child{border-bottom:0}
+.contract-due-row div,.contract-alert-row div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.contract-due-row span,.contract-alert-row small,.contract-muted{font-size:12px;color:var(--muted)}
+.contract-due-row>strong{white-space:nowrap;color:var(--pink-900)}
+.contract-alert-row{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.contract-alert-row>span{color:var(--pink-700);font-size:20px}
+.contract-section-heading{align-items:end;margin:16px 0}
+.contract-list,.contract-receivable-list,.contract-doc-list{display:grid;gap:12px}
+.contract-card,.receivable-card,.contract-doc-row{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.contract-card-main{min-width:0;flex:1}
+.contract-card h3,.receivable-card h3{margin:8px 0 4px;font-size:17px}
+.contract-card p,.receivable-card p{margin:0 0 10px;color:var(--muted);font-size:13px}
+.contract-meta{display:flex;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:12px 0}
+.contract-meta b{color:var(--ink)}
+.contract-card-actions,.receivable-side{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.contract-card-actions select{max-width:175px}
+.contract-status{display:inline-flex;border-radius:999px;padding:5px 9px;font-size:10px;font-weight:800;background:#f3edf0;color:#745965}
+.contract-status.ativo,.contract-status.recebido{background:#e7f5ed;color:#286647}
+.contract-status.aguardando_assinatura,.contract-status.previsto,.contract-status.atrasado{background:#fff0e6;color:#9a5627}
+.contract-status.encerrado{background:#edf0f5;color:#59677a}
+.contract-status.cancelado,.contract-status.suspenso{background:#fbe9ed;color:#9b3e58}
+.receivable-card>div:first-child{min-width:0}
+.receivable-side{flex-direction:column;align-items:flex-end}
+.receivable-side>strong{font-size:18px;color:var(--pink-950)}
+.contract-doc-row>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.contract-doc-row span,.contract-doc-row small{font-size:11px;color:var(--muted)}
+.contract-doc-row strong{font-size:14px}
+.contract-empty{padding:28px;text-align:center;color:var(--muted)}
+.contract-detail h2{font:800 26px 'Manrope',sans-serif;margin:8px 0}
+.contract-detail h3{margin:0 0 22px}
+.contract-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;padding:20px 0}
+.contract-detail-grid>div{display:flex;flex-direction:column;gap:6px}
+.contract-detail-grid small{color:var(--muted);font-size:11px}
+.contract-detail-grid strong{font-size:14px}
+.contract-modal-backdrop{position:fixed;inset:0;z-index:30;background:rgba(42,25,33,.42);display:grid;place-items:center;padding:18px}
+.contract-modal{width:min(540px,100%);max-height:90vh;overflow:auto;box-shadow:0 24px 80px rgba(42,25,33,.2)}
+.contract-modal .field-label{display:flex;flex-direction:column;gap:7px;margin:14px 0;color:var(--ink);font-size:12px;font-weight:700}
+.contract-modal input,.contract-modal select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--ink);font:inherit}
+.contract-modal .panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.contract-modal .panel-heading h2{margin:0}
+@media(max-width:900px){.contract-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.contract-dashboard-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.contract-card,.receivable-card,.contract-doc-row{align-items:stretch;flex-direction:column}.contract-card-actions,.receivable-side{align-items:stretch;flex-direction:column}.contract-card-actions select{max-width:none}.contract-stats{grid-template-columns:1fr 1fr}.contract-stats>div{padding:13px}.contract-stats strong{font-size:18px}.contract-detail-grid{grid-template-columns:1fr 1fr}.contract-meta{gap:8px;flex-direction:column}}
