@@ -106,6 +106,14 @@ export async function POST(request: NextRequest) {
       }))),
     });
 
+    await dataApi(access.apiUrl, access.token, "/vp_permissoes?on_conflict=user_id,modulo,acao", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(["visualizar", "editar", "gerenciar"].map((acao) => ({
+        user_id: userId, modulo: "contratos", acao, permitido: true, atualizado_por: access.session.user.id,
+      }))),
+    });
+
     await dataApi(access.apiUrl, access.token, "/vp_auditoria", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
