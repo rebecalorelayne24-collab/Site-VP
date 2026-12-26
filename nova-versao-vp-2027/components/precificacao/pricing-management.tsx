@@ -34,7 +34,7 @@ export default function PricingManagement(){
    const para=(label:string,value:string)=>new Paragraph({children:[new TextRun({text:label,bold:true}),new TextRun({text:value})],spacing:{after:90}});
    const cell=(text:string,bold=false,fill?:string)=>new TableCell({width:{size:50,type:WidthType.PERCENTAGE},shading:fill?{fill}:undefined,children:[new Paragraph({children:[new TextRun({text,bold,color:fill?"FFFFFF":"222222"})]})]});
    const rows=[new TableRow({children:[cell("Descrição",true,"87304F"),cell("Valor",true,"87304F")]}),new TableRow({children:[cell("Valor bruto"),cell(money(gross))]}),new TableRow({children:[cell("Desconto aplicado"),cell(pct.toLocaleString("pt-BR")+"%")]}),new TableRow({children:[cell("Valor final",true),cell(money(final),true)]})];
-   const children:Paragraph[]=[
+   const children:(Paragraph|Table)[]=[
     new Paragraph({text:"Precificação – "+lead,heading:HeadingLevel.TITLE,alignment:AlignmentType.CENTER,spacing:{after:180}}),
     new Paragraph({text:"Farmácia Jr. Consultoria UFMG · Vice-Presidência",alignment:AlignmentType.CENTER,spacing:{after:260}}),
     para("Validade da precificação: ",date(addBusinessDays(new Date(),15).toISOString().slice(0,10))),
