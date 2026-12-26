@@ -41,7 +41,7 @@ export async function GET() {
       db(ctx, "/vp_recebiveis?select=*&order=vencimento.asc"),
       db(ctx, "/vp_contratos_documentos?select=*&order=criado_em.desc"),
       db(ctx, "/vp_perfis?select=user_id,nome_exibicao,foto_perfil_url&status=eq.ativo&order=nome_exibicao.asc"),
-      db(ctx, "/vp_movimentacoes?select=id,data_movimento,descricao_bancaria,finalidade,valor&tipo=eq.entrada&order=data_movimento.desc&limit=200"),
+      db(ctx, "/vp_movimentacoes?select=id,data_movimento,descricao_bancaria,finalidade,valor&tipo=eq.receita&order=data_movimento.desc&limit=200"),
     ]);
     return NextResponse.json({ contracts, receivables, documents, profiles, movements });
   } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Não foi possível carregar o módulo." }, { status: 502 }); }
