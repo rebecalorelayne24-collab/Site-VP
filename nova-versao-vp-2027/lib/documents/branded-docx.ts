@@ -1,5 +1,5 @@
 "use client";
-import { AlignmentType, Document, Footer, Header, HeadingLevel, PageNumber, Paragraph, Packer, TextRun, type Paragraph as DocxParagraph, type Table as DocxTable } from "docx";
+import { AlignmentType, Document, Footer, Header, HeadingLevel, PageNumber, Paragraph, Packer, Table, TableCell, TableRow, TextRun, WidthType, type Paragraph as DocxParagraph, type Table as DocxTable } from "docx";
 
 type ContentBlock = DocxParagraph | DocxTable;
 const blue = "087FC8";
@@ -74,16 +74,6 @@ export async function downloadBrandedDocx(args: {
 
 export function htmlContentToDocxBlocks(root: HTMLElement): ContentBlock[] {
   const blocks: ContentBlock[] = [];
-  const textRuns = (node: Node): TextRun[] => {
-    if (node.nodeType === Node.TEXT_NODE) return [new TextRun({ text: node.textContent || "" })];
-    if (!(node instanceof HTMLElement)) return [];
-    const bold = ["B", "STRONG"].includes(node.tagName);
-    const italic = ["I", "EM"].includes(node.tagName);
-    return Array.from(node.childNodes).flatMap(textRuns).map(run => new TextRun({
-      text: run.root ? "" : (run as unknown as { options?: { text?: string } }).options?.text || node.textContent || "",
-      bold, italics: italic,
-    }));
-  };
   const visit = (el: Element) => {
     const tag = el.tagName.toLowerCase();
     if (/^h[1-4]$/.test(tag)) {
@@ -100,7 +90,6 @@ export function htmlContentToDocxBlocks(root: HTMLElement): ContentBlock[] {
         return cells;
       });
       if (rows.length) {
-        const { Table, TableRow, TableCell, WidthType } = require("docx") as typeof import("docx");
         blocks.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: rows.map(row => new TableRow({
           children: row.map(cell => new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: cell.text, bold: cell.options.bold })] })] })),
         })) }));
