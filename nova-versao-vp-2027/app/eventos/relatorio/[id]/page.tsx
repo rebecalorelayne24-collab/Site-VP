@@ -12,7 +12,7 @@ const money=(v:number|null|undefined)=>Number(v||0).toLocaleString("pt-BR",{styl
 const date=(v:string|null|undefined)=>v?new Date(v.length===10?v+"T12:00:00":v).toLocaleDateString("pt-BR"):"Não informado";
 const stages:Record<string,string>={planejamento:"Planejamento inicial",acompanhamento:"Acompanhamento",final:"Fechamento final"};
 const categories:Record<string,string>={gasto_previsto:"Cronograma de gastos",contratacao:"Contratações e fornecedores",compra:"Compras",despesa:"Despesas",documento:"Documentos e comprovantes",pendencia:"Pendências"};
-function BrandMark(){return <svg viewBox="0 0 72 72" aria-label="Símbolo Farmácia Jr." role="img"><path d="M11 48 48 13c2-2 5-1 6 1l7 10-10-3-7 8 15 16-12 18c-2 3-5 3-8 1L12 54c-3-2-4-4-1-6Z" fill="none" stroke="#168ee0" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/><path d="m39 31 15-8" stroke="#25b8ed" strokeWidth="4" strokeLinecap="round"/></svg>}
+function BrandMark(){return <img src="/timbrado/simbolo.png" alt="Símbolo Farmácia Jr."/>}
 async function downloadEditableDocument(eventData:EventData){
  const content=document.querySelector(".event-report-content");
  if(!content)return;
@@ -42,11 +42,11 @@ export default function EventReportPage(){
    <header className="event-report-cover">
     <div className="event-report-cover-dept">Departamento de Vice-Presidência</div>
     <div className="event-report-cover-brand"><BrandMark/><div><strong>Farmácia Jr. Consultoria</strong><span>Formulando soluções</span></div></div>
-    <div className="event-report-cover-title"><span>RELATÓRIO INSTITUCIONAL</span><h1>Planejamento, Acompanhamento<br/>e Resultados do Evento</h1><h2>{e.nome}</h2></div>
+    <img className="event-report-watermark" src="/timbrado/marca-dagua.png" alt="" aria-hidden="true"/><div className="event-report-cover-title"><span>RELATÓRIO INSTITUCIONAL</span><h1>Planejamento, Acompanhamento<br/>e Resultados do Evento</h1><h2>{e.nome}</h2></div>
     <div className="event-report-cover-date">{date(current.gerado_em)}</div>
-    <svg className="event-report-wave" viewBox="0 0 800 400" preserveAspectRatio="none" aria-hidden="true">{Array.from({length:9},(_,i)=><path key={i} d={`M ${-100+i*20} 400 C ${120+i*14} 260 ${250+i*15} 360 ${400+i*13} 190 S ${650+i*12} 50 820 -30`} fill="none" stroke="#aeb5bb" strokeWidth="1.2" opacity=".7"/>)}</svg>
+    <img className="event-report-wave" src="/timbrado/ondas.png" alt="" aria-hidden="true"/>
    </header>
-   <div className="event-report-running-head"><span>Departamento de Vice-Presidência<br/><b>Farmácia Jr. Consultoria</b></span><span className="event-report-wordmark">Farmácia<span>Jr.</span><small>consultoria</small></span></div>
+   <div className="event-report-running-head"><span>Departamento de Vice-Presidência<br/><b>Farmácia Jr. Consultoria</b></span><img className="event-report-header-logo" src="/timbrado/logo.png" alt="Farmácia Jr. Consultoria"/></div>
    <div className="event-report-running-foot"><span>Farmácia Jr. Consultoria — Formulando soluções</span><span>farmaciajr.com · (31) 97211-0517</span></div>
    <section className="event-report-content">
     <h2>1. Identificação do evento</h2><p>Este documento consolida as informações de planejamento, execução e resultados do evento, com base nos registros mantidos pela Vice-Presidência.</p>
