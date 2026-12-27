@@ -1,5 +1,5 @@
 "use client";
-import { AlignmentType, Document, Footer, Header, HeadingLevel, PageNumber, Paragraph, Packer, Table, TableCell, TableRow, TextRun, WidthType, type Paragraph as DocxParagraph, type Table as DocxTable } from "docx";
+import { AlignmentType, Document, Footer, Header, HeadingLevel, Paragraph, Packer, Table, TableCell, TableRow, TextRun, WidthType, type Paragraph as DocxParagraph, type Table as DocxTable } from "docx";
 
 type ContentBlock = DocxParagraph | DocxTable;
 const blue = "087FC8";
@@ -30,8 +30,7 @@ export async function downloadBrandedDocx(args: {
       ],
     }),
     new Paragraph({ alignment: AlignmentType.RIGHT, children: [
-      new TextRun({ text: "Página ", color: "52616B", size: 16 }),
-      PageNumber.CURRENT,
+      new TextRun({ text: "Farmácia Jr. Consultoria", color: "52616B", size: 16 }),
     ]}),
   ]});
   const cover = [
@@ -80,7 +79,7 @@ export function htmlContentToDocxBlocks(root: HTMLElement): ContentBlock[] {
       const level = tag === "h1" ? HeadingLevel.HEADING_1 : tag === "h2" ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3;
       blocks.push(new Paragraph({ text: el.textContent || "", heading: level, spacing: { before: 240, after: 100 } }));
     } else if (tag === "p" || tag === "li") {
-      blocks.push(new Paragraph({ text: el.textContent || "", bullet: tag === "li" ? { indent: 360 } : undefined, spacing: { after: 100 } }));
+      blocks.push(new Paragraph({ text: el.textContent || "", bullet: tag === "li" ? { level: 0 } : undefined, spacing: { after: 100 } }));
     } else if (tag === "table") {
       const rows = Array.from(el.querySelectorAll("tr")).map(row => {
         const cells = Array.from(row.children).map(cell => ({
