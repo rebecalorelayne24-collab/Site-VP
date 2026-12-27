@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     const modalidade = body.modalidade === "terceirizado" ? "terceirizado" : body.modalidade === "autoral" ? "autoral" : "";
     const servico = clean(body.servico);
     const cliente = clean(body.cliente);
-    if (!modalidade || !servico || !cliente) return NextResponse.json({ error: "Informe cliente, modalidade e serviço." }, { status: 400 });
+    if (!modalidade || !servico) return NextResponse.json({ error: "Selecione a modalidade e informe o serviço." }, { status: 400 });
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return NextResponse.json({ error: "A geração por IA está indisponível: falta configurar a integração no ambiente Preview." }, { status: 503 });
