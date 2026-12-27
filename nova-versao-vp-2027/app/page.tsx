@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const navigation = [
   { section: "VISÃO GERAL", items: [{ id: "home", icon: "⌂", title: "Página inicial", href: "/" }, { id: "painel_executivo", icon: "▥", title: "Painel Executivo", href: "#" }] },
   { section: "COMERCIAL", items: [{ id: "precificacao", icon: "▤", title: "Precificação", href: "/precificacao" }] },
-  { section: "FINANCEIRO", items: [{ id: "financeiro", icon: "↗", title: "Gestão Financeira", href: "/gestao-financeira" }, { id: "eventos", icon: "▦", title: "Planejamento de Eventos", href: "/eventos" }, { id: "reembolsos", icon: "↩", title: "Reembolsos", href: "/reembolsos" }, { id: "contratos", icon: "▣", title: "Contratos e Recebíveis", href: "/contratos" }] },
+  { section: "FINANCEIRO", items: [{ id: "financeiro", icon: "↗", title: "Gestão Financeira", href: "/gestao-financeira" }, { id: "eventos", icon: "▦", title: "Planejamento de Eventos", href: "/eventos" }, { id: "reembolsos", icon: "↩", title: "Reembolsos", href: "/reembolsos" }, { id: "contratos", icon: "▣", title: "Gestão de Contratos", href: "/contratos" }] },
   { section: "ORGANIZAÇÃO", items: [{ id: "documentos", icon: "▤", title: "Gestão Documental", href: "/documentos" }, { id: "equipe", icon: "♧", title: "Gestão e Desenvolvimento da Equipe", href: "#" }, { id: "processos", icon: "☷", title: "Tarefas e Processos", href: "/processos" }] },
   { section: "APRENDIZADO", items: [{ id: "academia", icon: "✧", title: "Academia da VP", href: "#" }] },
   { section: "ADMINISTRAÇÃO", items: [{ id: "auditoria", icon: "◷", title: "Auditoria", href: "#" }] },
@@ -19,7 +19,7 @@ const shortcuts = [
   { id: "reembolsos", icon: "↩", title: "Reembolsos", detail: "Conferência e acompanhamento", tone: "peach" },
   { id: "documentos", icon: "▤", title: "Documentos", detail: "Arquivos e organização da VP", tone: "lilac" },
   { id: "eventos", icon: "▦", title: "Planejamento de Eventos", detail: "Orçamentos, gastos e resultados", tone: "peach" },
-  { id: "contratos", icon: "▣", title: "Contratos e Recebíveis", detail: "Prazos, parcelas e recebimentos", tone: "sand" },
+  { id: "contratos", icon: "▣", title: "Gestão de Contratos", detail: "Prazos, parcelas e recebimentos", tone: "sand" },
   { id: "processos", icon: "✓", title: "Processos e continuidade", detail: "Atividades e próximos prazos", tone: "mint" },
   { id: "academia", icon: "✧", title: "Academia da VP", detail: "Tutoriais e materiais de apoio", tone: "blue" },
 ];
