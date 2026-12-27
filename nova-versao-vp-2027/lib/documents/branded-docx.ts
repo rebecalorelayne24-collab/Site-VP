@@ -1,9 +1,15 @@
 "use client";
-import { AlignmentType, Document, Footer, Header, HeadingLevel, Paragraph, Packer, Table, TableCell, TableRow, TextRun, WidthType, type Paragraph as DocxParagraph, type Table as DocxTable } from "docx";
+import { AlignmentType, Document, Footer, Header, HeadingLevel, ImageRun, Paragraph, Packer, Table, TableCell, TableRow, TextRun, WidthType, type Paragraph as DocxParagraph, type Table as DocxTable } from "docx";
 
 type ContentBlock = DocxParagraph | DocxTable;
 const blue = "087FC8";
 const navy = "155FAE";
+
+async function loadBrandImage(path: string): Promise<Uint8Array> {
+  const response = await fetch(path, { cache: "force-cache" });
+  if (!response.ok) throw new Error("Não foi possível carregar a imagem institucional: " + path);
+  return new Uint8Array(await response.arrayBuffer());
+}
 
 export async function downloadBrandedDocx(args: {
   title: string;
@@ -11,13 +17,19 @@ export async function downloadBrandedDocx(args: {
   filename: string;
   children: ContentBlock[];
 }) {
+  const [logo, symbol, waves, watermark] = await Promise.all([
+    loadBrandImage("/timbrado/logo.png"),
+    loadBrandImage("/timbrado/simbolo.png"),
+    loadBrandImage("/timbrado/ondas.png"),
+    loadBrandImage("/timbrado/marca-dagua.png"),
+  ]);
+
   const header = new Header({ children: [
     new Paragraph({
       alignment: AlignmentType.RIGHT,
       border: { bottom: { color: blue, space: 8, style: "single" as never, size: 8 } },
       children: [
-        new TextRun({ text: "Farmácia Jr.", bold: true, color: navy, size: 26 }),
-        new TextRun({ text: "  CONSULTORIA", color: blue, size: 13 }),
+        new ImageRun({ data: logo, transformation: { width: 112, height: 49 } }),
       ],
     }),
   ]});
@@ -29,26 +41,32 @@ export async function downloadBrandedDocx(args: {
         new TextRun({ text: "Farmácia Jr. Consultoria  ·  Formulando soluções  ·  farmaciajr.com  ·  (31) 97211-0517", color: "52616B", size: 16 }),
       ],
     }),
-    new Paragraph({ alignment: AlignmentType.RIGHT, children: [
-      new TextRun({ text: "Farmácia Jr. Consultoria", color: "52616B", size: 16 }),
-    ]}),
   ]});
   const cover = [
-    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 1800, after: 120 }, children: [
-      new TextRun({ text: "Farmácia Jr.", bold: true, color: navy, size: 44 }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 650, after: 120 }, children: [
+      new TextRun({ text: "Departamento de Vice-Presidência", color: "263746", size: 22 }),
     ]}),
-    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 1500 }, children: [
-      new TextRun({ text: "CONSULTORIA · UFMG", color: blue, size: 20, characterSpacing: 3 }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 950, after: 180 }, children: [
+      new ImageRun({ data: symbol, transformation: { width: 74, height: 82 } }),
     ]}),
-    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 900, after: 180 }, border: {
-      top: { color: blue, size: 16, style: "single" as never, space: 12 },
-      bottom: { color: blue, size: 16, style: "single" as never, space: 12 },
-    }, children: [new TextRun({ text: args.title, bold: true, color: "17324D", size: 34 })] }),
-    ...(args.subtitle ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 180, after: 900 }, children: [
-      new TextRun({ text: args.subtitle, color: "52616B", size: 22 }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 750 }, children: [
+      new ImageRun({ data: logo, transformation: { width: 205, height: 90 } }),
+    ]}),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 180 }, border: {
+      top: { color: "263746", size: 14, style: "single" as never, space: 12 },
+      bottom: { color: "263746", size: 14, style: "single" as never, space: 12 },
+    }, children: [new TextRun({ text: args.title, bold: true, color: "17324D", size: 32 })] }),
+    ...(args.subtitle ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 180, after: 500 }, children: [
+      new TextRun({ text: args.subtitle, bold: true, color: "263746", size: 24 }),
     ]})] : []),
-    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 1600 }, children: [
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 120 }, children: [
+      new ImageRun({ data: watermark, transformation: { width: 150, height: 212 } }),
+    ]}),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 250 }, children: [
       new TextRun({ text: new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" }), color: "52616B", size: 20 }),
+    ]}),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 100 }, children: [
+      new ImageRun({ data: waves, transformation: { width: 470, height: 110 } }),
     ]}),
     new Paragraph({ pageBreakBefore: true, children: [] }),
   ];
