@@ -29,7 +29,7 @@ export async function downloadBrandedDocx(args: {
       alignment: AlignmentType.RIGHT,
       border: { bottom: { color: blue, space: 8, style: "single" as never, size: 8 } },
       children: [
-        new ImageRun({ data: logo, transformation: { width: 112, height: 49 } }),
+        new ImageRun({ type: "png", data: logo, transformation: { width: 112, height: 49 } }),
       ],
     }),
   ]});
@@ -47,10 +47,10 @@ export async function downloadBrandedDocx(args: {
       new TextRun({ text: "Departamento de Vice-Presidência", color: "263746", size: 22 }),
     ]}),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 950, after: 180 }, children: [
-      new ImageRun({ data: symbol, transformation: { width: 74, height: 82 } }),
+      new ImageRun({ type: "png", data: symbol, transformation: { width: 74, height: 82 } }),
     ]}),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 750 }, children: [
-      new ImageRun({ data: logo, transformation: { width: 205, height: 90 } }),
+      new ImageRun({ type: "png", data: logo, transformation: { width: 205, height: 90 } }),
     ]}),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 180 }, border: {
       top: { color: "263746", size: 14, style: "single" as never, space: 12 },
@@ -60,13 +60,13 @@ export async function downloadBrandedDocx(args: {
       new TextRun({ text: args.subtitle, bold: true, color: "263746", size: 24 }),
     ]})] : []),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 120 }, children: [
-      new ImageRun({ data: watermark, transformation: { width: 150, height: 212 } }),
+      new ImageRun({ type: "png", data: watermark, transformation: { width: 150, height: 212 } }),
     ]}),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 250 }, children: [
       new TextRun({ text: new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" }), color: "52616B", size: 20 }),
     ]}),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 100 }, children: [
-      new ImageRun({ data: waves, transformation: { width: 470, height: 110 } }),
+      new ImageRun({ type: "png", data: waves, transformation: { width: 470, height: 110 } }),
     ]}),
     new Paragraph({ pageBreakBefore: true, children: [] }),
   ];
