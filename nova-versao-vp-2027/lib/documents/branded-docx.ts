@@ -31,7 +31,7 @@ export async function downloadBrandedDocx(args: {
     }),
     new Paragraph({ alignment: AlignmentType.RIGHT, children: [
       new TextRun({ text: "Página ", color: "52616B", size: 16 }),
-      new TextRun({ children: [PageNumber.CURRENT], color: "52616B", size: 16 }),
+      PageNumber.CURRENT,
     ]}),
   ]});
   const cover = [
