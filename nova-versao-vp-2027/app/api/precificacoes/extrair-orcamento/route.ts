@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         contents: [{
           parts: [
-            { text: "Analise este orçamento de laboratório parceiro. Identifique o VALOR TOTAL BRUTO cobrado pelo laboratório pelo serviço orçado, antes de qualquer margem ou taxa da Farmácia Jr. Não confunda valor unitário, subtotal, valor de coleta, impostos destacados ou total de vários serviços. Se houver mais de um serviço, use o total do orçamento referente ao escopo apresentado. Retorne somente JSON válido neste formato: {\\"valor_total\\": 123.45, \\"moeda\\": \\"BRL\\", \\"observacao\\": \\"breve explicação do valor identificado\\\\"}. Se não conseguir identificar com segurança, use valor_total null e explique em observacao. Não invente valores." },
+            { text: `Analise este orçamento de laboratório parceiro. Identifique o VALOR TOTAL BRUTO cobrado pelo laboratório pelo serviço orçado, antes de qualquer margem ou taxa da Farmácia Jr. Não confunda valor unitário, subtotal, valor de coleta, impostos destacados ou total de vários serviços. Se houver mais de um serviço, use o total do orçamento referente ao escopo apresentado. Retorne somente JSON válido neste formato: {"valor_total": 123.45, "moeda": "BRL", "observacao": "breve explicação do valor identificado"}. Se não conseguir identificar com segurança, use valor_total null e explique em observacao. Não invente valores.` },
             { inline_data: { mime_type: "application/pdf", data: base64 } }
           ]
         }],
