@@ -1,0 +1,4 @@
+import { requireAdminAccess } from "@/lib/auth/permissions";
+import DepartmentPlanning from "@/components/planejamento-departamental/department-planning";
+export const dynamic="force-dynamic";
+export default async function PlanejamentoDepartamentalPage(){await requireAdminAccess();return <main className="shell"><section className="workspace finance-workspace"><header className="topbar"><div className="crumb"><a href="/">Vice-Presidência</a> <span>/</span> Planejamento Departamental</div><a className="finance-back" href="/">Voltar ao início</a></header><div className="content"><div className="finance-module-intro"><span className="eyebrow">ORÇAMENTO · GESTÃO 2027</span><h1>Planejamento Financeiro dos Departamentos</h1><p>Organize o orçamento anual de cada área, acompanhe as previsões mensais e compare com as movimentações confirmadas.</p></div><DepartmentPlanning/></div></section></main>}
