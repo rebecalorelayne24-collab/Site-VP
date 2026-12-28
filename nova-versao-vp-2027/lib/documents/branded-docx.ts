@@ -143,7 +143,7 @@ export async function downloadEventReportDocx(args: {
       spacing: { after: 100 },
       children: [
         run("Departamento de Vice-Presidência", { size: 20, bold: true }),
-        new TextRun({ text: "\\t", font: FONT, size: 20 }),
+        new TextRun({ text: "\t", font: FONT, size: 20 }),
         logoHeader,
       ],
     }),
@@ -168,9 +168,9 @@ export async function downloadEventReportDocx(args: {
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 220, after: 180 }, children: [run("RELATÓRIO INSTITUCIONAL", { size: 22, bold: true, color: PINK })] }),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 100, after: 220 }, children: [run("Planejamento, Acompanhamento\ne Resultados do Evento", { size: 32, bold: true })] }),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 100, after: 260 }, children: [run(e.nome, { size: 28, bold: true })] }),
-    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 250, after: 150 }, children: [fittedImage(watermark, 1900, 1600)] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 250, after: 150 }, children: [fittedImage(watermark, 1900, 1500)] }),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 220, after: 100 }, children: [run(fmtDate(args.generatedAt), { size: 22, color: GREY })] }),
-    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 100 }, children: [fittedImage(waves, 1300, 1800)] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 100 }, children: [fittedImage(waves, 7200, 900)] }),
   ];
 
   const content: any[] = [
