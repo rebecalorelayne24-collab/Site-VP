@@ -77,6 +77,16 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
   {title:"Materiais e links",description:"Abra documentos, vídeos e links cadastrados para estudar. Confira o título e a descrição para entender o objetivo de cada conteúdo.",target:".academy-progress"},
   {title:"Registrar conclusão",description:"Depois de concluir um material, utilize a opção de conclusão disponível no próprio conteúdo para atualizar seu progresso. Marque como concluído somente o que realmente estudou.",target:".academy-progress"},
   {title:"Gestão de conteúdos",description:"Para perfis administradores, Adicionar conteúdo permite cadastrar título, categoria, tipo e endereço ou material de apoio. Revise os links e a descrição antes de publicar.",target:".academy-adminbar"}
+ ]},
+ "/auditoria":{title:"Auditoria",intro:"Consulte o histórico de ações registradas e entenda os filtros e detalhes disponíveis.",steps:[
+  {title:"Objetivo da Auditoria",description:"Este módulo permite consultar registros de ações gravados pelos módulos integrados. Ele ajuda a identificar o responsável, a área afetada, o registro relacionado e o momento da ocorrência. A auditoria é somente para consulta.",target:".audit-welcome"},
+  {title:"Indicadores do histórico",description:"Os cartões mostram quantos registros foram carregados, quantos tipos de ação e quantas áreas aparecem no conjunto consultado. Eles representam os registros disponíveis, não uma garantia de que toda ação da plataforma já esteja integrada.",target:".audit-summary"},
+  {title:"Busca por palavras",description:"Use o campo de busca para localizar responsável, ação, área, código do registro ou texto presente nos detalhes. A busca considera os registros carregados na tela.",target:".audit-search"},
+  {title:"Filtros por ação e área",description:"Selecione um tipo de ação ou uma área para restringir os resultados. Você pode combinar esses filtros com a busca e com o período.",target:".audit-filter-grid"},
+  {title:"Período",description:"Informe as datas inicial e final para consultar eventos ocorridos dentro do intervalo desejado. Use Limpar filtros para voltar à consulta completa.",target:".audit-filter-grid"},
+  {title:"Ler um registro",description:"Cada item apresenta a ação, data e hora, responsável e área afetada. Quando houver uma usuária relacionada, o nome também será exibido. O identificador do registro ajuda a localizar o item no módulo de origem.",target:".audit-history"},
+  {title:"Consultar detalhes",description:"Clique em Ver detalhes para expandir as informações adicionais registradas em formato estruturado. Confira esses dados com cuidado, pois podem conter contexto operacional da ação.",target:".audit-details-toggle"},
+  {title:"Integridade e limites",description:"Os registros existentes são protegidos contra edição e exclusão. A tela não altera o histórico nem cria eventos retroativos. A consulta atual apresenta até 500 registros mais recentes; ações de módulos ainda não integrados não aparecerão aqui.",target:".audit-privacy-note",tip:"Se uma ação esperada não aparecer, isso pode indicar que o módulo de origem ainda precisa ser integrado à auditoria."}
  ]}
 };
 export default function ModuleGuide(){
