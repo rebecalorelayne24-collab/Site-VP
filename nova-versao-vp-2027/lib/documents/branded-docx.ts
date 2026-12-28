@@ -105,12 +105,17 @@ function cell(text: string, header = false, width?: number) {
   });
 }
 function dataTable(rows: string[][], header = false) {
+  const columnCount = Math.max(1, ...rows.map(row => row.length));
+  const baseWidth = Math.floor(CONTENT_WIDTH / columnCount);
+  const widths = Array.from({ length: columnCount }, (_, index) =>
+    index === columnCount - 1 ? CONTENT_WIDTH - baseWidth * (columnCount - 1) : baseWidth
+  );
   return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    columnWidths: rows[0]?.map(() => Math.floor(CONTENT_WIDTH / Math.max(1, rows[0].length))),
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+    columnWidths: widths,
     rows: rows.map((row, ri) => new TableRow({
       cantSplit: true,
-      children: row.map(value => cell(value, header && ri === 0)),
+      children: row.map((value, index) => cell(value, header && ri === 0, widths[index])),
     })),
   });
 }
