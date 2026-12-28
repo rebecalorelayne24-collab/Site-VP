@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {useParams} from "next/navigation";
 import "./event-report.module.css";
-import { downloadBrandedDocx, htmlContentToDocxBlocks } from "@/lib/documents/branded-docx";
+import { downloadEventReportDocx } from "@/lib/documents/branded-docx";
 type EventData={id:string;nome:string;tipo:string;data_inicio:string|null;data_fim:string|null;local:string|null;coordenador:string|null;diretoria_setor:string|null;assessora_responsavel:string|null;assessora_suplente:string|null;assessora_responsavel_nome?:string|null;assessora_suplente_nome?:string|null;publico_estimado:number|null;orcamento_limite:number|null;receita_prevista:number|null;objetivos:string|null;status:string};
 type Item={id:string;tipo:string;titulo:string;fornecedor:string|null;valor_previsto:number|null;valor_realizado:number|null;data_prevista:string|null;status:string;referencia_documento:string|null;observacoes:string|null};
 type Sale={id:string;produto:string;quantidade:number;valor_unitario:number;total:number;data_venda:string|null};
@@ -13,17 +13,6 @@ const date=(v:string|null|undefined)=>v?new Date(v.length===10?v+"T12:00:00":v).
 const stages:Record<string,string>={planejamento:"Planejamento inicial",acompanhamento:"Acompanhamento",final:"Fechamento final"};
 const categories:Record<string,string>={gasto_previsto:"Cronograma de gastos",contratacao:"Contratações e fornecedores",compra:"Compras",despesa:"Despesas",documento:"Documentos e comprovantes",pendencia:"Pendências"};
 function BrandMark(){return <img src="/timbrado/simbolo.png" alt="Símbolo Farmácia Jr."/>}
-async function downloadEditableDocument(eventData:EventData){
- const content=document.querySelector(".event-report-content");
- if(!content)return;
- const blocks=htmlContentToDocxBlocks(content as HTMLElement);
- await downloadBrandedDocx({
-  title:"Planejamento, acompanhamento e resultados do evento",
-  subtitle:eventData.nome,
-  filename:"Relatorio_"+String(eventData.nome||"Evento").replace(/[^a-z0-9-_]+/gi,"_")+".docx",
-  children:blocks,
- });
-}
 export default function EventReportPage(){
  const params=useParams<{id:string}>(),id=params.id;
  const [data,setData]=useState<{event:EventData;items:Item[];sales:Sale[];versions:Version[]}|null>(null),[selected,setSelected]=useState("atual"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState("");
@@ -35,8 +24,11 @@ export default function EventReportPage(){
  if(loading)return <main className="event-report-loading">Preparando documento...</main>;
  if(!data||!current)return <main className="event-report-loading">{error||"Relatório não encontrado."}</main>;
  const e=current.event;
+ async function downloadEditableDocument(){
+  await downloadEventReportDocx({event:e,items:current.items,sales:current.sales,stage:stages[current.etapa]||"Dados atuais",generatedAt:current.gerado_em,planned,actual,revenue,expenses,filename:"Relatorio_"+String(e.nome||"Evento").replace(/[^a-z0-9-_]+/gi,"_")+".docx"});
+ }
  return <main className="event-report-shell">
-  <div className="event-report-toolbar"><a href="/eventos">← Voltar ao Planejamento de Eventos</a><div className="event-report-actions"><label>Versão <select value={selected} onChange={ev=>setSelected(ev.target.value)}><option value="atual">Dados atuais (não salvos)</option>{data.versions.map(v=><option key={v.id} value={String(v.versao)}>v{v.versao} · {stages[v.etapa]||v.etapa} · {date(v.criado_em)}</option>)}</select></label><button onClick={()=>void createVersion("planejamento")} disabled={saving}>Salvar planejamento</button><button onClick={()=>void createVersion("acompanhamento")} disabled={saving}>Salvar acompanhamento</button><button onClick={()=>void createVersion("final")} disabled={saving}>Salvar fechamento</button><button onClick={()=>void downloadEditableDocument(e).catch(()=>setError("Não foi possível gerar o documento Word."))}>Baixar documento editável (.docx)</button><button className="event-report-print" onClick={()=>window.print()}>Exportar / imprimir PDF</button></div></div>
+  <div className="event-report-toolbar"><a href="/eventos">← Voltar ao Planejamento de Eventos</a><div className="event-report-actions"><label>Versão <select value={selected} onChange={ev=>setSelected(ev.target.value)}><option value="atual">Dados atuais (não salvos)</option>{data.versions.map(v=><option key={v.id} value={String(v.versao)}>v{v.versao} · {stages[v.etapa]||v.etapa} · {date(v.criado_em)}</option>)}</select></label><button onClick={()=>void createVersion("planejamento")} disabled={saving}>Salvar planejamento</button><button onClick={()=>void createVersion("acompanhamento")} disabled={saving}>Salvar acompanhamento</button><button onClick={()=>void createVersion("final")} disabled={saving}>Salvar fechamento</button><button onClick={()=>void downloadEditableDocument().catch(err=>setError(err instanceof Error?err.message:"Não foi possível gerar o documento Word."))}>Baixar documento editável (.docx)</button><button className="event-report-print" onClick={()=>window.print()}>Exportar / imprimir PDF</button></div></div>
   {error&&<p className="event-report-error">{error}</p>}
   <article className="event-report-document">
    <header className="event-report-cover">
