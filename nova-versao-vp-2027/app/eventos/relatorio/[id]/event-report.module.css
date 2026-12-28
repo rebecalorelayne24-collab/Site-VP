@@ -75,16 +75,18 @@
  html,body{background:#fff!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  :global(.event-report-shell){background:#fff!important;padding:0!important;min-height:0}
  :global(.event-report-toolbar),:global(.event-report-error){display:none!important}
- :global(.event-report-document){max-width:none;margin:0;box-shadow:none}
- :global(.event-report-cover){width:210mm;height:297mm;min-height:297mm;padding:18mm 22mm 17mm;break-after:page;page-break-after:always}
+ :global(.event-report-document){width:210mm;max-width:none;margin:0 auto;box-shadow:none;overflow:visible}
+ :global(.event-report-cover){width:210mm;height:297mm;min-height:297mm;box-sizing:border-box;padding:18mm 22mm 17mm;break-after:page;page-break-after:always;overflow:hidden}
  :global(.event-report-cover-brand){margin-top:30mm}
  :global(.event-report-cover-title){margin-top:28mm}
- :global(.event-report-content){padding:0 0 4mm}
- :global(.event-report-running-head){position:fixed;top:-17mm;left:0;right:0;margin:0;padding-bottom:3mm;background:#fff}
- :global(.event-report-running-foot){position:fixed;bottom:-16mm;left:0;right:0;margin:0;padding-top:3mm;background:#fff}
- :global(.event-report-content h2){break-after:avoid-page}
- :global(.event-report-content h3),:global(.event-report-content h4){break-after:avoid-page}
- :global(.event-report-content table){break-inside:auto}
- :global(.event-report-content tr),:global(.event-report-metrics),:global(.event-report-signature-grid),:global(.event-report-highlight){break-inside:avoid}
+ :global(.event-report-wave){width:100%;height:auto;max-height:72mm;right:0;bottom:0;object-fit:contain;object-position:right bottom}
+ :global(.event-report-watermark){width:62mm;height:88mm;max-width:62mm;max-height:88mm;object-fit:contain}
+ :global(.event-report-running-head),:global(.event-report-running-foot){display:none!important}
+ :global(.event-report-content){box-sizing:border-box;width:100%;padding:0 20mm 8mm}
+ :global(.event-report-content h2){break-after:avoid-page;page-break-after:avoid}
+ :global(.event-report-content h3),:global(.event-report-content h4){break-after:avoid-page;page-break-after:avoid}
+ :global(.event-report-content table){width:100%;table-layout:fixed;break-inside:auto}
+ :global(.event-report-content th),:global(.event-report-content td){overflow-wrap:anywhere;word-break:normal}
+ :global(.event-report-content tr),:global(.event-report-metrics),:global(.event-report-signature-grid),:global(.event-report-highlight){break-inside:avoid;page-break-inside:avoid}
  :global(.event-report-group){break-inside:auto}
 }
