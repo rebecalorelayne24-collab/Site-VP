@@ -11,7 +11,7 @@ const navigation = [
   { section: "FINANCEIRO", items: [{ id: "financeiro", icon: "↗", title: "Gestão Financeira", href: "/gestao-financeira" }, { id: "eventos", icon: "▦", title: "Planejamento de Eventos", href: "/eventos" }, { id: "reembolsos", icon: "↩", title: "Reembolsos", href: "/reembolsos" }, { id: "contratos", icon: "▣", title: "Gestão de Contratos", href: "/contratos" }] },
   { section: "ORGANIZAÇÃO", items: [{ id: "documentos", icon: "▤", title: "Gestão Documental", href: "/documentos" }, { id: "equipe", icon: "♧", title: "Gestão e Desenvolvimento da Equipe", href: "/equipe" }, { id: "processos", icon: "☷", title: "Tarefas e Processos", href: "/processos" }] },
   { section: "APRENDIZADO", items: [{ id: "academia", icon: "✧", title: "Academia da VP", href: "/academia" }] },
-  { section: "ADMINISTRAÇÃO", items: [{ id: "auditoria", icon: "◷", title: "Auditoria", href: "#" }] },
+  { section: "ADMINISTRAÇÃO", items: [{ id: "auditoria", icon: "◷", title: "Auditoria", href: "/auditoria" }] },
 ];
 
 const shortcuts = [
