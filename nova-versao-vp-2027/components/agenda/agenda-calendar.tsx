@@ -42,7 +42,7 @@ export default function AgendaCalendar() {
   async function save() {
     setError("");setNotice("");
     try {
-      const response=await fetch("/api/agenda",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create",titulo:title,descricao:description,categoria,inicio:new Date(start).toISOString(),fim:end?new Date(end).toISOString():null,dia_inteiro:allDay,local:location,responsavel:owner})});
+      const response=await fetch("/api/agenda",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create",titulo:title,descricao:description,categoria:category,inicio:new Date(start).toISOString(),fim:end?new Date(end).toISOString():null,dia_inteiro:allDay,local:location,responsavel:owner})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível salvar.");
       setTitle("");setDescription("");setLocation("");setOwner("");setEnd("");setShowForm(false);await load();setNotice("Compromisso adicionado à agenda.");
       if(data.event?.inicio){const d=new Date(data.event.inicio);setMonth(new Date(d.getFullYear(),d.getMonth(),1));setSelectedDay(d);}
