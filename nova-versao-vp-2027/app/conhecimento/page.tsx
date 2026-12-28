@@ -1,0 +1,4 @@
+import {requireModulePermission} from "@/lib/auth/permissions";
+import KnowledgeTransition from "@/components/conhecimento/knowledge-transition";
+export const dynamic="force-dynamic";
+export default async function ConhecimentoPage(){await requireModulePermission("conhecimento");return <main className="shell"><section className="workspace finance-workspace"><header className="topbar"><div className="crumb"><a href="/">Vice-Presidência</a> <span>/</span> Gestão do Conhecimento e Transição</div><a className="finance-back" href="/">Voltar ao início</a></header><div className="content"><div className="finance-module-intro"><span className="eyebrow">MEMÓRIA · PROCESSOS · CONTINUIDADE</span><h1>Gestão do Conhecimento e Transição</h1><p>Preserve procedimentos, decisões e aprendizados e organize a passagem de responsabilidades para a próxima gestão.</p></div><KnowledgeTransition/></div></section></main>}
