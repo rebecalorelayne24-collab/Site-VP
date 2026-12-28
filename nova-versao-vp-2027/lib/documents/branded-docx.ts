@@ -269,3 +269,63 @@ export async function downloadEventReportDocx(args: {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+
+// Compatibilidade com documentos de outros módulos que ainda usam a API anterior.
+// O relatório de eventos não utiliza estas funções: ele é montado diretamente acima.
+type LegacyContentBlock = Paragraph | Table;
+export async function downloadBrandedDocx(args: {
+  title: string; subtitle?: string; filename: string; children: LegacyContentBlock[];
+}) {
+  const [logo, symbol] = await Promise.all([imageBytes("/timbrado/logo.png"), imageBytes("/timbrado/simbolo.png")]);
+  const header = new Header({ children: [new Paragraph({
+    alignment: AlignmentType.RIGHT,
+    border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: PINK, space: 7 } },
+    children: [fittedImage(logo, 1250, 520)],
+  })] });
+  const footer = new Footer({ children: [new Paragraph({
+    alignment: AlignmentType.CENTER,
+    children: [run("Farmácia Jr. Consultoria  |  farmaciajr.com  |  (31) 97211-0517", { size: 16, color: GREY })],
+  })] });
+  const doc = new Document({
+    sections: [{
+      properties: { page: { size: { width: PAGE_WIDTH, height: 16838 }, margin: { top: 1440, bottom: 1440, left: 1500, right: 1500 } } },
+      headers: { default: header }, footers: { default: footer },
+      children: [
+        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 900, after: 250 }, children: [fittedImage(symbol, 900, 1000)] }),
+        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 180 }, children: [run(args.title, { size: 32, bold: true })] }),
+        ...(args.subtitle ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 500 }, children: [run(args.subtitle, { size: 24, bold: true })] })] : []),
+        new Paragraph({ pageBreakBefore: true, children: [] }),
+        ...args.children,
+      ],
+    }],
+  });
+  const blob = await Packer.toBlob(doc);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = args.filename.endsWith(".docx") ? args.filename : args.filename + ".docx";
+  document.body.appendChild(link); link.click(); link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function htmlContentToDocxBlocks(root: HTMLElement): LegacyContentBlock[] {
+  const blocks: LegacyContentBlock[] = [];
+  const visit = (el: Element) => {
+    const tag = el.tagName.toLowerCase();
+    if (/^h[1-4]$/.test(tag)) {
+      const level = tag === "h1" ? HeadingLevel.HEADING_1 : tag === "h2" ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3;
+      blocks.push(new Paragraph({ text: el.textContent || "", heading: level, spacing: { before: 240, after: 100 } }));
+    } else if (tag === "p" || tag === "li") {
+      blocks.push(new Paragraph({ text: el.textContent || "", bullet: tag === "li" ? { level: 0 } : undefined, spacing: { after: 100 } }));
+    } else if (tag === "table") {
+      const rows = Array.from(el.querySelectorAll("tr")).map(row => Array.from(row.children).map(cellEl => ({
+        text: cellEl.textContent || "", bold: cellEl.tagName.toLowerCase() === "th",
+      })));
+      if (rows.length) blocks.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: rows.map(row => new TableRow({
+        children: row.map(item => new TableCell({ children: [new Paragraph({ children: [run(item.text, { bold: item.bold })] })] })),
+      })) }));
+    } else Array.from(el.children).forEach(visit);
+  };
+  Array.from(root.children).forEach(visit);
+  return blocks;
+}
