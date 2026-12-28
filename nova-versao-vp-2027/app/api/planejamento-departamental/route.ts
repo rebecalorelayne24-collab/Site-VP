@@ -16,7 +16,7 @@ export async function GET(){const c=await context();if("response" in c)return c.
  const ids=(plans||[]).map((p:{id:string})=>p.id);
  const items=ids.length?await db(c,"/vp_planejamento_departamental_itens?select=*&planejamento_id=in.("+ids.join(",")+")&order=competencia.asc,tipo.asc,categoria.asc"):[];
  const actuals=[];
- for(const p of plans||[]){const start=p.ano+"-01-01",end=p.ano+"-12-31";const rows=await db(c,"/vp_movimentacoes?select=id,data_movimento,tipo,valor,departamento,categoria_id,finalidade,projeto_atividade&departamento=eq."+encodeURIComponent(p.departamento)+"&status=eq.confirmado&data_movimento=gte."+start+"&data_movimento=lte."+end);actuals.push(...(rows||[]).map((x:Record<string,unknown>)=>({...x,planejamento_id:p.id})));}
+ for(const p of plans||[]){const start=p.ano+"-01-01",end=p.ano+"-12-31";const rows=await db(c,"/vp_movimentacoes?select=id,data_movimento,tipo,valor,departamento,categoria_id,categoria:vp_categorias_financeiras(nome),finalidade,projeto_atividade&departamento=eq."+encodeURIComponent(p.departamento)+"&status=eq.confirmado&data_movimento=gte."+start+"&data_movimento=lte."+end);actuals.push(...(rows||[]).map((x:Record<string,unknown>)=>({...x,planejamento_id:p.id})));}
  return NextResponse.json({plans:plans||[],items:items||[],actuals});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível carregar os planejamentos."},{status:502});}}
 export async function POST(req:NextRequest){const c=await context();if("response" in c)return c.response;try{const b=await req.json();const action=String(b.action||"");
