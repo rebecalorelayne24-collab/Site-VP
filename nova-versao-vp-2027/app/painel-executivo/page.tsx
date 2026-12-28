@@ -1,5 +1,6 @@
 import { requireModulePermission } from "@/lib/auth/permissions";
 import FinancialDashboard from "@/components/gestao-financeira/financial-dashboard";
+import ActionPlanGoals from "@/components/painel-executivo/action-plan-goals";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +17,9 @@ export default async function PainelExecutivoPage() {
           <div className="finance-module-intro">
             <span className="eyebrow">VISÃO ESTRATÉGICA · FARMÁCIA JR.</span>
             <h1>Painel Executivo</h1>
-            <p>Indicadores consolidados para acompanhar a saúde financeira e apoiar as decisões da Vice-Presidência.</p>
+            <p>Acompanhe a execução do plano de ação completo da Vice-Presidência e a saúde financeira da Farmácia Jr.</p>
           </div>
+          <ActionPlanGoals />
           <FinancialDashboard />
         </div>
       </section>
