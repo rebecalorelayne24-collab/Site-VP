@@ -25,7 +25,8 @@ const shortcuts = [
   { id: "processos", icon: "✓", title: "Processos e continuidade", detail: "Atividades e próximos prazos", tone: "mint" },
   { id: "agenda", icon: "▦", title: "Agenda e Calendário", detail: "Reuniões, eventos e prazos importantes", tone: "rose" },
   { id: "equipe", icon: "♧", title: "Gestão da Equipe", detail: "Desenvolvimento e acompanhamento", tone: "peach" },
-  { id: "academia", icon: "✧", title: "Academia da VP", detail: "Tutoriais e materiais de apoio", tone: "blue" },\n  { id: "riscos", icon: "⚠", title: "Gestão de Riscos", detail: "Prevenção e acompanhamento de riscos", tone: "rose" },
+  { id: "academia", icon: "✧", title: "Academia da VP", detail: "Tutoriais e materiais de apoio", tone: "blue" },
+  { id: "riscos", icon: "⚠", title: "Gestão de Riscos", detail: "Prevenção e acompanhamento de riscos", tone: "rose" },
 ];
 
 const tasks = [
