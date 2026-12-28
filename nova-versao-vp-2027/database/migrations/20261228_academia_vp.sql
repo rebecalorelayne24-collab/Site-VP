@@ -31,7 +31,7 @@ create table if not exists public.vp_academia_progresso (
 create index if not exists vp_academia_progresso_integrante_idx on public.vp_academia_progresso(integrante_user_id);
 alter table public.vp_academia_progresso enable row level security;
 drop policy if exists vp_academia_progresso_owner on public.vp_academia_progresso;
-create policy vp_academia_progresso_owner on public.vp_academia_progresso for all to authenticated using (integrante_user_id = auth.user_id()) with check (integrante_user_id = auth.user_id());
+create policy vp_academia_progresso_owner on public.vp_academia_progresso for all to authenticated using (integrante_user_id = auth.user_id()::uuid) with check (integrante_user_id = auth.user_id());
 drop policy if exists vp_academia_progresso_admin on public.vp_academia_progresso;
 create policy vp_academia_progresso_admin on public.vp_academia_progresso for select to authenticated using (vp_is_admin());
 grant select,insert,update,delete on public.vp_academia_progresso to authenticated;
