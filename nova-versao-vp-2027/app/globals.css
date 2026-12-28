@@ -950,3 +950,30 @@ a { color: inherit; text-decoration: none; }
 .guide-launcher{padding:8px 11px;border:1px solid #f0dce4;border-radius:9px;background:#fff;color:#87304f;font-size:9px;font-weight:700;cursor:pointer}.guide-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(43,25,34,.48)}.guide-dialog{width:min(100%,470px);padding:24px;border:1px solid #f0dce4;border-radius:18px;background:#fff;box-shadow:0 22px 70px rgba(55,25,39,.2)}.guide-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:17px;color:#b35a79;font-size:8px;font-weight:800;letter-spacing:1.3px}.guide-top button{width:28px;height:28px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#87506a;font-size:18px;cursor:pointer}.guide-progress{display:flex;gap:5px;margin-bottom:20px}.guide-progress i{height:4px;flex:1;border-radius:8px;background:#f1e5e9}.guide-progress i.active{background:#bd5276}.guide-dialog h2{margin:9px 0;color:#492b38;font:800 21px Manrope,sans-serif}.guide-dialog>p{color:#88747d;font-size:12px;line-height:1.7}.guide-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:23px}.guide-actions>div{display:flex;gap:7px}.guide-actions button,.guide-dialog .primary-button{min-height:35px;padding:0 12px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer}.guide-actions .secondary-button{border:1px solid var(--line);background:#fff;color:#80596a}.guide-actions .primary-button{border:0;background:#a13d60;color:#fff}.guide-actions button:disabled{opacity:.4}.guide-modules{display:flex;flex-wrap:wrap;gap:6px}.guide-modules span{padding:6px 8px;border-radius:8px;background:#fff2f6;color:#8c3d5b;font-size:9px}
 .vp-tour-highlight{position:relative;z-index:49!important;outline:3px solid #d36b8d!important;outline-offset:5px;border-radius:12px;box-shadow:0 0 0 7px rgba(211,107,141,.13)!important}
 @media(max-width:760px){.guide-launcher{font-size:8px;padding:7px}.academy-adminbar{align-items:flex-start;flex-direction:column}.academy-item{align-items:flex-start}.academy-item>.text-link{font-size:8px}}
+
+
+/* Tutoriais interativos por módulo */
+.module-guide-launcher{position:fixed;right:22px;bottom:20px;z-index:30;padding:12px 17px;border:1px solid #e9c4d1;border-radius:999px;background:#fff;color:#923653;box-shadow:0 8px 28px rgba(112,36,63,.16);font-size:12px;font-weight:800;cursor:pointer}
+.module-guide-launcher:hover{background:#fff4f7;transform:translateY(-1px)}
+.module-guide-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(42,24,32,.48);backdrop-filter:blur(3px)}
+.module-guide-dialog{width:min(100%,560px);overflow:hidden;border:1px solid #f0d8e1;border-radius:20px;background:#fff;box-shadow:0 24px 80px rgba(50,20,34,.25)}
+.module-guide-dialog>header{display:flex;align-items:center;justify-content:space-between;padding:17px 21px;border-bottom:1px solid #f4e7ec;background:#fff8fa}
+.module-guide-dialog>header span,.module-guide-dialog>header small{display:block}
+.module-guide-dialog>header span{color:#a13d60;font-size:9px;font-weight:800;letter-spacing:1.4px}
+.module-guide-dialog>header small{margin-top:4px;color:#8b7b82;font-size:10px}
+.module-guide-dialog>header button{width:32px;height:32px;border:1px solid #efdce3;border-radius:9px;background:#fff;color:#87304f;font-size:21px;cursor:pointer}
+.module-guide-progress{height:4px;background:#f7e9ee}
+.module-guide-progress i{display:block;height:100%;background:#c65c80;transition:width .2s ease}
+.module-guide-body{padding:25px 27px 22px}
+.module-guide-body h2{margin:9px 0 10px;color:#492b38;font:800 23px/1.25 'Manrope',sans-serif}
+.module-guide-body p{margin:0;color:#705d66;font-size:13px;line-height:1.8}
+.module-guide-body aside{margin-top:15px;padding:12px 14px;border:1px solid #f0d7e0;border-radius:10px;background:#fff7f9;color:#82405a;font-size:11px;line-height:1.6}
+.module-guide-intro{display:block;margin-top:19px;color:#a18e96;font-size:10px;line-height:1.5}
+.module-guide-dialog>footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 20px;border-top:1px solid #f4e7ec}
+.module-guide-dialog>footer>div{display:flex;gap:8px}
+.module-guide-dialog .primary-button,.module-guide-dialog .secondary-button{min-height:36px;padding:0 13px;border-radius:9px;font-size:10px;font-weight:700;cursor:pointer}
+.module-guide-dialog .primary-button{border:0;background:linear-gradient(100deg,#a13d60,#c65c80);color:#fff}
+.module-guide-dialog .secondary-button{border:1px solid #eadbe1;background:#fff;color:#87304f}
+.module-guide-dialog button:disabled{opacity:.4;cursor:not-allowed}
+.vp-tour-highlight{position:relative;z-index:2;outline:3px solid #d36b8d!important;outline-offset:5px;border-radius:12px;box-shadow:0 0 0 7px rgba(211,107,141,.12)!important;scroll-margin-top:100px}
+@media(max-width:600px){.module-guide-launcher{right:12px;bottom:12px;padding:11px 14px;font-size:11px}.module-guide-backdrop{padding:12px}.module-guide-body{padding:21px 19px}.module-guide-body h2{font-size:20px}.module-guide-dialog>footer{align-items:stretch;flex-direction:column}.module-guide-dialog>footer>div{justify-content:flex-end}}
