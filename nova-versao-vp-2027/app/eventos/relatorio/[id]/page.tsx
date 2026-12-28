@@ -23,9 +23,10 @@ export default function EventReportPage(){
  async function createVersion(etapa:string){setSaving(true);setError("");try{const r=await fetch("/api/eventos/documentos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({evento_id:id,etapa})}),d=await r.json();if(!r.ok)throw Error(d.error||"Não foi possível salvar a versão.");await load();setSelected(String(d.document.versao));}catch(e){setError(e instanceof Error?e.message:"Falha ao salvar versão.");}finally{setSaving(false);}}
  if(loading)return <main className="event-report-loading">Preparando documento...</main>;
  if(!data||!current)return <main className="event-report-loading">{error||"Relatório não encontrado."}</main>;
- const e=current.event;
+ const snapshot=current;
+ const e=snapshot.event;
  async function downloadEditableDocument(){
-  await downloadEventReportDocx({event:e,items:current.items,sales:current.sales,stage:stages[current.etapa]||"Dados atuais",generatedAt:current.gerado_em,planned,actual,revenue,expenses,filename:"Relatorio_"+String(e.nome||"Evento").replace(/[^a-z0-9-_]+/gi,"_")+".docx"});
+  await downloadEventReportDocx({event:e,items:snapshot.items,sales:snapshot.sales,stage:stages[snapshot.etapa]||"Dados atuais",generatedAt:snapshot.gerado_em,planned,actual,revenue,expenses,filename:"Relatorio_"+String(e.nome||"Evento").replace(/[^a-z0-9-_]+/gi,"_")+".docx"});
  }
  return <main className="event-report-shell">
   <div className="event-report-toolbar"><a href="/eventos">← Voltar ao Planejamento de Eventos</a><div className="event-report-actions"><label>Versão <select value={selected} onChange={ev=>setSelected(ev.target.value)}><option value="atual">Dados atuais (não salvos)</option>{data.versions.map(v=><option key={v.id} value={String(v.versao)}>v{v.versao} · {stages[v.etapa]||v.etapa} · {date(v.criado_em)}</option>)}</select></label><button onClick={()=>void createVersion("planejamento")} disabled={saving}>Salvar planejamento</button><button onClick={()=>void createVersion("acompanhamento")} disabled={saving}>Salvar acompanhamento</button><button onClick={()=>void createVersion("final")} disabled={saving}>Salvar fechamento</button><button onClick={()=>void downloadEditableDocument().catch(err=>setError(err instanceof Error?err.message:"Não foi possível gerar o documento Word."))}>Baixar documento editável (.docx)</button><button className="event-report-print" onClick={()=>window.print()}>Exportar / imprimir PDF</button></div></div>
