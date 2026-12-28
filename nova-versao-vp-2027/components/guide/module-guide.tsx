@@ -134,6 +134,14 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
   {title:"Histórico e rastreabilidade",description:"Consulte o histórico para acompanhar envio, orçamentos, decisões, mudanças de etapa e vínculo financeiro. Os registros ajudam a preservar a justificativa e a responsabilidade por cada ação.",target:".buy-history"}
  ]},
 
+ "/conhecimento":{title:"Gestão do Conhecimento e Transição",intro:"Preserve procedimentos, decisões e aprendizados e organize a passagem de responsabilidades para a próxima gestão.",steps:[
+  {title:"Biblioteca de conhecimento",description:"A biblioteca reúne procedimentos, processos, aprendizados, decisões, manuais e referências. Use a busca para localizar conteúdos por título, área, tipo ou palavra-chave.",target:".knowledge-main"},
+  {title:"Registrar procedimento ou aprendizado",description:"Preencha título, tipo, área, responsável, resumo e conteúdo. Descreva etapas e critérios de forma clara para que outra integrante consiga executar a atividade sem depender apenas de explicações verbais.",target:".knowledge-form"},
+  {title:"Manter conteúdos atualizados",description:"Revise os registros quando houver mudança de processo. Use Ativo para conteúdos vigentes, Em revisão quando precisarem de conferência e Arquivado quando deixarem de ser aplicáveis.",target:".knowledge-detail"},
+  {title:"Checklist de transição",description:"Na aba Transição de gestão, cadastre atividades, pendências e entregas que precisam ser concluídas ou repassadas. Inclua área, descrição, responsáveis atual e futuro, prazo e prioridade.",target:".handover-layout"},
+  {title:"Acompanhar o repasse",description:"Atualize cada item para Pendente, Em andamento, Concluído ou Repassado. Registre responsáveis com clareza e confirme que a próxima gestão recebeu os documentos e orientações necessários.",target:".handover-list"},
+  {title:"Preparar a próxima gestão",description:"Antes do encerramento do mandato, revise itens pendentes, conteúdos em revisão e responsabilidades sem sucessora definida. O módulo organiza a memória institucional; a conferência final do repasse deve ser feita pela equipe.",target:".knowledge-wrap"}
+ ]},
  "/riscos":{title:"Gestão de Riscos e Conformidade",intro:"Registre ameaças, avalie criticidade e acompanhe planos de resposta.",steps:[
   {title:"Mapa de riscos",description:"Consulte os riscos cadastrados e os indicadores de acompanhamento. O módulo é destinado à gestão da Vice-Presidência.",target:".content"},
   {title:"Registrar um risco",description:"Informe título, categoria, área afetada, responsável e prazo. Descreva o evento de risco com clareza, sem misturar causas, consequências e ações.",target:".panel"},
