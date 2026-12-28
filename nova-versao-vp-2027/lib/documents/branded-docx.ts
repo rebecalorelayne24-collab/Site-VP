@@ -15,7 +15,6 @@ import {
   ShadingType,
   Table,
   TableCell,
-  TableOfContents,
   TableRow,
   TextRun,
   WidthType,
@@ -174,9 +173,9 @@ export async function downloadEventReportDocx(args: {
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 100 }, children: [fittedImage(waves, 1300, 1800)] }),
   ];
 
-  const content: (Paragraph | Table)[] = [
+  const content: any[] = [
     new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { after: 220 }, children: [run("Sumário", { size: 28, bold: true })] }),
-    new TableOfContents("Sumário", { hyperlink: true, headingStyleRange: "1-3" }),
+    ...["1. Identificação do evento","2. Planejamento e acompanhamento financeiro","3. Produtos e vendas","4. Resultado financeiro preliminar","5. Observações e pendências","6. Considerações finais"].map(label => new Paragraph({ spacing: { line: 360, after: 100 }, indent: { left: 360 }, children: [run(label)] })),
     new Paragraph({ pageBreakBefore: true, children: [] }),
     heading("1. Identificação do evento"),
     body("Este documento consolida as informações de planejamento, execução e resultados do evento, com base nos registros mantidos pela Vice-Presidência."),
@@ -237,7 +236,6 @@ export async function downloadEventReportDocx(args: {
     creator: "Farmácia Jr. Consultoria",
     title: "Relatório de evento — " + e.nome,
     description: "Relatório institucional gerado pelo sistema da Vice-Presidência.",
-    settings: { updateFields: true },
     styles: {
       default: {
         document: { run: { font: FONT, size: 24, color: BLACK }, paragraph: { alignment: AlignmentType.JUSTIFIED, spacing: { line: 360, lineRule: "auto", after: 120 } } },
