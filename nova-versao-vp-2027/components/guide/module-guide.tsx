@@ -102,7 +102,7 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
   {title:"Ler um registro",description:"Cada item apresenta a ação, data e hora, responsável e área afetada. Quando houver uma usuária relacionada, o nome também será exibido. O identificador do registro ajuda a localizar o item no módulo de origem.",target:".audit-history"},
   {title:"Consultar detalhes",description:"Clique em Ver detalhes para expandir as informações adicionais registradas em formato estruturado. Confira esses dados com cuidado, pois podem conter contexto operacional da ação.",target:".audit-details-toggle"},
   {title:"Integridade e limites",description:"Os registros existentes são protegidos contra edição e exclusão. A tela não altera o histórico nem cria eventos retroativos. A consulta atual apresenta até 500 registros mais recentes; ações de módulos ainda não integrados não aparecerão aqui.",target:".audit-privacy-note",tip:"Se uma ação esperada não aparecer, isso pode indicar que o módulo de origem ainda precisa ser integrado à auditoria."}
- ]}
+ ]},
 
  "/planejamento-departamental":{title:"Planejamento Financeiro dos Departamentos",intro:"Cadastre o orçamento anual de cada departamento e acompanhe as previsões mensais.",steps:[
   {title:"Criar um planejamento",description:"Informe o nome do departamento, o ano e o objetivo do planejamento. Cada departamento deve ter um planejamento por ano. O cadastro inicial fica como rascunho.",target:".dp-create"},
