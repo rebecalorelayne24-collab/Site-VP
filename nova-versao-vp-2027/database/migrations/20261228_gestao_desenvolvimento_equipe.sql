@@ -1,8 +1,8 @@
 -- Gestão e Desenvolvimento da Equipe: registros restritos à administração da VP.
 create table if not exists public.vp_equipe_avaliacoes (
   id uuid primary key default gen_random_uuid(),
-  integrante_user_id text not null references public.vp_perfis(user_id) on delete cascade,
-  avaliador_user_id text not null,
+  integrante_user_id uuid not null references public.vp_perfis(user_id) on delete cascade,
+  avaliador_user_id uuid not null,
   periodo text not null,
   criterios jsonb not null default '{}'::jsonb,
   pontos_fortes text not null default '',
@@ -20,14 +20,14 @@ grant select, insert, update, delete on public.vp_equipe_avaliacoes to authentic
 
 create table if not exists public.vp_equipe_metas (
   id uuid primary key default gen_random_uuid(),
-  integrante_user_id text not null references public.vp_perfis(user_id) on delete cascade,
+  integrante_user_id uuid not null references public.vp_perfis(user_id) on delete cascade,
   titulo text not null,
   descricao text not null default '',
   plano_acao text not null default '',
   prazo date,
   status text not null default 'em_andamento' check (status in ('em_andamento','concluida','pausada')),
   progresso integer not null default 0 check (progresso between 0 and 100),
-  criado_por text not null,
+  criado_por uuid not null,
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );
@@ -39,8 +39,8 @@ grant select, insert, update, delete on public.vp_equipe_metas to authenticated;
 
 create table if not exists public.vp_equipe_feedbacks (
   id uuid primary key default gen_random_uuid(),
-  integrante_user_id text not null references public.vp_perfis(user_id) on delete cascade,
-  autor_user_id text not null,
+  integrante_user_id uuid not null references public.vp_perfis(user_id) on delete cascade,
+  autor_user_id uuid not null,
   tipo text not null default 'acompanhamento' check (tipo in ('reconhecimento','orientacao','acompanhamento')),
   registro text not null,
   data_registro date not null default current_date,
