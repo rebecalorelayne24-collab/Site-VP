@@ -124,6 +124,16 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
   {title:"Integração com outros módulos",description:"A agenda centraliza manualmente os compromissos cadastrados nesta primeira versão. A integração automática com vencimentos de contratos, reembolsos, eventos e tarefas ainda será desenvolvida; não considere que esses prazos já são importados automaticamente.",target:".agenda-footnote",tip:"Até a integração automática ser implementada, cadastre aqui os prazos importantes que precisam de acompanhamento."}
  ]},
 
+ "/compras":{title:"Compras e Solicitações",intro:"Acompanhe o pedido de compra desde a justificativa até a entrega e a conciliação financeira.",steps:[
+  {title:"Enviar uma solicitação",description:"Informe o item, departamento, solicitante, valor estimado, prioridade e data de necessidade. A justificativa deve explicar por que a compra é necessária e qual o impacto de não realizá-la.",target:".buy-create"},
+  {title:"Localizar e acompanhar pedidos",description:"Use a busca e o filtro para localizar solicitações por item, departamento, código ou situação. Selecione um pedido para consultar seus dados e valores.",target:".buy-list"},
+  {title:"Comparar orçamentos",description:"Cadastre cada fornecedor, valor, prazo de entrega e link do orçamento. Compare as opções antes de encaminhar a decisão; registre observações que expliquem a escolha.",target:".buy-quotes"},
+  {title:"Analisar e aprovar",description:"A Vice-Presidência pode colocar o pedido em análise, aprovar ou recusar. Informe o valor aprovado e registre observações para manter a decisão documentada.",target:".buy-action-row"},
+  {title:"Acompanhar compra e entrega",description:"Após a aprovação, atualize as etapas para Em compra, Pedido realizado e Recebida. Só confirme o recebimento quando os itens tiverem sido conferidos.",target:".buy-detail"},
+  {title:"Conciliação financeira",description:"Depois que o pagamento estiver registrado e confirmado na Gestão Financeira, vincule a movimentação existente. O sistema confere tipo, situação, departamento e valor e não cria um segundo lançamento.",target:".buy-linked",tip:"A vinculação exige permissão de conciliação financeira. Se a movimentação não aparecer ou não corresponder aos dados, revise o lançamento antes de relacionar."},
+  {title:"Histórico e rastreabilidade",description:"Consulte o histórico para acompanhar envio, orçamentos, decisões, mudanças de etapa e vínculo financeiro. Os registros ajudam a preservar a justificativa e a responsabilidade por cada ação.",target:".buy-history"}
+ ]},
+
  "/riscos":{title:"Gestão de Riscos e Conformidade",intro:"Registre ameaças, avalie criticidade e acompanhe planos de resposta.",steps:[
   {title:"Mapa de riscos",description:"Consulte os riscos cadastrados e os indicadores de acompanhamento. O módulo é destinado à gestão da Vice-Presidência.",target:".content"},
   {title:"Registrar um risco",description:"Informe título, categoria, área afetada, responsável e prazo. Descreva o evento de risco com clareza, sem misturar causas, consequências e ações.",target:".panel"},
