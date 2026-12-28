@@ -111,7 +111,19 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
   {title:"Comparar previsto e realizado",description:"A tabela apresenta os valores previstos e as movimentações confirmadas associadas ao departamento. Para alimentar o realizado, classifique a movimentação na Gestão Financeira com o departamento e a categoria/atividade correspondentes.",target:".dp-table-wrap",tip:"O vínculo automático do realizado ainda depende da qualidade da classificação nos lançamentos; revise os valores antes de usar em relatórios."},
   {title:"Enviar e aprovar",description:"Use Enviar para aprovação quando o orçamento estiver revisado. A Vice-Presidência pode aprovar ou devolver para ajustes. A situação do planejamento fica visível no cabeçalho.",target:".dp-actions"},
   {title:"Acompanhar os desvios",description:"Compare os valores previstos e realizados por competência e categoria. Investigue diferenças e registre justificativas nas movimentações e nos controles de acompanhamento da área.",target:".dp-kpis"}
+ ]},
+
+ "/agenda":{title:"Agenda e Calendário da VP",intro:"Centralize reuniões, eventos, prazos e compromissos importantes da Vice-Presidência.",steps:[
+  {title:"Visão mensal",description:"O calendário apresenta o mês selecionado. Use as setas para navegar entre os meses e o botão Hoje para retornar ao mês atual.",target:".agenda-calendar"},
+  {title:"Selecionar um dia",description:"Clique em uma data para consultar os compromissos daquele dia no painel lateral. Os marcadores mostram quantos compromissos estão cadastrados em cada data.",target:".agenda-days"},
+  {title:"Cadastrar compromisso",description:"Clique em Novo compromisso e informe título, categoria, início, término opcional, responsável, local ou link e descrição. Marque Dia inteiro quando não houver horário específico.",target:".agenda-form"},
+  {title:"Categorias e informações",description:"Use categorias como reunião, prazo, evento, financeiro e contrato para organizar os compromissos. Inclua local ou link para facilitar a participação e o responsável pelo acompanhamento.",target:".agenda-fields"},
+  {title:"Acompanhar o dia",description:"No painel Compromissos do dia, confira horário, categoria, descrição, local e responsável. Use o filtro para visualizar apenas uma categoria.",target:".agenda-day-panel"},
+  {title:"Concluir ou cancelar",description:"Quando a atividade terminar, marque Concluir. Se deixar de acontecer, marque Cancelar. Os registros permanecem no histórico da agenda e não são apagados.",target:".agenda-event-actions"},
+  {title:"Próximos compromissos",description:"A seção Próximos compromissos mostra os itens agendados mais próximos. Clique em um deles para abrir a data correspondente no calendário.",target:".agenda-upcoming"},
+  {title:"Integração com outros módulos",description:"A agenda centraliza manualmente os compromissos cadastrados nesta primeira versão. A integração automática com vencimentos de contratos, reembolsos, eventos e tarefas ainda será desenvolvida; não considere que esses prazos já são importados automaticamente.",target:".agenda-footnote",tip:"Até a integração automática ser implementada, cadastre aqui os prazos importantes que precisam de acompanhamento."}
  ]}
+
 };
 export default function ModuleGuide(){
  const pathname=usePathname();
