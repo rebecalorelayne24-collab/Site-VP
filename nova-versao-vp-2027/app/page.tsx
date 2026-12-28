@@ -8,7 +8,7 @@ const navigation = [
   { section: "VISÃO GERAL", items: [{ id: "home", icon: "⌂", title: "Página inicial", href: "/" }, { id: "painel_executivo", icon: "▥", title: "Painel Executivo", href: "#" }] },
   { section: "COMERCIAL", items: [{ id: "precificacao", icon: "▤", title: "Precificação", href: "/precificacao" }] },
   { section: "FINANCEIRO", items: [{ id: "financeiro", icon: "↗", title: "Gestão Financeira", href: "/gestao-financeira" }, { id: "eventos", icon: "▦", title: "Planejamento de Eventos", href: "/eventos" }, { id: "reembolsos", icon: "↩", title: "Reembolsos", href: "/reembolsos" }, { id: "contratos", icon: "▣", title: "Gestão de Contratos", href: "/contratos" }] },
-  { section: "ORGANIZAÇÃO", items: [{ id: "documentos", icon: "▤", title: "Gestão Documental", href: "/documentos" }, { id: "equipe", icon: "♧", title: "Gestão e Desenvolvimento da Equipe", href: "#" }, { id: "processos", icon: "☷", title: "Tarefas e Processos", href: "/processos" }] },
+  { section: "ORGANIZAÇÃO", items: [{ id: "documentos", icon: "▤", title: "Gestão Documental", href: "/documentos" }, { id: "equipe", icon: "♧", title: "Gestão e Desenvolvimento da Equipe", href: "/equipe" }, { id: "processos", icon: "☷", title: "Tarefas e Processos", href: "/processos" }] },
   { section: "APRENDIZADO", items: [{ id: "academia", icon: "✧", title: "Academia da VP", href: "#" }] },
   { section: "ADMINISTRAÇÃO", items: [{ id: "auditoria", icon: "◷", title: "Auditoria", href: "#" }] },
 ];
@@ -21,6 +21,7 @@ const shortcuts = [
   { id: "eventos", icon: "▦", title: "Planejamento de Eventos", detail: "Orçamentos, gastos e resultados", tone: "peach" },
   { id: "contratos", icon: "▣", title: "Gestão de Contratos", detail: "Prazos, parcelas e recebimentos", tone: "sand" },
   { id: "processos", icon: "✓", title: "Processos e continuidade", detail: "Atividades e próximos prazos", tone: "mint" },
+  { id: "equipe", icon: "♧", title: "Gestão da Equipe", detail: "Desenvolvimento e acompanhamento", tone: "peach" },
   { id: "academia", icon: "✧", title: "Academia da VP", detail: "Tutoriais e materiais de apoio", tone: "blue" },
 ];
 
@@ -62,7 +63,7 @@ export default async function Home() {
           <section className="welcome"><div className="welcome-copy"><span className="eyebrow">SEU ESPAÇO DE GESTÃO · 2027</span><h1>Olá, {displayName.split(" ")[0]}! 💗<br />Seja bem-vinda ao espaço da <em>Vice-Presidência.</em></h1><p>Organização, cuidado e estratégia para fazer a VP acontecer.</p><div className="welcome-note"><span>✦</span> Um espaço para acompanhar, organizar e construir juntas.</div></div><div className="welcome-art" aria-label="Ilustração decorativa de flamingo"><div className="sun" /><div className="leaf leaf-one">⌁</div><div className="leaf leaf-two">⌁</div><div className="flamingo">🦩</div><div className="art-caption">cuidado em cada detalhe</div></div></section>
           <div className="section-heading"><div><span className="eyebrow">ACESSO RÁPIDO</span><h2>Por onde vamos começar?</h2></div><span className="subtle">Seus espaços de trabalho</span></div>
           <section className="shortcut-grid">
-            {shortcuts.filter((item) => canView(item.id)).map((item) => <a className="shortcut" href={item.id === "reembolsos" ? "/reembolsos" : item.id === "financeiro" ? "/gestao-financeira" : item.id === "processos" ? "/processos" : item.id === "documentos" ? "/documentos" : item.id === "eventos" ? "/eventos" : item.id === "contratos" ? "/contratos" : item.id === "precificacao" ? "/precificacao" : "#"} key={item.id}><div className={`shortcut-icon ${item.tone}`}>{item.icon}</div><div className="shortcut-text"><strong>{item.title}</strong><span>{item.detail}</span></div><span className="arrow">↗</span></a>)}
+            {shortcuts.filter((item) => canView(item.id)).map((item) => <a className="shortcut" href={item.id === "reembolsos" ? "/reembolsos" : item.id === "financeiro" ? "/gestao-financeira" : item.id === "processos" ? "/processos" : item.id === "documentos" ? "/documentos" : item.id === "eventos" ? "/eventos" : item.id === "contratos" ? "/contratos" : item.id === "precificacao" ? "/precificacao" : item.id === "equipe" ? "/equipe" : "#"} key={item.id}><div className={`shortcut-icon ${item.tone}`}>{item.icon}</div><div className="shortcut-text"><strong>{item.title}</strong><span>{item.detail}</span></div><span className="arrow">↗</span></a>)}
             {access.isAdmin && <a className="shortcut" href="/configuracoes/usuarios"><div className="shortcut-icon rose">♙</div><div className="shortcut-text"><strong>Gerenciar Usuárias</strong><span>Equipe, convites e permissões</span></div><span className="arrow">↗</span></a>}
           </section>
           <div className="lower-grid">
