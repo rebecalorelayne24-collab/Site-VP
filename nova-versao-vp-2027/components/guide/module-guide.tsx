@@ -103,6 +103,15 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
   {title:"Consultar detalhes",description:"Clique em Ver detalhes para expandir as informações adicionais registradas em formato estruturado. Confira esses dados com cuidado, pois podem conter contexto operacional da ação.",target:".audit-details-toggle"},
   {title:"Integridade e limites",description:"Os registros existentes são protegidos contra edição e exclusão. A tela não altera o histórico nem cria eventos retroativos. A consulta atual apresenta até 500 registros mais recentes; ações de módulos ainda não integrados não aparecerão aqui.",target:".audit-privacy-note",tip:"Se uma ação esperada não aparecer, isso pode indicar que o módulo de origem ainda precisa ser integrado à auditoria."}
  ]}
+
+ "/planejamento-departamental":{title:"Planejamento Financeiro dos Departamentos",intro:"Cadastre o orçamento anual de cada departamento e acompanhe as previsões mensais.",steps:[
+  {title:"Criar um planejamento",description:"Informe o nome do departamento, o ano e o objetivo do planejamento. Cada departamento deve ter um planejamento por ano. O cadastro inicial fica como rascunho.",target:".dp-create"},
+  {title:"Selecionar um departamento",description:"A lista lateral reúne os planejamentos cadastrados. Selecione a área que deseja acompanhar para consultar suas previsões e indicadores.",target:".dp-list"},
+  {title:"Cadastrar previsões mensais",description:"Adicione cada previsão por competência, tipo (receita ou despesa), categoria, descrição e valor. Separe categorias diferentes para que a análise de desvios seja útil.",target:".dp-add"},
+  {title:"Comparar previsto e realizado",description:"A tabela apresenta os valores previstos e as movimentações confirmadas associadas ao departamento. Para alimentar o realizado, classifique a movimentação na Gestão Financeira com o departamento e a categoria/atividade correspondentes.",target:".dp-table-wrap",tip:"O vínculo automático do realizado ainda depende da qualidade da classificação nos lançamentos; revise os valores antes de usar em relatórios."},
+  {title:"Enviar e aprovar",description:"Use Enviar para aprovação quando o orçamento estiver revisado. A Vice-Presidência pode aprovar ou devolver para ajustes. A situação do planejamento fica visível no cabeçalho.",target:".dp-actions"},
+  {title:"Acompanhar os desvios",description:"Compare os valores previstos e realizados por competência e categoria. Investigue diferenças e registre justificativas nas movimentações e nos controles de acompanhamento da área.",target:".dp-kpis"}
+ ]}
 };
 export default function ModuleGuide(){
  const pathname=usePathname();
