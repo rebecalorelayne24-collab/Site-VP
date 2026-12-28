@@ -76,21 +76,27 @@ export default function PricingManagement(){
   finally{setGeneratingBrief(false);}
  }
  async function exportServiceBrief(){
-  setError("");
-  const required=[serviceDescription,serviceScope,serviceDeliverables,companyCommitments,clientResponsibilities,serviceExclusions];
-  if(required.some(value=>!value.trim())){setError("Complete os campos do descritivo técnico antes de gerar o documento para o cliente.");return;}
-  const section=(title:string,value:string)=>[new Paragraph({text:title,heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),new Paragraph({text:value,spacing:{after:160}})];
-  const children:Paragraph[]=[
-   new Paragraph({text:"Apresentação do serviço",heading:HeadingLevel.TITLE,alignment:AlignmentType.CENTER,spacing:{after:180}}),
-   new Paragraph({text:lead,alignment:AlignmentType.CENTER,spacing:{after:260}}),
-   ...section("1. Sobre o serviço",serviceDescription),...section("2. Escopo de execução",serviceScope),
-   ...section("3. Entregáveis",serviceDeliverables),...section("4. Compromissos da Farmácia Jr.",companyCommitments),
-   ...section("5. Responsabilidades do cliente",clientResponsibilities),...section("6. Limitações e itens não incluídos",serviceExclusions),
-   ...section("7. Prazo e condições","Prazo estimado: "+days+(mode==="autoral"?" dias úteis":" dias corridos")+". Condição de pagamento: "+pay+". Os detalhes comerciais e financeiros são apresentados separadamente na proposta comercial.")
-  ];
-  if(mode==="terceirizado")children.splice(3,0,new Paragraph({text:"Parâmetros e metodologia",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),new Paragraph({text:"Parâmetros: "+parameters+"\nMetodologia: "+method,spacing:{after:160}}));
-  try{await downloadBrandedDocx({title:"Apresentação do serviço",subtitle:(mode==="autoral"?service:labName)+" · "+lead,filename:"Apresentacao do servico - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",children});}
-  catch(e){setError(e instanceof Error?e.message:"Não foi possível gerar o documento para o cliente.");}
+  setError("");setNotice("");setGeneratingBrief(true);
+  try{
+   const required=[serviceDescription,serviceScope,serviceDeliverables,companyCommitments,clientResponsibilities,serviceExclusions];
+   if(required.some(value=>!value.trim()))throw new Error("Complete os seis campos do descritivo técnico antes de gerar o documento para o cliente.");
+   if(!lead.trim())throw new Error("Informe o nome do cliente antes de gerar o documento.");
+   const section=(title:string,value:string)=>[new Paragraph({text:title,heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),new Paragraph({text:value,spacing:{after:160}})];
+   const children:Paragraph[]=[
+    new Paragraph({text:"Apresentação do serviço",heading:HeadingLevel.TITLE,alignment:AlignmentType.CENTER,spacing:{after:180}}),
+    new Paragraph({text:lead,alignment:AlignmentType.CENTER,spacing:{after:260}}),
+    ...section("1. Sobre o serviço",serviceDescription),...section("2. Escopo de execução",serviceScope),
+    ...section("3. Entregáveis",serviceDeliverables),...section("4. Compromissos da Farmácia Jr.",companyCommitments),
+    ...section("5. Responsabilidades do cliente",clientResponsibilities),...section("6. Limitações e itens não incluídos",serviceExclusions),
+    ...section("7. Prazo e condições","Prazo estimado: "+days+(mode==="autoral"?" dias úteis":" dias corridos")+". Condição de pagamento: "+pay+". Os detalhes comerciais e financeiros são apresentados separadamente na proposta comercial.")
+   ];
+   if(mode==="terceirizado")children.splice(3,0,new Paragraph({text:"Parâmetros e metodologia",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),new Paragraph({text:"Parâmetros: "+parameters+"\nMetodologia: "+method,spacing:{after:160}}));
+   await downloadBrandedDocx({title:"Apresentação do serviço",subtitle:(mode==="autoral"?service:labName)+" · "+lead,filename:"Apresentacao do servico - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",children});
+   setNotice("Documento do cliente gerado. Se o download não aparecer, verifique se o navegador bloqueou downloads.");
+  }catch(e){
+   console.error("Falha ao exportar descritivo do cliente:",e);
+   setError(e instanceof Error?e.message:"Não foi possível gerar o documento para o cliente.");
+  }finally{setGeneratingBrief(false);}
  }
  return <main className="shell"><aside className="sidebar"><a className="brand" href="/"><div className="brand-mark">🦩</div><div><strong>Farmácia Jr.</strong><span>VICE-PRESIDÊNCIA</span></div></a><div className="side-label">VISÃO GERAL</div><a className="nav-item" href="/">⌂ Página inicial</a><div className="side-label">COMERCIAL</div><a className="nav-item active" href="/precificacao">▤ Precificação</a><a className="nav-item" href="/contratos">▣ Gestão de Contratos</a><div className="sidebar-bottom"><div className="mini-flamingo">🦩</div><p>Propostas comerciais e cálculos oficiais da VP.</p><span>GESTÃO 2027</span></div></aside><section className="workspace"><header className="topbar"><div className="crumb"><a href="/">Vice-Presidência</a> / Comercial / Precificação</div><a className="finance-back" href="/">Voltar ao início</a></header><div className="content"><div className="finance-module-intro"><span className="eyebrow">MÓDULO COMERCIAL · USO INTERNO DA VP</span><h1>Precificação Comercial</h1><p>Calcule propostas autorais e terceirizadas, aplique critérios comerciais e mantenha o histórico de cada lead.</p><p className="pricing-hint"><b>Prazo interno para preparar a precificação:</b> até 2 dias úteis para serviços autorais e até 5 dias úteis para serviços laboratoriais. Esse prazo é diferente do prazo de execução informado na proposta.</p></div>{error&&<div className="error-banner" role="alert">{error}</div>}{notice&&<div className="success-banner" role="status">{notice}</div>}<div className="contract-tabs"><button className={tab==="calculadora"?"active":""} onClick={()=>setTab("calculadora")}>Calculadora</button><button className={tab==="historico"?"active":""} onClick={()=>setTab("historico")}>Histórico de propostas ({quotes.length})</button></div>
  {tab==="calculadora"?<><section className="panel pricing-panel"><div className="panel-heading"><div><span className="eyebrow">NOVA PROPOSTA</span><h2>Dados do lead</h2></div></div><div className="pricing-grid"><label>Nome do lead / empresa<input value={lead} onChange={e=>setLead(e.target.value)} placeholder="Ex.: Mika Doces Artesanais"/></label><label>E-mail do lead<input value={email} onChange={e=>setEmail(e.target.value)} placeholder="contato@empresa.com"/></label><label>Modalidade<select value={mode} onChange={e=>setMode(e.target.value)}><option value="autoral">Serviço Autoral (Farmácia Jr.)</option><option value="terceirizado">Serviço Terceirizado (Laboratório)</option></select></label><label>Status inicial<select value={quoteStatus} onChange={e=>setQuoteStatus(e.target.value)}><option value="rascunho">Rascunho</option><option value="em_analise">Em análise</option><option value="enviada">Enviada</option></select></label></div>
