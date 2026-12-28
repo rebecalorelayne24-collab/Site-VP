@@ -27,7 +27,7 @@ export async function GET(){
   const requests=await db(c,"/vp_compras_solicitacoes?select=*&order=criado_em.desc");
   const ids=(requests||[]).map((x:{id:string})=>x.id),filter=ids.length?"&solicitacao_id=in.("+ids.join(",")+")":"";
   const [quotes,events]=ids.length?await Promise.all([db(c,"/vp_compras_orcamentos?select=*&order=valor.asc"+filter),db(c,"/vp_compras_historico?select=*&order=ocorrido_em.desc&limit=500"+filter)]):[[],[]];
-  return NextResponse.json({requests:requests||[],quotes:quotes||[],history:events||[],canCreate:c.allowed("cadastrar"),canEdit:c.allowed("editar"),canApprove:c.allowed("aprovar"),canLinkMovement:c.financeAllowed("visualizar")&&(c.financeAllowed("conciliar")||c.financeAllowed("editar"))});
+  return NextResponse.json({requests:requests||[],quotes:quotes||[],history:events||[],canCreate:c.allowed("cadastrar"),canEdit:c.allowed("editar"),canApprove:c.allowed("aprovar"),canLinkMovement:c.financeAllowed("visualizar")&&(c.financeAllowed("conciliar")||c.financeAllowed("editar"))&&(c.allowed("editar")||c.allowed("aprovar"))});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível carregar as solicitações."},{status:502});}
 }
 export async function POST(req:NextRequest){
@@ -68,7 +68,7 @@ export async function POST(req:NextRequest){
    await history(c,id,"status_alterado",{de:old[0].status,para:next,valor_aprovado:payload.valor_aprovado??null,valor_final:payload.valor_final??null});return NextResponse.json({request:Array.isArray(saved)?saved[0]:saved});
   }
   if(action==="link_movement"){
-   if(!c.financeAllowed("visualizar")||(!c.financeAllowed("conciliar")&&!c.financeAllowed("editar")))return NextResponse.json({error:"É necessária permissão de visualização e conciliação financeira para vincular o pagamento."},{status:403});
+   if(!c.financeAllowed("visualizar")||(!c.financeAllowed("conciliar")&&!c.financeAllowed("editar"))||(!c.allowed("editar")&&!c.allowed("aprovar")))return NextResponse.json({error:"É necessária permissão de edição/aprovação em Compras e de conciliação na Gestão Financeira para vincular o pagamento."},{status:403});
    const movementId=String(b.movimentacao_id||"");if(!movementId)return NextResponse.json({error:"Selecione uma movimentação."},{status:400});
    const existing=await db(c,"/vp_compras_solicitacoes?select=id,status,departamento,valor_estimado,valor_aprovado,valor_final,movimentacao_id&id=eq."+encodeURIComponent(id));
    if(!Array.isArray(existing)||!existing.length)return NextResponse.json({error:"Solicitação não encontrada."},{status:404});
