@@ -124,6 +124,14 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
   {title:"Integração com outros módulos",description:"A agenda centraliza manualmente os compromissos cadastrados nesta primeira versão. A integração automática com vencimentos de contratos, reembolsos, eventos e tarefas ainda será desenvolvida; não considere que esses prazos já são importados automaticamente.",target:".agenda-footnote",tip:"Até a integração automática ser implementada, cadastre aqui os prazos importantes que precisam de acompanhamento."}
  ]}
 
+ "/riscos":{title:"Gestão de Riscos e Conformidade",intro:"Registre ameaças, avalie criticidade e acompanhe planos de resposta.",steps:[
+  {title:"Mapa de riscos",description:"Consulte os riscos cadastrados e os indicadores de acompanhamento. O módulo é destinado à gestão da Vice-Presidência.",target:".content"},
+  {title:"Registrar um risco",description:"Informe título, categoria, área afetada, responsável e prazo. Descreva o evento de risco com clareza, sem misturar causas, consequências e ações.",target:".panel"},
+  {title:"Avaliar probabilidade e impacto",description:"Atribua notas de 1 a 5 para probabilidade e impacto. A criticidade é calculada pela multiplicação das duas notas: 15 a 25 crítico, 8 a 14 alto, 4 a 7 moderado e 1 a 3 baixo.",target:".content"},
+  {title:"Plano de resposta e evidências",description:"Registre as medidas previstas no plano de ação e mantenha evidências ou observações úteis para acompanhar a resposta.",target:".content"},
+  {title:"Atualizar situação",description:"Altere a situação conforme o andamento: identificado, em tratamento, monitoramento, resolvido ou aceito. Atualize o registro quando houver mudança relevante.",target:".content"}
+ ]}
+
 };
 export default function ModuleGuide(){
  const pathname=usePathname();
