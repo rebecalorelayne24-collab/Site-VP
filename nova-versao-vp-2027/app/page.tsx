@@ -6,7 +6,7 @@ import InteractiveGuide from "@/components/guide/interactive-guide";
 export const dynamic = "force-dynamic";
 
 const navigation = [
-  { section: "VISÃO GERAL", items: [{ id: "home", icon: "⌂", title: "Página inicial", href: "/" }, { id: "painel_executivo", icon: "▥", title: "Painel Executivo", href: "#" }] },
+  { section: "VISÃO GERAL", items: [{ id: "home", icon: "⌂", title: "Página inicial", href: "/" }, { id: "painel_executivo", icon: "▥", title: "Painel Executivo", href: "/painel-executivo" }] },
   { section: "COMERCIAL", items: [{ id: "precificacao", icon: "▤", title: "Precificação", href: "/precificacao" }] },
   { section: "FINANCEIRO", items: [{ id: "financeiro", icon: "↗", title: "Gestão Financeira", href: "/gestao-financeira" }, { id: "eventos", icon: "▦", title: "Planejamento de Eventos", href: "/eventos" }, { id: "reembolsos", icon: "↩", title: "Reembolsos", href: "/reembolsos" }, { id: "contratos", icon: "▣", title: "Gestão de Contratos", href: "/contratos" }] },
   { section: "ORGANIZAÇÃO", items: [{ id: "documentos", icon: "▤", title: "Gestão Documental", href: "/documentos" }, { id: "equipe", icon: "♧", title: "Gestão e Desenvolvimento da Equipe", href: "/equipe" }, { id: "processos", icon: "☷", title: "Tarefas e Processos", href: "/processos" }] },
@@ -38,7 +38,7 @@ export default async function Home() {
     return <main className="shell"><section className="workspace"><div className="content"><h1>Seu acesso precisa ser regularizado.</h1><p>Entre novamente ou procure a Vice-Presidente.</p><SignOutButton /></div></section></main>;
   }
   const canView = (moduleId: string) => access.isAdmin || access.permissions.some(
-    (permission) => permission.modulo === moduleId && permission.acao === "visualizar" && permission.permitido,
+    (permission) => permission.modulo === (moduleId === "painel_executivo" ? "financeiro" : moduleId) && permission.acao === "visualizar" && permission.permitido,
   );
   const displayName = access.displayName;
   const visibleNavigation = navigation.map((group) => ({
