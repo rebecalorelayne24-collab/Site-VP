@@ -1,0 +1,4 @@
+import { requireModulePermission } from "@/lib/auth/permissions";
+import PurchaseRequests from "@/components/compras/purchase-requests";
+export const dynamic="force-dynamic";
+export default async function ComprasPage(){await requireModulePermission("compras");return <main className="shell"><section className="workspace finance-workspace"><header className="topbar"><div className="crumb"><a href="/">Vice-Presidência</a> <span>/</span> Compras e Solicitações</div><a className="finance-back" href="/">Voltar ao início</a></header><div className="content"><div className="finance-module-intro"><span className="eyebrow">SOLICITAÇÕES · AQUISIÇÕES · CONTROLE</span><h1>Compras e Solicitações</h1><p>Acompanhe a necessidade de compra, a análise de orçamentos, a aprovação, a entrega e a conciliação com a Gestão Financeira.</p></div><PurchaseRequests/></div></section></main>}
