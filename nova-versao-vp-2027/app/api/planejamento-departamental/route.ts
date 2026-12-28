@@ -1,0 +1,27 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth/server";
+export const runtime="nodejs"; export const dynamic="force-dynamic";
+async function context(){
+ const {data:session}=await auth.getSession();
+ if(!session?.user)return {response:NextResponse.json({error:"Sessão expirada."},{status:401})};
+ if((session.user as {role?:string}).role!=="admin")return {response:NextResponse.json({error:"A gestão dos planejamentos departamentais é restrita à Vice-Presidência."},{status:403})};
+ const tr=await (auth as unknown as {token:()=>Promise<{data?:{token?:string}|null;error?:unknown}>}).token();
+ const token=tr.data?.token,apiUrl=process.env.NEON_DATA_API_URL;
+ if(tr.error||!token||!apiUrl)return {response:NextResponse.json({error:"Não foi possível validar o acesso ao banco."},{status:503})};
+ return {session,token,apiUrl};
+}
+async function db(c:{apiUrl:string;token:string},path:string,init:RequestInit={}){const r=await fetch(c.apiUrl+path,{...init,cache:"no-store",headers:{Authorization:"Bearer "+c.token,"Content-Type":"application/json",...(init.headers||{})}});const raw=await r.text();if(!r.ok)throw new Error(raw||"Falha ao consultar o planejamento.");return raw?JSON.parse(raw):null;}
+export async function GET(){const c=await context();if("response" in c)return c.response;try{
+ const plans=await db(c,"/vp_planejamentos_departamentais?select=*&order=ano.desc,departamento.asc");
+ const ids=(plans||[]).map((p:{id:string})=>p.id);
+ const items=ids.length?await db(c,"/vp_planejamento_departamental_itens?select=*&planejamento_id=in.("+ids.join(",")+")&order=competencia.asc,tipo.asc,categoria.asc"):[];
+ const actuals=[];
+ for(const p of plans||[]){const start=p.ano+"-01-01",end=p.ano+"-12-31";const rows=await db(c,"/vp_movimentacoes?select=id,data_movimento,tipo,valor,departamento,categoria_id,finalidade,projeto_atividade&departamento=eq."+encodeURIComponent(p.departamento)+"&status=eq.confirmado&data_movimento=gte."+start+"&data_movimento=lte."+end);actuals.push(...(rows||[]).map((x:Record<string,unknown>)=>({...x,planejamento_id:p.id})));}
+ return NextResponse.json({plans:plans||[],items:items||[],actuals});
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível carregar os planejamentos."},{status:502});}}
+export async function POST(req:NextRequest){const c=await context();if("response" in c)return c.response;try{const b=await req.json();const action=String(b.action||"");
+ if(action==="plan"){const departamento=String(b.departamento||"").trim(),ano=Number(b.ano);if(!departamento||departamento.length>120||!Number.isInteger(ano)||ano<2026||ano>2100)return NextResponse.json({error:"Informe departamento e ano válidos."},{status:400});const saved=await db(c,"/vp_planejamentos_departamentais",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({departamento,ano,objetivo:String(b.objetivo||"").trim(),criado_por:c.session.user.id,atualizado_por:c.session.user.id})});return NextResponse.json({plan:saved?.[0]||saved});}
+ if(action==="item"){const planejamento_id=String(b.planejamento_id||""),competencia=String(b.competencia||""),tipo=String(b.tipo||""),categoria=String(b.categoria||"").trim(),valor=Number(b.valor_previsto);if(!planejamento_id||!/^[0-9]{4}-[0-9]{2}-01$/.test(competencia)||!["receita","despesa"].includes(tipo)||!categoria||!Number.isFinite(valor)||valor<0)return NextResponse.json({error:"Confira competência, tipo, categoria e valor previsto."},{status:400});const saved=await db(c,"/vp_planejamento_departamental_itens",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({planejamento_id,competencia,tipo,categoria,descricao:String(b.descricao||"").trim(),valor_previsto:valor,atualizado_em:new Date().toISOString()})});return NextResponse.json({item:saved?.[0]||saved});}
+ if(action==="status"){const id=String(b.id||""),status=String(b.status||"");if(!id||!["rascunho","enviado","aprovado","devolvido"].includes(status))return NextResponse.json({error:"Situação inválida."},{status:400});const saved=await db(c,"/vp_planejamentos_departamentais?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status,observacoes:String(b.observacoes||"").trim(),atualizado_por:c.session.user.id,atualizado_em:new Date().toISOString()})});return NextResponse.json({plan:saved?.[0]||saved});}
+ return NextResponse.json({error:"Ação não reconhecida."},{status:400});
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível salvar."},{status:422});}}
