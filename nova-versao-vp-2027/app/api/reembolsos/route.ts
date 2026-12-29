@@ -142,6 +142,14 @@ export async function PATCH(request: NextRequest) {
     if (action === "pagar" && !isAdmin) return NextResponse.json({ error: "Somente a Vice-Presidente pode registrar pagamentos." }, { status: 403 });
     const approveAction = action === "aprovar" || action === "recusar";
     if (approveAction ? !ctx.allowed("aprovar") : !ctx.allowed("editar")) return NextResponse.json({ error: "Você não tem permissão para esta ação." }, { status: 403 });
+    const currentRows = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?select=id,status,valor_solicitado,valor_aprovado,pagamento_em_processamento&id=eq." + encodeURIComponent(id));
+    const current = Array.isArray(currentRows) ? currentRows[0] : null;
+    if (!current) return NextResponse.json({ error: "Reembolso não encontrado." }, { status: 404 });
+    const expectedStatus: Record<string, string> = { marcar_completo: "pendente_complemento", aprovar: "completo", recusar: "completo", pagar: "aprovado" };
+    if (!expectedStatus[action]) return NextResponse.json({ error: "Ação não reconhecida." }, { status: 400 });
+    if (current.status !== expectedStatus[action] || current.pagamento_em_processamento) {
+      return NextResponse.json({ error: "A situação deste reembolso mudou ou a ação já está em andamento. Atualize a lista antes de tentar novamente." }, { status: 409 });
+    }
     let patch: Record<string, unknown> = {};
     let audit = action;
     if (action === "marcar_completo") patch = { status: "completo", data_completo: new Date().toISOString() };
@@ -157,6 +165,8 @@ export async function PATCH(request: NextRequest) {
       const file = form?.get("comprovante");
       if (!(file instanceof File) || file.size <= 0) return NextResponse.json({ error: "Anexe o comprovante do pagamento." }, { status: 400 });
       if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type) || file.size > 8 * 1024 * 1024) return NextResponse.json({ error: "O comprovante deve ser PDF, JPG ou PNG de até 8 MB." }, { status: 400 });
+      const claimed = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?id=eq." + encodeURIComponent(id) + "&status=eq.aprovado&pagamento_em_processamento=eq.false", { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ pagamento_em_processamento: true }) });
+      if (!Array.isArray(claimed) || !claimed[0]) return NextResponse.json({ error: "Este pagamento já foi iniciado ou o reembolso não está mais aprovado. Atualize a lista." }, { status: 409 });
       const existing = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?select=id,codigo,data_cadastro,membro_nome&id=eq." + encodeURIComponent(id));
       if (!Array.isArray(existing) || !existing[0]) return NextResponse.json({ error: "Reembolso não encontrado." }, { status: 404 });
       const scriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL, secret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
@@ -165,12 +175,20 @@ export async function PATCH(request: NextRequest) {
       const payload = { action: "upload", secret, reembolsoCode: String(existing[0].codigo), memberName: String(existing[0].membro_nome || "Membro"), month: String(existing[0].data_cadastro).slice(0, 7), fileName: "Comprovante de pagamento - " + file.name, mimeType: file.type, base64: bytes.toString("base64") };
       const driveResponse = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), cache: "no-store", redirect: "follow" });
       const driveResult = await driveResponse.json().catch(() => null);
-      if (!driveResponse.ok || !driveResult?.ok) return NextResponse.json({ error: "Não foi possível salvar o comprovante no Drive. " + (driveResult?.error || "") }, { status: 502 });
+      if (!driveResponse.ok || !driveResult?.ok) {
+        await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?id=eq." + encodeURIComponent(id) + "&status=eq.aprovado&pagamento_em_processamento=eq.true", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ pagamento_em_processamento: false }) });
+        return NextResponse.json({ error: "Não foi possível salvar o comprovante no Drive. " + (driveResult?.error || "") }, { status: 502 });
+      }
       await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_documentos", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ reembolso_id: id, nome_arquivo: file.name, mime_type: file.type, tamanho_bytes: file.size, drive_file_id: driveResult.fileId, drive_web_view_link: driveResult.webViewLink, drive_folder_id: driveResult.folderId, enviado_por: ctx.session.user.id, tipo_documento: "comprovante_pagamento" }) });
       patch = { status: "pago", data_pagamento: new Date().toISOString(), pago_por: ctx.session.user.id, comprovante_drive_file_id: driveResult.fileId, comprovante_drive_url: driveResult.webViewLink };
     } else return NextResponse.json({ error: "Ação não reconhecida." }, { status: 400 });
-    const rows = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) });
-    if (!Array.isArray(rows) || !rows[0]) return NextResponse.json({ error: "Reembolso não encontrado." }, { status: 404 });
+    const statusFilter = action === "pagar" ? "status=eq.aprovado&pagamento_em_processamento=eq.true" : "status=eq." + encodeURIComponent(expectedStatus[action]);
+    if (action === "pagar") patch.pagamento_em_processamento = false;
+    const rows = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?id=eq." + encodeURIComponent(id) + "&" + statusFilter, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) });
+    if (!Array.isArray(rows) || !rows[0]) {
+      if (action === "pagar") await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?id=eq." + encodeURIComponent(id) + "&status=eq.aprovado&pagamento_em_processamento=eq.true", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ pagamento_em_processamento: false }) });
+      return NextResponse.json({ error: "A situação do reembolso mudou durante a operação. Nenhuma alteração de status foi aplicada; atualize a lista." }, { status: 409 });
+    }
     await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ reembolso_id: id, ator_user_id: ctx.session.user.id, acao: "reembolso_" + audit, detalhes: patch }) });
     return NextResponse.json({ row: rows[0] });
   } catch (error) {
