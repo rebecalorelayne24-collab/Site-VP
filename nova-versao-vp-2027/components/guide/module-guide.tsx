@@ -164,7 +164,7 @@ export default function ModuleGuide(){
   document.querySelectorAll(".vp-tour-highlight").forEach(node=>node.classList.remove("vp-tour-highlight"));
   if(element){element.classList.add("vp-tour-highlight");element.scrollIntoView({behavior:"smooth",block:"center"});}
   return()=>{element?.classList.remove("vp-tour-highlight");};
- },[open,index,pathname,config,highlight]);
+ },[open,index,pathname,config]);
  if(!config)return null;
  const step=config.steps[index];
  function close(){setOpen(false);}
