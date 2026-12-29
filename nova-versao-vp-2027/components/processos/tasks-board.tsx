@@ -154,7 +154,7 @@ export default function TasksBoard() {
         </section>
         {error && <div role="alert" className="error-banner">{error}</div>}
         {success && <div role="status" className="success-banner">{success}</div>}
-        {showForm && <form onSubmit={createTask} className="panel" style={{ marginBottom: 22, display: "grid", gap: 14 }}>
+        {showForm && <form onSubmit={createTask} className="panel task-create-form" style={{ marginBottom: 22, display: "grid", gap: 14 }}>
           <div className="panel-heading"><div><span className="eyebrow">NOVA DEMANDA</span><h2>Cadastrar tarefa</h2></div></div>
           <label className="field-label">Título<input required value={title} onChange={e => setTitle(e.target.value)} placeholder="Ex.: Preparar relatório mensal" /></label>
           <label className="field-label">Descrição<textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Detalhes, orientações e entregáveis..." rows={3} /></label>
