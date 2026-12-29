@@ -154,20 +154,19 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
 export default function ModuleGuide(){
  const pathname=usePathname();
  const config=guides[pathname];
- const [open,setOpen]=useState(false),[index,setIndex]=useState(0),[highlight,setHighlight]=useState<Element|null>(null);
+ const [open,setOpen]=useState(false),[index,setIndex]=useState(0);
  const storageKey=useMemo(()=> "vp-module-guide-v1:"+pathname,[pathname]);
  useEffect(()=>{setOpen(false);setIndex(0);},[pathname]);
  useEffect(()=>{
   if(!open||!config)return;
   const selector=config.steps[index]?.target;
   const element=selector?document.querySelector(selector):null;
-  highlight?.classList.remove("vp-tour-highlight");
-  setHighlight(element);
+  document.querySelectorAll(".vp-tour-highlight").forEach(node=>node.classList.remove("vp-tour-highlight"));
   if(element){element.classList.add("vp-tour-highlight");element.scrollIntoView({behavior:"smooth",block:"center"});}
   return()=>{element?.classList.remove("vp-tour-highlight");};
  },[open,index,pathname,config,highlight]);
  if(!config)return null;
  const step=config.steps[index];
- function close(){setOpen(false);setHighlight(null);}
- return <><button type="button" className="module-guide-launcher" onClick={()=>{setIndex(0);setOpen(true);}}>✦ Tutorial deste módulo</button>{open&&<div className="module-guide-backdrop"><section className="module-guide-dialog" role="dialog" aria-modal="true" aria-labelledby="module-guide-title"><header><div><span>GUIA INTERATIVO · FARMÁCIA JR.</span><small>{config.title}</small></div><button type="button" aria-label="Fechar tutorial" onClick={close}>×</button></header><div className="module-guide-progress"><i style={{width:((index+1)/config.steps.length*100)+"%"}}/></div><div className="module-guide-body"><span className="eyebrow">ETAPA {index+1} DE {config.steps.length}</span><h2 id="module-guide-title">{step.title}</h2><p>{step.description}</p>{step.tip&&<aside>{step.tip}</aside>}<small className="module-guide-intro">{config.intro}</small></div><footer><button type="button" className="secondary-button" onClick={close}>Sair do tutorial</button><div><button type="button" className="secondary-button" disabled={index===0} onClick={()=>setIndex(v=>Math.max(0,v-1))}>Voltar</button><button type="button" className="primary-button" onClick={()=>index===config.steps.length-1?close():setIndex(v=>Math.min(config.steps.length-1,v+1))}>{index===config.steps.length-1?"Concluir":"Próximo"}</button></div></footer></section></div>}</>;
+ function close(){setOpen(false);}
+ return <><button type="button" className="module-guide-launcher" onClick={()=>{setIndex(0);setOpen(true);}}>✦ Tutorial deste módulo</button>{open&&<aside className="module-guide-panel" role="dialog" aria-modal="false" aria-labelledby="module-guide-title"><header><div><span>GUIA INTERATIVO · FARMÁCIA JR.</span><small>{config.title}</small></div><button type="button" aria-label="Fechar tutorial" onClick={close}>×</button></header><div className="module-guide-progress"><i style={{width:((index+1)/config.steps.length*100)+"%"}}/></div><div className="module-guide-body"><span className="eyebrow">ETAPA {index+1} DE {config.steps.length}</span><h2 id="module-guide-title">{step.title}</h2><p>{step.description}</p>{step.tip&&<aside>{step.tip}</aside>}<small className="module-guide-intro">{config.intro}</small></div><footer><button type="button" className="secondary-button" onClick={close}>Sair</button><div><button type="button" className="secondary-button" disabled={index===0} onClick={()=>setIndex(v=>Math.max(0,v-1))}>Voltar</button><button type="button" className="primary-button" onClick={()=>index===config.steps.length-1?close():setIndex(v=>Math.min(config.steps.length-1,v+1))}>{index===config.steps.length-1?"Concluir":"Próximo"}</button></div></footer></aside>}</>;
 }
