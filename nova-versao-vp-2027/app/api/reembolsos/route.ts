@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/server";
+import { createReembolsoFinalPdf } from "@/lib/documents/reembolso-report";
 
 export const runtime = "nodejs";
 
@@ -21,6 +22,79 @@ async function context() {
   const isAdmin = role === "admin";
   const allowed = (action: string) => isAdmin || permissions.some((p: { acao: string; permitido: boolean }) => p.acao === action && p.permitido);
   return { session, token, apiUrl, allowed };
+}
+
+async function generateFinalReport(ctx: { token: string; apiUrl: string }, reembolsoId: string) {
+  const scriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL;
+  const secret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
+  if (!scriptUrl || !secret) throw new Error("A integração com o Google Drive não está configurada.");
+  const rows = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?select=*&id=eq." + encodeURIComponent(reembolsoId));
+  const item = Array.isArray(rows) ? rows[0] : null;
+  if (!item || item.status !== "pago") throw new Error("O relatório só pode ser gerado após a confirmação do pagamento.");
+  if (item.relatorio_final_drive_file_id && item.relatorio_final_drive_url) return { ok: true, alreadyExists: true, url: item.relatorio_final_drive_url };
+  await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?id=eq." + encodeURIComponent(reembolsoId), {
+    method: "PATCH", headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ relatorio_final_status: "gerando", relatorio_final_erro: null }),
+  });
+  try {
+    const docs = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_documentos?select=*&reembolso_id=eq." + encodeURIComponent(reembolsoId));
+    const history = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_historico?select=*&reembolso_id=eq." + encodeURIComponent(reembolsoId));
+    const attachments: Array<{ fileName: string; mimeType: string; bytes: Uint8Array }> = [];
+    let totalBytes = 0;
+    for (const doc of (Array.isArray(docs) ? docs : [])) {
+      if (!doc.drive_file_id) continue;
+      const readResponse = await fetch(scriptUrl, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "readDriveFile", secret, fileId: doc.drive_file_id }),
+        cache: "no-store", redirect: "follow",
+      });
+      const readResult = await readResponse.json().catch(() => null);
+      if (!readResponse.ok || !readResult?.ok || typeof readResult.base64 !== "string") {
+        throw new Error("Não foi possível recuperar o anexo " + String(doc.nome_arquivo || doc.drive_file_id) + " do Drive. " + (readResult?.error || "Resposta inválida do Apps Script."));
+      }
+      const mimeType = String(readResult.mimeType || doc.mime_type || "");
+      if (!["application/pdf", "image/jpeg", "image/png"].includes(mimeType)) throw new Error("Tipo de anexo não permitido no relatório: " + mimeType);
+      const bytes = Buffer.from(readResult.base64, "base64");
+      totalBytes += bytes.byteLength;
+      if (totalBytes > 24 * 1024 * 1024) throw new Error("Os anexos ultrapassam o limite de 24 MB para montar o relatório final.");
+      attachments.push({ fileName: String(readResult.fileName || doc.nome_arquivo || "Anexo"), mimeType, bytes: new Uint8Array(bytes) });
+    }
+    if (!attachments.length) throw new Error("Nenhum comprovante foi encontrado para incorporar ao relatório.");
+    const pdfBytes = await createReembolsoFinalPdf(item, attachments, Array.isArray(history) ? history : []);
+    const month = String(item.data_cadastro || new Date().toISOString()).slice(0, 7);
+    const upload = await fetch(scriptUrl, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "upload", secret, reembolsoCode: String(item.codigo),
+        memberName: String(item.membro_nome || "Membro"), month,
+        fileName: "Relatório final de reembolso - " + String(item.codigo) + ".pdf",
+        mimeType: "application/pdf", base64: Buffer.from(pdfBytes).toString("base64"),
+      }),
+      cache: "no-store", redirect: "follow",
+    });
+    const uploadResult = await upload.json().catch(() => null);
+    if (!upload.ok || !uploadResult?.ok || !uploadResult.fileId) {
+      throw new Error("O PDF foi montado, mas não foi possível salvá-lo no Drive. " + (uploadResult?.error || "Resposta inválida do Apps Script."));
+    }
+    await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?id=eq." + encodeURIComponent(reembolsoId), {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        relatorio_final_drive_file_id: uploadResult.fileId,
+        relatorio_final_drive_url: uploadResult.webViewLink || null,
+        relatorio_final_gerado_em: new Date().toISOString(),
+        relatorio_final_status: "gerado",
+        relatorio_final_erro: null,
+      }),
+    });
+    return { ok: true, url: uploadResult.webViewLink || null };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Falha desconhecida ao gerar o relatório.";
+    await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos?id=eq." + encodeURIComponent(reembolsoId), {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ relatorio_final_status: "erro", relatorio_final_erro: message.slice(0, 1500) }),
+    }).catch(() => null);
+    return { ok: false, error: message };
+  }
 }
 
 async function requestData(apiUrl: string, token: string, path: string, init: RequestInit = {}) {
@@ -137,6 +211,13 @@ export async function PATCH(request: NextRequest) {
       await requestData(ctx.apiUrl, ctx.token, "/vp_notificacoes?id=eq." + encodeURIComponent(notificationId), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ lida_em: new Date().toISOString() }) });
       return NextResponse.json({ ok: true });
     }
+    if (action === "gerar_relatorio") {
+      const isAdmin = ((ctx.session.user as { role?: string }).role || "user") === "admin";
+      if (!isAdmin) return NextResponse.json({ error: "Somente a Vice-Presidente pode gerar novamente o relatório final." }, { status: 403 });
+      if (!id) return NextResponse.json({ error: "Reembolso inválido." }, { status: 400 });
+      const result = await generateFinalReport(ctx, id);
+      return result.ok ? NextResponse.json({ reportGenerated: true, reportUrl: result.url, alreadyExists: !!result.alreadyExists }) : NextResponse.json({ reportGenerated: false, error: result.error }, { status: 502 });
+    }
     if (!id) return NextResponse.json({ error: "Reembolso inválido." }, { status: 400 });
     const isAdmin = ((ctx.session.user as { role?: string }).role || "user") === "admin";
     if (action === "pagar" && !isAdmin) return NextResponse.json({ error: "Somente a Vice-Presidente pode registrar pagamentos." }, { status: 403 });
@@ -190,6 +271,10 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "A situação do reembolso mudou durante a operação. Nenhuma alteração de status foi aplicada; atualize a lista." }, { status: 409 });
     }
     await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ reembolso_id: id, ator_user_id: ctx.session.user.id, acao: "reembolso_" + audit, detalhes: patch }) });
+    if (action === "pagar") {
+      const report = await generateFinalReport(ctx, id);
+      return NextResponse.json({ row: rows[0], reportGenerated: report.ok, reportUrl: report.ok ? report.url : null, reportError: report.ok ? null : report.error });
+    }
     return NextResponse.json({ row: rows[0] });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Não foi possível atualizar." }, { status: 500 });
