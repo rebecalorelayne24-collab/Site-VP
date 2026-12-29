@@ -288,7 +288,9 @@ export default function UserManagement() {
         <section className="admin-panel">
           <div className="admin-panel-title"><div><span className="eyebrow">EQUIPE DA VICE-PRESIDÊNCIA</span><h2>Integrantes e acessos</h2></div><button className="admin-refresh" onClick={() => void loadUsers()}>Atualizar</button></div>
           {loading ? <p className="admin-empty">Carregando integrantes...</p> : users.length === 0 ? <p className="admin-empty">Nenhuma integrante encontrada.</p> : (
-            <label className="user-search">Buscar integrante<input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Nome, e-mail, cargo ou situação" /></label>\n            <div className="user-list">{filteredUsers.map((user) => {
+            <>
+              <label className="user-search">Buscar integrante<input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Nome, e-mail, cargo ou situação" /></label>
+              {filteredUsers.length === 0 ? <p className="admin-empty">Nenhuma integrante corresponde à busca.</p> : <div className="user-list">{filteredUsers.map((user) => {
               const isActive = user.status === "ativo" && !user.bloqueado;
               return <div className={"user-row " + (selected?.user_id === user.user_id ? "selected" : "")} key={user.user_id}>
                 <button className="user-main" onClick={() => void loadPermissions(user)}>
@@ -299,7 +301,8 @@ export default function UserManagement() {
                 {!user.email_verificado && user.cargo !== "vice_presidente" && <button className="user-toggle" disabled={resendingUserId === user.user_id} onClick={() => void resendFirstAccess(user)}>{resendingUserId === user.user_id ? "Enviando..." : "Enviar código de primeiro acesso"}</button>}
                 {user.cargo !== "vice_presidente" && <button className="user-toggle" disabled={saving} onClick={() => void toggleStatus(user)}>{isActive ? "Inativar" : "Reativar"}</button>}
               </div>;
-            })}</div>
+            })}</div>}
+            </>
           )}
         </section>
         <section className="admin-panel permission-panel">
