@@ -43,7 +43,7 @@ export default async function Home() {
     return <main className="shell"><section className="workspace"><div className="content"><h1>Seu acesso precisa ser regularizado.</h1><p>Entre novamente ou procure a Vice-Presidente.</p><SignOutButton /></div></section></main>;
   }
   const canView = (moduleId: string) => access.isAdmin || access.permissions.some(
-    (permission) => permission.modulo === (moduleId === "painel_executivo" ? "financeiro" : moduleId) && permission.acao === "visualizar" && permission.permitido,
+    (permission) => permission.modulo === moduleId && permission.acao === "visualizar" && permission.permitido,
   );
   const displayName = access.displayName;
   const visibleNavigation = navigation.map((group) => ({

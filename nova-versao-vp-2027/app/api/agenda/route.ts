@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/server";
+import { getCurrentAccess, hasModulePermission } from "@/lib/auth/permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,12 +8,13 @@ export const dynamic = "force-dynamic";
 async function context() {
   const { data: session } = await auth.getSession();
   if (!session?.user) return { response: NextResponse.json({ error: "Sessão expirada." }, { status: 401 }) };
-  if ((session.user as { role?: string }).role !== "admin") return { response: NextResponse.json({ error: "A agenda central é gerenciada pela Vice-Presidência." }, { status: 403 }) };
+  const access = await getCurrentAccess();
+  if (!access || access.profileStatus !== "ativo" || !hasModulePermission(access, "agenda", "visualizar")) return { response: NextResponse.json({ error: "Você não tem permissão para visualizar a agenda." }, { status: 403 }) };
   const result = await (auth as unknown as { token: () => Promise<{ data?: { token?: string } | null; error?: unknown }> }).token();
   const token = result.data?.token;
   const apiUrl = process.env.NEON_DATA_API_URL;
   if (result.error || !token || !apiUrl) return { response: NextResponse.json({ error: "Não foi possível validar o acesso ao banco." }, { status: 503 }) };
-  return { session, token, apiUrl };
+  return { session, access, token, apiUrl };
 }
 
 async function db(ctx: { apiUrl: string; token: string }, path: string, init: RequestInit = {}) {
@@ -40,6 +42,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const action = String(body.action || "");
     if (action === "create") {
+      if (!hasModulePermission(ctx.access, "agenda", "cadastrar")) return NextResponse.json({ error: "Você tem acesso de visualização, mas não permissão para cadastrar compromissos." }, { status: 403 });
       const titulo = String(body.titulo || "").trim();
       const inicio = new Date(String(body.inicio || ""));
       const fimText = String(body.fim || "").trim();
@@ -60,6 +63,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ event: Array.isArray(saved) ? saved[0] : saved });
     }
     if (action === "status") {
+      if (!hasModulePermission(ctx.access, "agenda", "editar")) return NextResponse.json({ error: "Você não tem permissão para alterar compromissos." }, { status: 403 });
       const id = String(body.id || "");
       const status = String(body.status || "");
       if (!id || !["agendado", "concluido", "cancelado"].includes(status)) return NextResponse.json({ error: "Situação inválida." }, { status: 400 });

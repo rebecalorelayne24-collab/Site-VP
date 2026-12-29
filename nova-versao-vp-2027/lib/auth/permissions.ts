@@ -81,3 +81,9 @@ export async function requireAdminAccess() {
   if (access.profileStatus !== "ativo" || !access.isAdmin) redirect("/");
   return access;
 }
+
+export function hasModulePermission(access: CurrentAccess | null, moduleId: string, action = "visualizar") {
+  return Boolean(access && (access.isAdmin || access.permissions.some(
+    (permission) => permission.modulo === moduleId && permission.acao === action && permission.permitido,
+  )));
+}

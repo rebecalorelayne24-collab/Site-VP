@@ -85,42 +85,31 @@ export async function POST(request: NextRequest) {
       created = true;
     }
 
-    await dataApi(access.apiUrl, access.token, "/vp_perfis?on_conflict=user_id", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({
-        user_id: userId,
-        nome_exibicao: name,
-        cargo: "assessora",
-        status: "ativo",
-        gestao_inicio: 2027,
-        criado_por: access.session.user.id,
-      }),
-    });
+    if (created) {
+      await dataApi(access.apiUrl, access.token, "/vp_perfis?on_conflict=user_id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({
+          user_id: userId, nome_exibicao: name, cargo: "assessora", status: "ativo",
+          gestao_inicio: 2027, criado_por: access.session.user.id,
+        }),
+      });
 
-    await dataApi(access.apiUrl, access.token, "/vp_permissoes?on_conflict=user_id,modulo,acao", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(["visualizar", "cadastrar", "editar"].map((acao) => ({
-        user_id: userId, modulo: "eventos", acao, permitido: true, atualizado_por: access.session.user.id,
-      }))),
-    });
-
-    await dataApi(access.apiUrl, access.token, "/vp_permissoes?on_conflict=user_id,modulo,acao", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(["visualizar", "editar", "gerenciar"].map((acao) => ({
-        user_id: userId, modulo: "contratos", acao, permitido: true, atualizado_por: access.session.user.id,
-      }))),
-    });
-
-    await dataApi(access.apiUrl, access.token, "/vp_permissoes?on_conflict=user_id,modulo,acao", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(["visualizar", "editar", "gerenciar"].map((acao) => ({
-        user_id: userId, modulo: "precificacao", acao, permitido: true, atualizado_por: access.session.user.id,
-      }))),
-    });
+      // Novas integrantes começam com consulta liberada; ações de escrita são individuais.
+      const viewOnlyModules = [
+        "painel_executivo", "financeiro", "precificacao", "planejamento_departamental",
+        "compras", "conhecimento", "eventos", "reembolsos", "documentos",
+        "contratos", "equipe", "processos", "academia", "auditoria", "agenda", "riscos",
+      ];
+      await dataApi(access.apiUrl, access.token, "/vp_permissoes?on_conflict=user_id,modulo,acao", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify(viewOnlyModules.map((modulo) => ({
+          user_id: userId, modulo, acao: "visualizar", permitido: true,
+          atualizado_por: access.session.user.id,
+        }))),
+      });
+    }
 
     await dataApi(access.apiUrl, access.token, "/vp_auditoria", {
       method: "POST",
@@ -128,10 +117,10 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         ator_user_id: access.session.user.id,
         usuario_afetado_id: userId,
-        acao: existing ? "cadastro_pendente_regularizado" : "integrante_cadastrada",
+        acao: existing ? "novo_convite_conta_existente" : "integrante_cadastrada",
         entidade: "vp_perfis",
         entidade_id: userId,
-        detalhes: { email, cargo: "assessora", conta_nova: created },
+        detalhes: { email, conta_nova: created, perfil_e_permissoes_preservados: Boolean(existing) },
       }),
     });
 

@@ -13,6 +13,10 @@ type PermissionRow = { modulo: string; acao: string; permitido: boolean };
 const MODULES = [
   { id: "painel_executivo", label: "Painel Executivo", actions: ["visualizar"] },
   { id: "financeiro", label: "Gestão Financeira", actions: ["visualizar", "editar", "aprovar"] },
+  { id: "precificacao", label: "Precificação", actions: ["visualizar", "cadastrar", "editar", "gerenciar"] },
+  { id: "planejamento_departamental", label: "Planejamento Departamental", actions: ["visualizar", "cadastrar", "editar", "gerenciar"] },
+  { id: "agenda", label: "Agenda e Calendário", actions: ["visualizar", "cadastrar", "editar", "gerenciar"] },
+  { id: "riscos", label: "Gestão de Riscos", actions: ["visualizar", "cadastrar", "editar", "gerenciar"] },
   { id: "compras", label: "Compras e Solicitações", actions: ["visualizar", "cadastrar", "editar", "aprovar"] },
   { id: "conhecimento", label: "Gestão do Conhecimento e Transição", actions: ["visualizar", "cadastrar", "editar", "gerenciar"] },
   { id: "eventos", label: "Planejamento de Eventos", actions: ["visualizar", "cadastrar", "editar"] },

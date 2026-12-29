@@ -5,7 +5,7 @@ import ActionPlanGoals from "@/components/painel-executivo/action-plan-goals";
 export const dynamic = "force-dynamic";
 
 export default async function PainelExecutivoPage() {
-  await requireModulePermission("financeiro", "visualizar");
+  await requireModulePermission("painel_executivo", "visualizar");
   return (
     <main className="shell">
       <section className="workspace finance-workspace">
