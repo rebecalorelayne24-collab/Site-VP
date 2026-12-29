@@ -151,7 +151,7 @@ export default function UserManagement() {
       if (!response.ok) throw new Error(result.error || "Não foi possível cadastrar a integrante.");
 
       let invitationMessage = result.reusedExisting
-        ? "Conta existente regularizada. "
+        ? "Conta já existente; perfil e permissões foram preservados. "
         : "Conta criada. ";
       try {
         const otp = await (authClient as any).forgetPassword.emailOtp({ email: cleanEmail });
