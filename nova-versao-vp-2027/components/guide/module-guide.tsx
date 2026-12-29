@@ -144,11 +144,12 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
   {title:"Preparar a próxima gestão",description:"Antes do encerramento do mandato, revise itens pendentes, conteúdos em revisão e responsabilidades sem sucessora definida. O módulo organiza a memória institucional; a conferência final do repasse deve ser feita pela equipe.",target:".knowledge-wrap"}
  ]},
  "/riscos":{title:"Gestão de Riscos e Conformidade",intro:"Registre ameaças, avalie criticidade e acompanhe planos de resposta.",steps:[
-  {title:"Mapa de riscos",description:"Consulte os riscos cadastrados e os indicadores de acompanhamento. O módulo é destinado à gestão da Vice-Presidência.",target:".content"},
-  {title:"Registrar um risco",description:"Informe título, categoria, área afetada, responsável e prazo. Descreva o evento de risco com clareza, sem misturar causas, consequências e ações.",target:".panel",example:["Risco: Atraso na prestação de contas de despesas","Categoria: Financeiro/operacional","Área afetada: Vice-Presidência","Causa: Comprovantes enviados fora do prazo","Consequência: Fechamento mensal atrasado","Responsável: Assessora financeira (exemplo)"]},
-  {title:"Avaliar probabilidade e impacto",description:"Atribua notas de 1 a 5 para probabilidade e impacto. A criticidade é calculada pela multiplicação das duas notas: 15 a 25 crítico, 8 a 14 alto, 4 a 7 moderado e 1 a 3 baixo.",target:".content"},
-  {title:"Plano de resposta e evidências",description:"Registre as medidas previstas no plano de ação e mantenha evidências ou observações úteis para acompanhar a resposta.",target:".content"},
-  {title:"Atualizar situação",description:"Altere a situação conforme o andamento: identificado, em tratamento, monitoramento, resolvido ou aceito. Atualize o registro quando houver mudança relevante.",target:".content"}
+  {title:"Mapa de riscos",description:"Confira os indicadores gerais e a lista de riscos cadastrados. Antes de alterar qualquer situação, consulte a descrição, criticidade, responsável e plano de ação.",target:".risk-summary"},
+  {title:"Abrir o cadastro de risco",description:"Clique em “Registrar risco” para abrir o formulário. O cadastro só deve ser preenchido depois que o formulário estiver visível.",target:".risk-map-heading"},
+  {title:"Preencher e avaliar o risco",description:"Informe título, categoria, área afetada, responsável, prazo, descrição, causa, consequência e plano de ação. Atribua probabilidade e impacto no próprio cadastro, usando critérios consistentes.",target:".risk-create",example:["Risco: Atraso na prestação de contas de despesas","Categoria: Financeiro/operacional","Área afetada: Vice-Presidência","Causa: Comprovantes enviados fora do prazo","Consequência: Fechamento mensal atrasado","Responsável: Assessora financeira (exemplo)"]},
+  {title:"Conferir a criticidade",description:"Revise as notas de probabilidade e impacto antes de salvar. A criticidade é calculada pela multiplicação das duas notas: 15 a 25 crítico, 8 a 14 alto, 4 a 7 moderado e 1 a 3 baixo.",target:".risk-create"},
+  {title:"Plano de resposta e evidências",description:"Registre medidas preventivas ou corretivas no plano de ação e acrescente evidências ou observações que permitam acompanhar a resposta.",target:".risk-create"},
+  {title:"Atualizar situação",description:"Depois de salvar, localize o risco na lista e atualize a situação conforme o andamento: identificado, em tratamento, monitoramento, resolvido ou aceito. Faça a alteração quando houver mudança relevante.",target:".risk-card"}
  ]},
 
 };
