@@ -1,0 +1,1 @@
+ALTER TABLE public.vp_reembolsos ADD COLUMN IF NOT EXISTS pagamento_em_processamento boolean NOT NULL DEFAULT false;
