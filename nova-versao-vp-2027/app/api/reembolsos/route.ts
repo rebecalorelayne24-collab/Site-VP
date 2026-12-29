@@ -146,7 +146,7 @@ export async function POST(request: NextRequest) {
     const complete = form.get("completo") === "true";
     const row = await requestData(ctx.apiUrl, ctx.token, "/vp_reembolsos", {
       method: "POST", headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ membro_nome, membro_email: String(form.get("membro_email") || "") || null, descricao, valor_solicitado: valor, data_despesa: String(form.get("data_despesa") || "") || null, observacoes: String(form.get("observacoes") || "") || null, status: complete ? "completo" : "pendente_complemento", data_completo: complete ? new Date().toISOString() : null, cadastrado_por: ctx.session.user.id }),
+      body: JSON.stringify({ membro_nome, membro_email: String(form.get("membro_email") || "") || null, descricao, valor_solicitado: valor, data_despesa: String(form.get("data_despesa") || "") || null, categoria: String(form.get("categoria") || "") || null, fornecedor: String(form.get("fornecedor") || "") || null, observacoes: String(form.get("observacoes") || "") || null, status: complete ? "completo" : "pendente_complemento", data_completo: complete ? new Date().toISOString() : null, cadastrado_por: ctx.session.user.id }),
     });
     const created = Array.isArray(row) ? row[0] : row;
     await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ reembolso_id: created.id, ator_user_id: ctx.session.user.id, acao: "reembolso_cadastrado", detalhes: { status: created.status } }) });
