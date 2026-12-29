@@ -91,9 +91,9 @@ const guides:Record<string,{title:string;intro:string;steps:Step[]}>={
  ]},
  "/academia":{title:"Academia da VP",intro:"Conheça os conteúdos de capacitação e acompanhe seu progresso.",steps:[
   {title:"Meu progresso",description:"A área de progresso mostra o acompanhamento individual dos conteúdos concluídos. Use-a para identificar o que já estudou e o que ainda está pendente.",target:".academy-progress"},
-  {title:"Trilhas e categorias",description:"Os materiais são agrupados por categoria ou trilha. Abra os conteúdos na sequência recomendada quando houver uma ordem de aprendizagem.",target:".academy-progress"},
-  {title:"Materiais e links",description:"Abra documentos, vídeos e links cadastrados para estudar. Confira o título e a descrição para entender o objetivo de cada conteúdo.",target:".academy-progress"},
-  {title:"Registrar conclusão",description:"Depois de concluir um material, utilize a opção de conclusão disponível no próprio conteúdo para atualizar seu progresso. Marque como concluído somente o que realmente estudou.",target:".academy-progress"},
+  {title:"Trilhas e categorias",description:"Os materiais são agrupados por categoria ou trilha. Abra a trilha correspondente e siga a sequência recomendada quando houver uma ordem de aprendizagem.",target:".academy-track"},
+  {title:"Materiais e links",description:"Em cada trilha, confira o título, a descrição e o tipo do material. Use “Acessar” para abrir o documento, vídeo ou link cadastrado.",target:".academy-item"},
+  {title:"Registrar conclusão",description:"Depois de estudar o material, use o controle ao lado daquele conteúdo para marcar a conclusão. Não marque materiais que ainda não foram estudados.",target:".academy-item .academy-check"},
   {title:"Gestão de conteúdos",description:"Para perfis administradores, Adicionar conteúdo permite cadastrar título, categoria, tipo e endereço ou material de apoio. Revise os links e a descrição antes de publicar.",target:".academy-adminbar"}
  ]},
  "/auditoria":{title:"Auditoria",intro:"Consulte o histórico de ações registradas e entenda os filtros e detalhes disponíveis.",steps:[
