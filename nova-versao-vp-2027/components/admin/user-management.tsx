@@ -106,6 +106,14 @@ export default function UserManagement() {
     });
   };
 
+  const applyPermissionPreset = (mode: "read_only" | "none") => {
+    setPermissions(MODULES.flatMap((module) => module.actions.map((action) => ({
+      modulo: module.id, acao: action, permitido: mode === "read_only" && action === "visualizar",
+    }))));
+    setNotice(mode === "read_only" ? "Modelo de somente consulta aplicado. Salve para confirmar." : "Todas as permissões foram desmarcadas. Salve para confirmar.");
+    setError("");
+  };
+
   const savePermissions = async () => {
     if (!selected) return;
     setSaving(true); setError(""); setNotice("");
@@ -319,6 +327,10 @@ export default function UserManagement() {
               </div>
             </div>
             <p className="permission-hint">Marque somente as ações necessárias para essa integrante. A Vice-Presidente mantém acesso administrativo completo. As alterações só entram em vigor após salvar.</p>
+            {selected.cargo !== "vice_presidente" && <div className="permission-presets">
+              <button type="button" className="admin-refresh" onClick={() => applyPermissionPreset("read_only")}>Aplicar somente consulta</button>
+              <button type="button" className="admin-refresh" onClick={() => applyPermissionPreset("none")}>Desmarcar todas</button>
+            </div>}
             <div className="permission-table">{MODULES.map((module) => <div className="permission-module" key={module.id}>
               <strong>{module.label}</strong><div className="permission-actions">{module.actions.map((action) => <label key={action}>
                 <input type="checkbox" checked={permissionValue(module.id, action)} onChange={(event) => setPermission(module.id, action, event.target.checked)} />{ACTION_LABELS[action]}
