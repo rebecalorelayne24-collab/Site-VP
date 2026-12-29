@@ -141,13 +141,8 @@ export async function PATCH(request: NextRequest) {
     const action = body.action;
     if (action === "update_profile") {
       const name = typeof body.name === "string" ? body.name.trim() : "";
-      const cargo = typeof body.cargo === "string" ? body.cargo.trim() : "";
-      const allowedCargo = ["assessora", "vice_presidente"];
-      if (!userId || !name || name.length > 160 || !allowedCargo.includes(cargo)) {
+      if (!userId || !name || name.length > 160) {
         return NextResponse.json({ error: "Informe nome e cargo válidos." }, { status: 400 });
-      }
-      if (userId === access.session.user.id && cargo !== "vice_presidente") {
-        return NextResponse.json({ error: "O cargo da conta administrativa principal não pode ser alterado por esta tela." }, { status: 400 });
       }
       const existing = await dataApi(access.apiUrl, access.token, "/vp_perfis?select=user_id&user_id=eq." + encodeURIComponent(userId));
       if (!Array.isArray(existing) || !existing.length) {
@@ -156,7 +151,7 @@ export async function PATCH(request: NextRequest) {
       await dataApi(access.apiUrl, access.token, "/vp_perfis?user_id=eq." + encodeURIComponent(userId), {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ nome_exibicao: name, cargo, atualizado_em: new Date().toISOString() }),
+        body: JSON.stringify({ nome_exibicao: name, atualizado_em: new Date().toISOString() }),
       });
       await dataApi(access.apiUrl, access.token, "/vp_auditoria", {
         method: "POST",
@@ -164,7 +159,7 @@ export async function PATCH(request: NextRequest) {
         body: JSON.stringify({
           ator_user_id: access.session.user.id, usuario_afetado_id: userId,
           acao: "dados_cadastrais_atualizados", entidade: "vp_perfis", entidade_id: userId,
-          detalhes: { nome_exibicao: name, cargo },
+          detalhes: { nome_exibicao: name },
         }),
       });
       return NextResponse.json({ success: true });
