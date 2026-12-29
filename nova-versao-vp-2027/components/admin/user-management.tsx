@@ -46,6 +46,10 @@ export default function UserManagement() {
   const [email, setEmail] = useState("");
   const [createBusy, setCreateBusy] = useState(false);
   const [resendingUserId, setResendingUserId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editCargo, setEditCargo] = useState("assessora");
   const dataApi = process.env.NEXT_PUBLIC_NEON_DATA_API_URL;
 
   const getToken = useCallback(async () => {
@@ -82,7 +86,7 @@ export default function UserManagement() {
   useEffect(() => { void loadUsers(); }, [loadUsers]);
 
   const loadPermissions = useCallback(async (user: UserRow) => {
-    setSelected(user); setError(""); setNotice("");
+    setSelected(user); setEditName(user.nome || ""); setEditCargo(user.cargo || "assessora"); setEditingProfile(false); setError(""); setNotice("");
     try {
       const rows = await apiRequest("/vp_permissoes?select=modulo,acao,permitido&user_id=eq." + encodeURIComponent(user.user_id));
       setPermissions(Array.isArray(rows) ? rows : []);
@@ -201,6 +205,29 @@ export default function UserManagement() {
   };
 
   const activeCount = useMemo(() => users.filter((user) => user.status === "ativo" && !user.bloqueado).length, [users]);
+  const filteredUsers = useMemo(() => {
+    const term = searchTerm.trim().toLocaleLowerCase("pt-BR");
+    if (!term) return users;
+    return users.filter((user) => [user.nome, user.email, user.cargo, user.status].some((value) => (value || "").toLocaleLowerCase("pt-BR").includes(term)));
+  }, [users, searchTerm]);
+  const saveProfile = async () => {
+    if (!selected) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/admin/users", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: selected.user_id, action: "update_profile", name: editName.trim(), cargo: editCargo }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível atualizar os dados cadastrais.");
+      const updated = { ...selected, nome: editName.trim(), cargo: editCargo };
+      setSelected(updated);
+      setUsers((current) => current.map((user) => user.user_id === updated.user_id ? updated : user));
+      setEditingProfile(false);
+      setNotice("Dados cadastrais atualizados e registrados na auditoria.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Não foi possível atualizar os dados cadastrais."); }
+    finally { setSaving(false); }
+  };
   const pendingEmailCount = useMemo(() => users.filter((user) => !user.email_verificado && user.cargo !== "vice_presidente").length, [users]);
 
   const uploadProfilePhoto = async (user: UserRow, file?: File) => {
@@ -261,7 +288,7 @@ export default function UserManagement() {
         <section className="admin-panel">
           <div className="admin-panel-title"><div><span className="eyebrow">EQUIPE DA VICE-PRESIDÊNCIA</span><h2>Integrantes e acessos</h2></div><button className="admin-refresh" onClick={() => void loadUsers()}>Atualizar</button></div>
           {loading ? <p className="admin-empty">Carregando integrantes...</p> : users.length === 0 ? <p className="admin-empty">Nenhuma integrante encontrada.</p> : (
-            <div className="user-list">{users.map((user) => {
+            <label className="user-search">Buscar integrante<input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Nome, e-mail, cargo ou situação" /></label>\n            <div className="user-list">{filteredUsers.map((user) => {
               const isActive = user.status === "ativo" && !user.bloqueado;
               return <div className={"user-row " + (selected?.user_id === user.user_id ? "selected" : "")} key={user.user_id}>
                 <button className="user-main" onClick={() => void loadPermissions(user)}>
@@ -278,13 +305,19 @@ export default function UserManagement() {
         <section className="admin-panel permission-panel">
           <div className="admin-panel-title"><div><span className="eyebrow">CONTROLE INDIVIDUAL</span><h2>Permissões</h2></div></div>
           {!selected ? <p className="admin-empty">Selecione uma integrante para configurar os acessos.</p> : <>
+            <div className="profile-edit-heading"><h3>Dados cadastrais</h3><button className="admin-refresh" onClick={() => { setEditingProfile((value) => !value); setEditName(selected.nome || ""); setEditCargo(selected.cargo || "assessora"); }}>{editingProfile ? "Cancelar edição" : "Editar dados"}</button></div>
+            {editingProfile && <div className="admin-form profile-edit-form">
+              <label>Nome de exibição<input value={editName} maxLength={160} onChange={(event) => setEditName(event.target.value)} /></label>
+              <label>Cargo<select value={editCargo} onChange={(event) => setEditCargo(event.target.value)}><option value="assessora">Assessora</option><option value="vice_presidente">Vice-Presidente</option></select></label>
+              <button className="admin-primary" disabled={saving || !editName.trim()} onClick={() => void saveProfile()}>{saving ? "Salvando..." : "Salvar dados cadastrais"}</button>
+            </div>}
             <div className="permission-user">
               <span className="user-avatar profile-photo-large">{selected.foto_perfil_url ? <img src={selected.foto_perfil_url} alt={"Foto de " + (selected.nome || selected.email)} /> : (selected.nome || selected.email).slice(0, 2).toUpperCase()}</span>
               <div><strong>{selected.nome || selected.email}</strong><span>{selected.email}</span>
                 <label className="photo-upload">Atualizar foto de perfil<input type="file" accept="image/*" disabled={saving} onChange={(event) => { void uploadProfilePhoto(selected, event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
               </div>
             </div>
-            <p className="permission-hint">Marque somente as ações necessárias para essa integrante. A Vice-Presidente mantém acesso administrativo completo.</p>
+            <p className="permission-hint">Marque somente as ações necessárias para essa integrante. A Vice-Presidente mantém acesso administrativo completo. As alterações só entram em vigor após salvar.</p>
             <div className="permission-table">{MODULES.map((module) => <div className="permission-module" key={module.id}>
               <strong>{module.label}</strong><div className="permission-actions">{module.actions.map((action) => <label key={action}>
                 <input type="checkbox" checked={permissionValue(module.id, action)} onChange={(event) => setPermission(module.id, action, event.target.checked)} />{ACTION_LABELS[action]}
