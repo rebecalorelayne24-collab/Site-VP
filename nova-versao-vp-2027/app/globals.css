@@ -1039,3 +1039,5 @@ a { color: inherit; text-decoration: none; }
  .module-guide-panel>footer .secondary-button,.module-guide-panel>footer .primary-button{min-height:31px;padding:0 9px;font-size:9px}
  .vp-tour-highlight{scroll-margin-top:90px;scroll-margin-bottom:42vh}
 }
+
+.module-guide-example{margin:14px 0;padding:13px 14px;border:1px solid #ead5df;border-radius:12px;background:#fff8fb}.module-guide-example>strong{display:block;color:#8f3e60;font-size:11px;letter-spacing:.02em}.module-guide-example ul{margin:9px 0;padding-left:18px;color:#5e4b54;font-size:12px;line-height:1.55}.module-guide-example li+li{margin-top:3px}.module-guide-example small{display:block;margin-top:9px;color:#927d86;font-size:10px;line-height:1.45}
