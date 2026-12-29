@@ -49,7 +49,6 @@ export default function UserManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [editingProfile, setEditingProfile] = useState(false);
   const [editName, setEditName] = useState("");
-  const [editCargo, setEditCargo] = useState("assessora");
   const dataApi = process.env.NEXT_PUBLIC_NEON_DATA_API_URL;
 
   const getToken = useCallback(async () => {
@@ -86,7 +85,7 @@ export default function UserManagement() {
   useEffect(() => { void loadUsers(); }, [loadUsers]);
 
   const loadPermissions = useCallback(async (user: UserRow) => {
-    setSelected(user); setEditName(user.nome || ""); setEditCargo(user.cargo || "assessora"); setEditingProfile(false); setError(""); setNotice("");
+    setSelected(user); setEditName(user.nome || ""); setEditingProfile(false); setError(""); setNotice("");
     try {
       const rows = await apiRequest("/vp_permissoes?select=modulo,acao,permitido&user_id=eq." + encodeURIComponent(user.user_id));
       setPermissions(Array.isArray(rows) ? rows : []);
@@ -216,11 +215,11 @@ export default function UserManagement() {
     try {
       const response = await fetch("/api/admin/users", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: selected.user_id, action: "update_profile", name: editName.trim(), cargo: editCargo }),
+        body: JSON.stringify({ userId: selected.user_id, action: "update_profile", name: editName.trim() }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Não foi possível atualizar os dados cadastrais.");
-      const updated = { ...selected, nome: editName.trim(), cargo: editCargo };
+      const updated = { ...selected, nome: editName.trim() };
       setSelected(updated);
       setUsers((current) => current.map((user) => user.user_id === updated.user_id ? updated : user));
       setEditingProfile(false);
@@ -308,10 +307,9 @@ export default function UserManagement() {
         <section className="admin-panel permission-panel">
           <div className="admin-panel-title"><div><span className="eyebrow">CONTROLE INDIVIDUAL</span><h2>Permissões</h2></div></div>
           {!selected ? <p className="admin-empty">Selecione uma integrante para configurar os acessos.</p> : <>
-            <div className="profile-edit-heading"><h3>Dados cadastrais</h3><button className="admin-refresh" onClick={() => { setEditingProfile((value) => !value); setEditName(selected.nome || ""); setEditCargo(selected.cargo || "assessora"); }}>{editingProfile ? "Cancelar edição" : "Editar dados"}</button></div>
+            <div className="profile-edit-heading"><h3>Dados cadastrais</h3><button className="admin-refresh" onClick={() => { setEditingProfile((value) => !value); setEditName(selected.nome || ""); }}>{editingProfile ? "Cancelar edição" : "Editar dados"}</button></div>
             {editingProfile && <div className="admin-form profile-edit-form">
               <label>Nome de exibição<input value={editName} maxLength={160} onChange={(event) => setEditName(event.target.value)} /></label>
-              <label>Cargo<select value={editCargo} onChange={(event) => setEditCargo(event.target.value)}><option value="assessora">Assessora</option><option value="vice_presidente">Vice-Presidente</option></select></label>
               <button className="admin-primary" disabled={saving || !editName.trim()} onClick={() => void saveProfile()}>{saving ? "Salvando..." : "Salvar dados cadastrais"}</button>
             </div>}
             <div className="permission-user">
