@@ -2,7 +2,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 type ReembolsoData = Record<string, unknown> & {
   codigo?: number | string; membro_nome?: string; membro_email?: string | null; descricao?: string;
-  valor_solicitado?: number | string; valor_aprovado?: number | string | null; observacoes?: string | null;
+  valor_solicitado?: number | string; valor_aprovado?: number | string | null; observacoes?: string | null; data_despesa?: string | null; categoria?: string | null; fornecedor?: string | null; conta_origem?: string | null; conta_pagamento?: string | null;
   data_cadastro?: string; data_completo?: string | null; data_decisao?: string | null; data_pagamento?: string | null;
   status?: string; justificativa_decisao?: string | null; cadastrado_por?: string; decisao_por?: string | null; pago_por?: string | null;
 };
@@ -52,6 +52,9 @@ export async function createReembolsoFinalPdf(data: ReembolsoData, attachments: 
   line("Solicitante", data.membro_nome);
   line("E-mail", data.membro_email);
   line("Descrição / justificativa", data.descricao);
+  line("Categoria da despesa", data.categoria);
+  line("Fornecedor / estabelecimento", data.fornecedor);
+  line("Data da despesa", date(data.data_despesa));
   line("Observações", data.observacoes);
   line("Cadastrado em", date(data.data_cadastro));
   line("Cadastrado por (ID interno)", data.cadastrado_por);
@@ -68,6 +71,7 @@ export async function createReembolsoFinalPdf(data: ReembolsoData, attachments: 
   heading("4. Pagamento");
   line("Data do pagamento", date(data.data_pagamento));
   line("Responsável pelo pagamento (ID interno)", data.pago_por);
+  line("Conta de origem do pagamento", data.conta_origem ?? data.conta_pagamento);
   heading("5. Histórico de movimentações");
   if (!history.length) line("Histórico", "Nenhum evento adicional registrado.");
   for (const item of history) {
