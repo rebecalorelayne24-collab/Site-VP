@@ -201,6 +201,7 @@ export default function UserManagement() {
   };
 
   const activeCount = useMemo(() => users.filter((user) => user.status === "ativo" && !user.bloqueado).length, [users]);
+  const pendingEmailCount = useMemo(() => users.filter((user) => !user.email_verificado && user.cargo !== "vice_presidente").length, [users]);
 
   const uploadProfilePhoto = async (user: UserRow, file?: File) => {
     if (!file) return;
@@ -241,7 +242,7 @@ export default function UserManagement() {
       <div className="admin-stats">
         <div><span>Integrantes cadastradas</span><strong>{users.length}</strong></div>
         <div><span>Acessos ativos</span><strong>{activeCount}</strong></div>
-        <div><span>Vagas previstas</span><strong>{Math.max(0, 5 - users.length)}</strong></div>
+        <div><span>E-mails pendentes</span><strong>{pendingEmailCount}</strong></div>
       </div>
       {notice && <div className="admin-notice">{notice}</div>}
       {error && <div className="admin-error">{error}</div>}
