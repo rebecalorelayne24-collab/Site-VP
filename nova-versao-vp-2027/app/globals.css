@@ -1088,3 +1088,16 @@ a { color: inherit; text-decoration: none; }
 .notification-empty{padding:18px;color:#76656d;font-size:11px}
 @media(max-width:1100px){.home-module-group .shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.home-attention{grid-template-columns:1fr}.home-module-group .shortcut-grid{grid-template-columns:1fr}.notification-popover{position:fixed;top:66px;right:10px;max-height:calc(100vh - 82px)}.notification-item{flex-direction:column}.notification-actions{width:100%;flex-direction:row;justify-content:flex-end;flex-wrap:wrap}}
+
+
+/* Melhorias de legibilidade e filtros do módulo de reembolsos */
+body { font-size: 15px; }
+.nav-item { font-size: 13px; min-height: 43px; }
+.side-label { font-size: 11px; }
+.eyebrow, .module-eyebrow { font-size: 11px; }
+.reimbursement-filters { display:flex; align-items:end; flex-wrap:wrap; gap:12px; margin:14px 0 16px; padding:13px; border:1px solid #f0e5e9; border-radius:12px; background:#fffafb; }
+.reimbursement-filters label { display:grid; gap:6px; min-width:220px; color:#634553; font-size:12px; font-weight:600; }
+.reimbursement-filters input,.reimbursement-filters select { min-height:40px; border:1px solid #e7d8df; border-radius:8px; padding:8px 10px; background:white; color:#34252c; font:inherit; font-size:13px; }
+.reimbursement-filters>span { margin-left:auto; color:#806b74; font-size:12px; }
+.module-alert.warning { margin:12px 0; padding:12px 14px; border:1px solid #f0d8a9; border-radius:10px; background:#fff8e9; color:#79551b; font-size:13px; line-height:1.5; }
+@media(max-width:650px){.reimbursement-filters{align-items:stretch;flex-direction:column}.reimbursement-filters label{min-width:0}.reimbursement-filters>span{margin-left:0}}
