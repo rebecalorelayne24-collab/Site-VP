@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/server";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-async function context(){
+function normalizeDepartment(value:unknown){const normalized=String(value??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");return normalized==="vp"||normalized==="vicepresidencia"?"vice-presidencia":normalized;}\nasync function context(){
  const {data:session}=await auth.getSession();
  if(!session?.user)return {response:NextResponse.json({error:"Sessão expirada."},{status:401})};
  const tr=await (auth as unknown as {token:()=>Promise<{data?:{token?:string}|null;error?:unknown}>}).token();
@@ -55,7 +55,7 @@ export async function POST(req:NextRequest){
     const plans=await db(c,"/vp_planejamentos_departamentais?select=id,departamento&id=eq."+encodeURIComponent(planejamentoId));
     const plan=Array.isArray(plans)?plans[0]:null;
     if(!plan)return NextResponse.json({error:"Planejamento não encontrado ou sem permissão de acesso."},{status:400});
-    if(String(plan.departamento).trim().toLowerCase()!==departamento.toLowerCase())return NextResponse.json({error:"O departamento da solicitação deve corresponder ao planejamento selecionado."},{status:400});
+    if(normalizeDepartment(plan.departamento)!==normalizeDepartment(departamento))return NextResponse.json({error:"O departamento da solicitação deve corresponder ao planejamento selecionado."},{status:400});
     if(planejamentoItemId){const items=await db(c,"/vp_planejamento_departamental_itens?select=id,planejamento_id&id=eq."+encodeURIComponent(planejamentoItemId)+"&planejamento_id=eq."+encodeURIComponent(planejamentoId));if(!Array.isArray(items)||!items.length)return NextResponse.json({error:"O item selecionado não pertence ao planejamento informado."},{status:400});}
    }
    const row=await db(c,"/vp_compras_solicitacoes",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({titulo,descricao:String(b.descricao||"").trim(),justificativa,departamento,solicitante:String(b.solicitante||"").trim(),responsavel:String(b.responsavel||"").trim(),documento_url:documentoUrl,prioridade,data_necessidade:String(b.data_necessidade||"")||null,valor_estimado:valor,planejamento_id:planejamentoId,planejamento_item_id:planejamentoItemId,status:"enviada",criado_por:c.session.user.id,atualizado_por:c.session.user.id})});
@@ -97,7 +97,7 @@ export async function POST(req:NextRequest){
    if(m.tipo!=="despesa"||m.status!=="confirmada")return NextResponse.json({error:"Vincule apenas uma despesa confirmada na Gestão Financeira."},{status:400});
    const usedElsewhere=await db(c,"/vp_eventos_itens?select=id&movimentacao_id=eq."+encodeURIComponent(movementId));
    if(usedElsewhere.length)return NextResponse.json({error:"Esta movimentação já está vinculada a um item de evento."},{status:409});
-   if(String(m.departamento||"").trim().toLowerCase()!==String(existing[0].departamento).trim().toLowerCase())return NextResponse.json({error:"O departamento da movimentação não corresponde ao da solicitação."},{status:400});
+   if(normalizeDepartment(m.departamento)!==normalizeDepartment(existing[0].departamento))return NextResponse.json({error:"O departamento da movimentação não corresponde ao da solicitação."},{status:400});
    const expected=Number(existing[0].valor_final??existing[0].valor_aprovado??existing[0].valor_estimado);
    if(Math.abs(Number(m.valor)-expected)>0.01)return NextResponse.json({error:"O valor da movimentação não corresponde ao valor final/aprovado/estimado da solicitação. Confira os valores antes de vincular."},{status:400});
    const saved=await db(c,"/vp_compras_solicitacoes?id=eq."+encodeURIComponent(id)+"&movimentacao_id=is.null",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({movimentacao_id:movementId,atualizado_por:c.session.user.id,atualizado_em:new Date().toISOString()})});
