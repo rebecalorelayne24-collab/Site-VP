@@ -30,8 +30,8 @@ export async function GET(){
   const canLinkMovement=c.financeAllowed("visualizar")&&(c.financeAllowed("conciliar")||c.financeAllowed("editar"))&&(c.allowed("editar")||c.allowed("aprovar"));
   let movements:Record<string,unknown>[]=[];
   if(canLinkMovement){
-   const linked=await db(c,"/vp_compras_solicitacoes?select=movimentacao_id&movimentacao_id=not.is.null");
-   const used=new Set((linked||[]).map((x:{movimentacao_id:string})=>x.movimentacao_id));
+   const [linked,eventLinked]=await Promise.all([db(c,"/vp_compras_solicitacoes?select=movimentacao_id&movimentacao_id=not.is.null"),db(c,"/vp_eventos_itens?select=movimentacao_id&movimentacao_id=not.is.null")]);
+   const used=new Set([...(linked||[]),...(eventLinked||[])].map((x:{movimentacao_id:string})=>x.movimentacao_id));
    const all=await db(c,"/vp_movimentacoes?select=id,data_movimento,descricao_bancaria,finalidade,valor,departamento,conta_id,status,tipo&tipo=eq.despesa&status=eq.confirmada&order=data_movimento.desc&limit=500");
    const accounts=await db(c,"/vp_contas_bancarias?select=id,nome,banco");
    const accountMap=new Map((accounts||[]).map((a:{id:string;nome:string;banco:string})=>[a.id,a]));
