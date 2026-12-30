@@ -31,12 +31,27 @@ const clean=(v:unknown)=>typeof v==="string"?v.trim():"";
 export async function GET() {
   const ctx=await context("visualizar"); if("response" in ctx) return ctx.response;
   try {
-    const [events,profiles]=await Promise.all([
+    const [events,profiles,items]=await Promise.all([
       db(ctx,"/vp_eventos?select=*&order=data_inicio.asc.nullslast,criado_em.desc"),
-      db(ctx,"/vp_perfis?select=user_id,nome_exibicao,foto_perfil_url&status=eq.ativo&order=nome_exibicao.asc")
+      db(ctx,"/vp_perfis?select=user_id,nome_exibicao,foto_perfil_url&status=eq.ativo&order=nome_exibicao.asc"),
+      db(ctx,"/vp_eventos_itens?select=*&order=data_prevista.asc.nullslast,criado_em.desc")
     ]);
-    const items=await db(ctx,"/vp_eventos_itens?select=*&order=data_prevista.asc.nullslast,criado_em.desc");
-    return NextResponse.json({events,items,profiles,canCreate:true,canEdit:true});
+    const permissionResponse=await fetch(ctx.apiUrl+"/vp_permissoes?select=acao,permitido&modulo=eq.financeiro&user_id=eq."+encodeURIComponent(ctx.session.user.id),{headers:{Authorization:"Bearer "+ctx.token},cache:"no-store"});
+    const financePermissions=permissionResponse.ok?await permissionResponse.json():[];
+    const financeCanLink=(ctx.session.user as {role?:string}).role==="admin"||financePermissions.some((p:{acao:string;permitido:boolean})=>p.acao==="visualizar"&&p.permitido)&&(financePermissions.some((p:{acao:string;permitido:boolean})=>p.acao==="conciliar"&&p.permitido)||financePermissions.some((p:{acao:string;permitido:boolean})=>p.acao==="editar"&&p.permitido));
+    let movements=[];
+    if(financeCanLink){
+      const [all,usedItems,usedPurchases,accounts]=await Promise.all([
+        db(ctx,"/vp_movimentacoes?select=id,data_movimento,descricao_bancaria,finalidade,valor,conta_id,tipo,status&tipo=eq.despesa&status=eq.confirmada&order=data_movimento.desc&limit=500"),
+        db(ctx,"/vp_eventos_itens?select=movimentacao_id&movimentacao_id=not.is.null"),
+        db(ctx,"/vp_compras_solicitacoes?select=movimentacao_id&movimentacao_id=not.is.null"),
+        db(ctx,"/vp_contas_bancarias?select=id,nome,banco")
+      ]);
+      const used=new Set([...(usedItems||[]),...(usedPurchases||[])].map((x:{movimentacao_id:string})=>x.movimentacao_id));
+      const accountMap=new Map((accounts||[]).map((a:{id:string;nome:string;banco:string})=>[a.id,a]));
+      movements=(all||[]).filter((m:{id:string})=>!used.has(m.id)).map((m:{conta_id:string;[k:string]:unknown})=>({...m,conta:accountMap.get(m.conta_id)||null}));
+    }
+    return NextResponse.json({events,items,profiles,movements,canLinkMovement:financeCanLink,canCreate:true,canEdit:true});
   } catch(e) { return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível carregar os eventos."},{status:502}); }
 }
 export async function POST(request:NextRequest) {
