@@ -1122,7 +1122,7 @@ body { font-size: 15px; }
 .global-module-brand strong{font:800 15px 'Manrope',sans-serif;letter-spacing:-.3px}
 .global-module-brand small{color:#a16d81;font-size:8px;font-weight:800;letter-spacing:1.1px}
 .vp-flamingo-mark{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#f5c8d7,#eaa5bd);box-shadow:inset 0 0 0 4px #fff6f9,0 3px 9px rgba(135,48,79,.10)}
-.vp-flamingo-mark svg{width:36px;height:36px;display:block}
+.vp-flamingo-mark img{width:34px;height:38px;display:block;object-fit:contain}
 .global-module-links{padding:8px 0;display:flex;flex-direction:column;gap:5px}
 .global-module-group{display:flex;flex-direction:column;gap:3px;padding:8px 0}
 .global-module-group-title{margin:0 10px 5px;color:#a16d81;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1.05px}
@@ -1138,7 +1138,7 @@ body{padding-left:252px}
 .shell>.sidebar{display:none}
 .shell>.workspace{margin-left:0}
 @media(max-width:1050px){.global-module-nav{width:222px;padding-left:10px;padding-right:10px}body{padding-left:222px}}
-@media(max-width:760px){body{padding-left:0}.global-module-nav{position:sticky;inset:auto;width:100%;max-height:none;height:auto;padding:8px 10px;overflow:visible;border-right:0;border-bottom:1px solid #efdde4;box-shadow:0 3px 12px rgba(83,43,60,.05)}.global-module-brand{padding:0 2px 8px;border-bottom:1px solid #f1e5e9}.vp-flamingo-mark{width:37px;height:37px;flex-basis:37px}.vp-flamingo-mark svg{width:29px;height:29px}.global-module-brand strong{font-size:12px}.global-module-brand small{font-size:7px}.global-module-links{display:flex;flex-direction:row;gap:9px;padding:7px 0 0;overflow-x:auto}.global-module-group{flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:3px;padding:0}.global-module-group-title,.global-module-footer{display:none}.global-module-link{min-height:34px;padding:6px 8px;font-size:10px;white-space:nowrap}.global-module-link>span{width:auto;flex-basis:auto;font-size:13px}.shell>.sidebar{display:none}.workspace{margin-left:0}}
+@media(max-width:760px){body{padding-left:0}.global-module-nav{position:sticky;inset:auto;width:100%;max-height:none;height:auto;padding:8px 10px;overflow:visible;border-right:0;border-bottom:1px solid #efdde4;box-shadow:0 3px 12px rgba(83,43,60,.05)}.global-module-brand{padding:0 2px 8px;border-bottom:1px solid #f1e5e9}.vp-flamingo-mark{width:37px;height:37px;flex-basis:37px}.vp-flamingo-mark img{width:26px;height:29px}.global-module-brand strong{font-size:12px}.global-module-brand small{font-size:7px}.global-module-links{display:flex;flex-direction:row;gap:9px;padding:7px 0 0;overflow-x:auto}.global-module-group{flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:3px;padding:0}.global-module-group-title,.global-module-footer{display:none}.global-module-link{min-height:34px;padding:6px 8px;font-size:10px;white-space:nowrap}.global-module-link>span{width:auto;flex-basis:auto;font-size:13px}.shell>.sidebar{display:none}.workspace{margin-left:0}}
 
 /* Mascote da VP: flamingo centralizado no círculo rosa */
 .flamingo-badge{position:relative;z-index:1;width:164px;height:164px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#f6cbd9,#eaa6bd);box-shadow:inset 0 0 0 8px rgba(255,255,255,.62),0 12px 30px rgba(135,48,79,.12)}
