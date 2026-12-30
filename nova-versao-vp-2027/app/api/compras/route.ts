@@ -87,6 +87,21 @@ export async function POST(req:NextRequest){
    const saved=await db(c,"/vp_compras_solicitacoes?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(payload)});
    await history(c,id,"status_alterado",{de:old[0].status,para:next,valor_aprovado:payload.valor_aprovado??null,valor_final:payload.valor_final??null});return NextResponse.json({request:Array.isArray(saved)?saved[0]:saved});
   }
+  if(action==="link_planning"){
+   if(!c.allowed("editar")&&!c.allowed("aprovar"))return NextResponse.json({error:"Você não tem permissão para vincular a compra a um planejamento."},{status:403});
+   const planningId=String(b.planejamento_id||"")||null,planningItemId=String(b.planejamento_item_id||"")||null;
+   if(!planningId)return NextResponse.json({error:"Selecione um planejamento."},{status:400});
+   const existing=await db(c,"/vp_compras_solicitacoes?select=id,departamento,planejamento_id&id=eq."+encodeURIComponent(id));
+   if(!Array.isArray(existing)||!existing.length)return NextResponse.json({error:"Solicitação não encontrada."},{status:404});
+   const plans=await db(c,"/vp_planejamentos_departamentais?select=id,departamento&id=eq."+encodeURIComponent(planningId));
+   const plan=Array.isArray(plans)?plans[0]:null;
+   if(!plan)return NextResponse.json({error:"Planejamento não encontrado ou sem permissão de acesso."},{status:400});
+   if(normalizeDepartment(plan.departamento)!==normalizeDepartment(existing[0].departamento))return NextResponse.json({error:"O departamento do planejamento não corresponde ao da solicitação."},{status:400});
+   if(planningItemId){const items=await db(c,"/vp_planejamento_departamental_itens?select=id,planejamento_id&id=eq."+encodeURIComponent(planningItemId)+"&planejamento_id=eq."+encodeURIComponent(planningId));if(!Array.isArray(items)||!items.length)return NextResponse.json({error:"O item selecionado não pertence ao planejamento informado."},{status:400});}
+   const saved=await db(c,"/vp_compras_solicitacoes?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({planejamento_id:planningId,planejamento_item_id:planningItemId,atualizado_por:c.session.user.id,atualizado_em:new Date().toISOString()})});
+   await history(c,id,"planejamento_vinculado",{planejamento_id:planningId,planejamento_item_id:planningItemId});
+   return NextResponse.json({request:Array.isArray(saved)?saved[0]:saved});
+  }
   if(action==="link_movement"){
    if(!c.financeAllowed("visualizar")||(!c.financeAllowed("conciliar")&&!c.financeAllowed("editar"))||(!c.allowed("editar")&&!c.allowed("aprovar")))return NextResponse.json({error:"É necessária permissão de edição/aprovação em Compras e de conciliação na Gestão Financeira para vincular o pagamento."},{status:403});
    const movementId=String(b.movimentacao_id||"");if(!movementId)return NextResponse.json({error:"Selecione uma movimentação."},{status:400});
