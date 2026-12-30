@@ -95,6 +95,8 @@ export async function POST(req:NextRequest){
    const rows=await db(c,"/vp_movimentacoes?select=id,data_movimento,tipo,valor,departamento,status&id=eq."+encodeURIComponent(movementId));
    const m=Array.isArray(rows)?rows[0]:null;if(!m)return NextResponse.json({error:"Movimentação não encontrada."},{status:404});
    if(m.tipo!=="despesa"||m.status!=="confirmada")return NextResponse.json({error:"Vincule apenas uma despesa confirmada na Gestão Financeira."},{status:400});
+   const usedElsewhere=await db(c,"/vp_eventos_itens?select=id&movimentacao_id=eq."+encodeURIComponent(movementId));
+   if(usedElsewhere.length)return NextResponse.json({error:"Esta movimentação já está vinculada a um item de evento."},{status:409});
    if(String(m.departamento||"").trim().toLowerCase()!==String(existing[0].departamento).trim().toLowerCase())return NextResponse.json({error:"O departamento da movimentação não corresponde ao da solicitação."},{status:400});
    const expected=Number(existing[0].valor_final??existing[0].valor_aprovado??existing[0].valor_estimado);
    if(Math.abs(Number(m.valor)-expected)>0.01)return NextResponse.json({error:"O valor da movimentação não corresponde ao valor final/aprovado/estimado da solicitação. Confira os valores antes de vincular."},{status:400});
