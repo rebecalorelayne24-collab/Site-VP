@@ -1,9 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { CurrentAccess } from "@/lib/auth/permissions";
 
+type NavAccess = {
+  isAdmin: boolean;
+  profileStatus: string;
+  cargo: string;
+  permissions: { modulo: string; acao: string; permitido: boolean }[];
+};
 type NavLink = { href: string; label: string; icon: string; module?: string; admin?: boolean; activeMember?: boolean; vicePresident?: boolean };
 const groups: { title: string; links: NavLink[] }[] = [
   { title: "Início", links: [
@@ -37,19 +43,33 @@ function FlamingoMark() {
   return <span className="vp-flamingo-mark" aria-hidden="true"><img src="/flamingo-vp.png" alt="" /></span>;
 }
 
-export default function GlobalModuleNav({ access }: { access: CurrentAccess | null }) {
+export default function GlobalModuleNav() {
   const pathname = usePathname();
-  if (pathname.startsWith("/auth/")) return null;
+  const [access, setAccess] = useState<NavAccess | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
+  useEffect(() => {
+    if (pathname.startsWith("/auth/")) return;
+    let active = true;
+    fetch("/api/navigation", { cache: "no-store", credentials: "same-origin" })
+      .then(async response => response.ok ? await response.json() as NavAccess : null)
+      .then(result => { if (active) setAccess(result); })
+      .catch(() => { if (active) setAccess(null); })
+      .finally(() => { if (active) setLoaded(true); });
+    return () => { active = false; };
+  }, [pathname]);
+
+  if (pathname.startsWith("/auth/")) return null;
   const isActiveMember = access?.profileStatus === "ativo";
   const canSee = (link: NavLink) => {
+    if (!loaded) return link.href === "/";
     if (link.admin) return Boolean(access?.isAdmin);
-    if (link.activeMember) return isActiveMember;
+    if (link.activeMember) return Boolean(isActiveMember);
     if (!access || !isActiveMember) return false;
     if (access.isAdmin) return true;
     if (link.vicePresident && access.cargo === "vice_presidente") return true;
     return Boolean(link.module && access.permissions.some(
-      (permission) => permission.modulo === link.module && permission.acao === "visualizar" && permission.permitido,
+      permission => permission.modulo === link.module && permission.acao === "visualizar" && permission.permitido,
     ));
   };
 
