@@ -8,6 +8,7 @@ export type CurrentAccess = {
   role: string;
   isAdmin: boolean;
   profileStatus: string;
+  cargo: string;
   displayName: string;
   photoUrl: string | null;
   permissions: ModulePermission[];
@@ -55,6 +56,7 @@ async function readCurrentAccess(): Promise<CurrentAccess | null> {
     role: (session.user as { role?: string }).role || "user",
     isAdmin: (session.user as { role?: string }).role === "admin",
     profileStatus: profile.status,
+    cargo: profile.cargo,
     displayName: profile.nome_exibicao || session.user.name || session.user.email || "Integrante da VP",
     photoUrl: profile.foto_perfil_url || null,
     permissions: Array.isArray(permissions) ? permissions : [],
