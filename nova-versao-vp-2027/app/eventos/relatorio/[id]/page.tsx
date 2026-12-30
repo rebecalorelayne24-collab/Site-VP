@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {useParams} from "next/navigation";
 import "./event-report.module.css";
+import DocumentoTimbrado from "@/components/documents/documento-timbrado";
 import { downloadEventReportDocx } from "@/lib/documents/branded-docx";
 type EventData={id:string;nome:string;tipo:string;data_inicio:string|null;data_fim:string|null;local:string|null;coordenador:string|null;diretoria_setor:string|null;assessora_responsavel:string|null;assessora_suplente:string|null;assessora_responsavel_nome?:string|null;assessora_suplente_nome?:string|null;publico_estimado:number|null;orcamento_limite:number|null;receita_prevista:number|null;objetivos:string|null;status:string};
 type Item={id:string;tipo:string;titulo:string;fornecedor:string|null;valor_previsto:number|null;valor_realizado:number|null;data_prevista:string|null;status:string;referencia_documento:string|null;observacoes:string|null};
@@ -41,7 +42,7 @@ export default function EventReportPage(){
    </header>
    <div className="event-report-running-head"><span>Departamento de Vice-Presidência<br/><b>Farmácia Jr. Consultoria</b></span><img className="event-report-header-logo" src="/timbrado/logo.png" alt="Farmácia Jr. Consultoria"/></div>
    <div className="event-report-running-foot"><span>Farmácia Jr. Consultoria — Formulando soluções</span><span>farmaciajr.com · (31) 97211-0517</span></div>
-   <section className="event-report-content">
+   <section id="event-report-print-content" className="event-report-content">
     <h2>1. Identificação do evento</h2><p>Este documento consolida as informações de planejamento, execução e resultados do evento, com base nos registros mantidos pela Vice-Presidência.</p>
     <div className="event-report-highlight"><span>Etapa do documento</span><strong>{stages[current.etapa]||"Dados atuais"}</strong><small>Emitido em {date(current.gerado_em)}</small></div>
     <table className="event-report-identification"><tbody><tr><th>Evento</th><td>{e.nome}</td><th>Tipo</th><td>{e.tipo}</td></tr><tr><th>Data</th><td>{date(e.data_inicio)}{e.data_fim?" a "+date(e.data_fim):""}</td><th>Local</th><td>{e.local||"Não informado"}</td></tr><tr><th>Coordenador(a)</th><td>{e.coordenador||"Não informado"}</td><th>Setor responsável</th><td>{e.diretoria_setor||"Não informado"}</td></tr><tr><th>Público estimado</th><td>{e.publico_estimado??"Não informado"}</td><th>Status</th><td>{e.status}</td></tr><tr><th>Orçamento limite</th><td>{money(e.orcamento_limite)}</td><th>Receita prevista</th><td>{money(e.receita_prevista)}</td></tr></tbody></table>
@@ -60,5 +61,6 @@ export default function EventReportPage(){
     <div className="event-report-signature-grid"><div><span/>{e.coordenador||"Coordenador(a) do evento"}</div><div><span/>Assessora responsável pelo acompanhamento da VP</div><div><span/>Vice-Presidência</div></div>
    </section>
   </article>
+  <DocumentoTimbrado titulo={`Planejamento, Acompanhamento e Resultados — ${e.nome}`} subtitulo={`Relatório Institucional · ${stages[current.etapa]||"Dados atuais"}`} copiarDe="#event-report-print-content"/>
  </main>;
 }
