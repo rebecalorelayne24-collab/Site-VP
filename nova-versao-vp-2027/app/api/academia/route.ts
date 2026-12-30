@@ -10,6 +10,10 @@ async function context() {
  const tokenResult=await (auth as unknown as {token:()=>Promise<{data?:{token?:string}|null;error?:unknown}>}).token();
  const token=tokenResult.data?.token, apiUrl=process.env.NEON_DATA_API_URL;
  if(tokenResult.error||!token||!apiUrl) return {response:NextResponse.json({error:"Não foi possível validar o acesso ao banco."},{status:503})};
+ const profileResponse=await fetch(apiUrl+"/vp_perfis?select=status&user_id=eq."+encodeURIComponent(session.user.id),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+ if(!profileResponse.ok) return {response:NextResponse.json({error:"Não foi possível validar seu perfil."},{status:503})};
+ const profiles=await profileResponse.json();
+ if(!Array.isArray(profiles)||profiles[0]?.status!=="ativo") return {response:NextResponse.json({error:"Seu perfil não está ativo para acessar a Academia da VP."},{status:403})};
  return {session,admin,token,apiUrl};
 }
 async function db(ctx:{apiUrl:string;token:string},path:string,init:RequestInit={}) {
