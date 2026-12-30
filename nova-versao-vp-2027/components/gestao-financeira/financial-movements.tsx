@@ -31,6 +31,7 @@ export default function FinancialMovements() {
   const [draft, setDraft] = useState(blank());
   const [editing, setEditing] = useState<Movement | null>(null);
   const [filters, setFilters] = useState({ inicio: "", fim: "", conta: "", tipo: "", status: "" });
+  const [searchText, setSearchText] = useState("");
 
   async function load() {
     setLoading(true); setError("");
@@ -91,6 +92,12 @@ export default function FinancialMovements() {
 
   const categoryOptions = (type: string) => (data?.categories || []).filter(c => c.tipo === type || c.tipo === "ambos");
   const personName = (id: string | null) => data?.profiles.find(p=>p.user_id===id)?.nome_exibicao || data?.profiles.find(p=>p.user_id===id)?.cargo || "Não definido";
+  const visibleMovements = (data?.movements || []).filter(item => {
+    const q = searchText.trim().toLocaleLowerCase("pt-BR");
+    if (!q) return true;
+    const category = data?.categories.find(c => c.id === item.categoria_id)?.nome || item.vp_categorias_financeiras?.nome || "";
+    return [item.finalidade, item.descricao_bancaria, item.projeto_atividade, item.departamento, category, personName(item.responsavel_user_id), item.valor, item.data_movimento].some(value => String(value || "").toLocaleLowerCase("pt-BR").includes(q));
+  });
 
   return <section className="finance-panel movements-panel">
     <div className="finance-panel-heading"><div><span className="eyebrow">CONTROLE FINANCEIRO</span><h2>Movimentações financeiras</h2></div><button className="finance-confirm-button" onClick={()=>{setDraft(blank());setShowForm(!showForm);setEditing(null);}} disabled={!data?.canCreate}>{showForm ? "Fechar cadastro" : "+ Nova movimentação"}</button></div>
@@ -124,14 +131,14 @@ export default function FinancialMovements() {
       </div>
       <div className="finance-confirm-footer"><span>O lançamento será confirmado imediatamente e entrará nos resultados financeiros.</span><button onClick={()=>void create()} disabled={saving}>{saving?"Registrando…":"Registrar movimentação"}</button></div>
     </div>}
-    <div className="statement-upload-grid movement-filters">
+    <div className="statement-upload-grid movement-filters">\n      <label className="statement-field movement-search-field">Buscar lançamento<input type="search" value={searchText} onChange={e=>setSearchText(e.target.value)} placeholder="Finalidade, descrição, categoria, responsável…"/></label>
       <label className="statement-field">De<input type="date" value={filters.inicio} onChange={e=>setFilters({...filters,inicio:e.target.value})}/></label>
       <label className="statement-field">Até<input type="date" value={filters.fim} onChange={e=>setFilters({...filters,fim:e.target.value})}/></label>
       <label className="statement-field">Conta<select value={filters.conta} onChange={e=>setFilters({...filters,conta:e.target.value})}><option value="">Todas as contas</option>{data?.accounts.map(a=><option key={a.id} value={a.id}>{a.nome}</option>)}</select></label>
       <label className="statement-field">Tipo<select value={filters.tipo} onChange={e=>setFilters({...filters,tipo:e.target.value})}><option value="">Entradas e saídas</option><option value="receita">Entradas</option><option value="despesa">Saídas</option></select></label>
       <label className="statement-field">Situação<select value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="">Todas</option><option value="confirmada">Confirmadas</option><option value="rascunho">Pendentes / previstos</option><option value="estornada">Estornadas</option></select></label>
     </div>
-    {loading ? <div className="finance-empty">Carregando movimentações…</div> : !data?.movements.length ? <div className="finance-empty">Nenhuma movimentação encontrada para os filtros selecionados.</div> : <div className="statement-table-wrap"><table className="statement-table movement-table"><thead><tr><th>Data</th><th>Conta</th><th>Finalidade / descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th><th>Responsável</th><th>Status</th><th>Ações</th></tr></thead><tbody>{data.movements.map(item=><tr key={item.id}>
+    {loading ? <div className="finance-empty">Carregando movimentações…</div> : !visibleMovements.length ? <div className="finance-empty">Nenhuma movimentação encontrada para os filtros selecionados.</div> : <div className="statement-table-wrap"><table className="statement-table movement-table"><thead><tr><th>Data</th><th>Conta</th><th>Finalidade / descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th><th>Responsável</th><th>Status</th><th>Ações</th></tr></thead><tbody>{visibleMovements.map(item=><tr key={item.id}>
       <td>{date(item.data_movimento)}</td><td>{item.vp_contas_bancarias?.nome || data.accounts.find(a=>a.id===item.conta_id)?.nome || "Conta"}</td>
       <td><strong>{item.finalidade || "Aguardando identificação"}</strong>{item.descricao_bancaria && <small className="movement-description">{item.descricao_bancaria}</small>}{item.projeto_atividade && <small className="movement-description">Projeto: {item.projeto_atividade}</small>}{(item.valor_bruto!=null||Number(item.taxas||0)>0)&&<small className="movement-description">Bruto: {money(Number(item.valor_bruto??item.valor))} · Taxas: {money(Number(item.taxas||0))}</small>}{item.departamento && <small className="movement-description">Diretoria: {item.departamento}</small>}<small className="movement-description">NF: {item.nota_fiscal_status==="emitida"?"Emitida":item.nota_fiscal_status==="aguardando_emissao"?"Aguardando emissão":"Não se aplica"} · Onvio: {item.status_contabil==="enviado"?"Enviado":"Não enviado"}</small></td>
       <td>{data.categories.find(c=>c.id===item.categoria_id)?.nome || item.vp_categorias_financeiras?.nome || "Sem categoria"}</td>
