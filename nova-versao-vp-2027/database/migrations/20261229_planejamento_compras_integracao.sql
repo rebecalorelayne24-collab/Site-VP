@@ -1,6 +1,11 @@
 -- Integração entre planejamento departamental e solicitações de compra.
-ALTER TABLE public.vp_planejamento_departamental_itens
-  ADD CONSTRAINT vp_plan_item_id_plan_unique UNIQUE (id, planejamento_id);
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'vp_plan_item_id_plan_unique') THEN
+    ALTER TABLE public.vp_planejamento_departamental_itens
+      ADD CONSTRAINT vp_plan_item_id_plan_unique UNIQUE (id, planejamento_id);
+  END IF;
+END $;
 
 ALTER TABLE public.vp_compras_solicitacoes
   ADD COLUMN IF NOT EXISTS planejamento_id uuid,
