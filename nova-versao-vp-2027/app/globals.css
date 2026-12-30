@@ -1185,3 +1185,17 @@ body{padding-left:252px}
 .orbit-two{width:235px;height:235px;border-style:dashed;opacity:.55}
 @media(max-width:760px){.vp-brand-mark{width:37px;height:37px;flex-basis:37px;font-size:12px}.vp-welcome-mark{width:104px;height:104px;font-size:36px;box-shadow:inset 0 0 0 5px rgba(255,255,255,.52)}.orbit-one{width:130px;height:130px}.orbit-two{width:150px;height:150px}}
 @media(max-width:420px){.vp-welcome-mark{width:94px;height:94px;font-size:32px}}
+
+/* Menu lateral: texto claro, alinhado à esquerda e na largura toda */
+.global-module-nav .global-module-links,.global-module-nav .global-module-group{align-items:stretch;text-align:left}
+.global-module-nav .global-module-group{flex-shrink:0}
+.global-module-nav .global-module-link{justify-content:flex-start;box-sizing:border-box;width:100%;color:#fff;opacity:1;text-align:left}
+.global-module-nav .global-module-link.active{background:rgba(255,255,255,.18);color:#fff}
+.global-module-nav .global-module-group-title{text-align:left}
+/* Flamingo na faixa de boas-vindas */
+.vp-welcome-flamingo{position:relative;z-index:1;height:160px;width:auto;margin:0}
+@media(max-width:760px){
+ .global-module-nav .global-module-links,.global-module-nav .global-module-group{align-items:center}
+ .global-module-nav .global-module-link{width:auto}
+ .vp-welcome-flamingo{height:100px}
+}
