@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/server";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-function normalizeDepartment(value:unknown){const normalized=String(value??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");return normalized==="vp"||normalized==="vicepresidencia"?"vice-presidencia":normalized;}\nasync function context(){
+function normalizeDepartment(value:unknown){const normalized=String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");return normalized==="vp"||normalized==="vicepresidencia"?"vice-presidencia":normalized;}
+async function context(){
  const {data:session}=await auth.getSession();
  if(!session?.user)return {response:NextResponse.json({error:"Sessão expirada."},{status:401})};
  const tr=await (auth as unknown as {token:()=>Promise<{data?:{token?:string}|null;error?:unknown}>}).token();
