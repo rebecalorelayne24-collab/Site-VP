@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-type RequestRow={id:string;codigo:number;titulo:string;descricao:string;justificativa:string;departamento:string;solicitante:string;responsavel:string;prioridade:string;data_necessidade:string|null;valor_estimado:number;valor_aprovado:number|null;valor_final:number|null;status:string;observacoes:string;documento_url:string;movimentacao_id:string|null;criado_em:string};
+type RequestRow={id:string;codigo:number;titulo:string;descricao:string;justificativa:string;departamento:string;solicitante:string;responsavel:string;prioridade:string;data_necessidade:string|null;valor_estimado:number;valor_aprovado:number|null;valor_final:number|null;status:string;observacoes:string;documento_url:string;movimentacao_id:string|null;planejamento_id:string|null;planejamento_item_id:string|null;criado_em:string};
 type Quote={id:string;solicitacao_id:string;fornecedor:string;valor:number;prazo_entrega:string;link_orcamento:string;observacoes:string;selecionado:boolean};
 type Event={id:string;solicitacao_id:string;acao:string;detalhes:Record<string,unknown>;ocorrido_em:string};
 type Plan={id:string;departamento:string;ano:number;objetivo:string;status:string};
