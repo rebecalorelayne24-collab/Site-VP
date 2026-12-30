@@ -39,8 +39,17 @@ export async function POST(req:NextRequest){
    const titulo=String(b.titulo||"").trim(),departamento=String(b.departamento||"").trim(),justificativa=String(b.justificativa||"").trim(),valor=Number(b.valor_estimado);
    if(titulo.length<3||titulo.length>180||departamento.length<2||departamento.length>120||justificativa.length<8||!Number.isFinite(valor)||valor<=0)return NextResponse.json({error:"Informe título, departamento, justificativa e valor estimado válidos."},{status:400});
    const prioridade=String(b.prioridade||"normal"),documentoUrl=String(b.documento_url||"").trim();if(!["baixa","normal","alta","urgente"].includes(prioridade))return NextResponse.json({error:"Prioridade inválida."},{status:400});if(documentoUrl&&!/^https:\/\//i.test(documentoUrl))return NextResponse.json({error:"O link do documento deve começar com https://."},{status:400});
-   const row=await db(c,"/vp_compras_solicitacoes",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({titulo,descricao:String(b.descricao||"").trim(),justificativa,departamento,solicitante:String(b.solicitante||"").trim(),responsavel:String(b.responsavel||"").trim(),documento_url:documentoUrl,prioridade,data_necessidade:String(b.data_necessidade||"")||null,valor_estimado:valor,status:"enviada",criado_por:c.session.user.id,atualizado_por:c.session.user.id})});
-   const created=Array.isArray(row)?row[0]:row;await history(c,created.id,"solicitacao_enviada",{codigo:created.codigo,valor_estimado:valor,departamento});return NextResponse.json({request:created});
+   const planejamentoId=String(b.planejamento_id||"")||null,planejamentoItemId=String(b.planejamento_item_id||"")||null;
+   if(planejamentoItemId&&!planejamentoId)return NextResponse.json({error:"Selecione o planejamento antes de escolher o item previsto."},{status:400});
+   if(planejamentoId){
+    const plans=await db(c,"/vp_planejamentos_departamentais?select=id,departamento&id=eq."+encodeURIComponent(planejamentoId));
+    const plan=Array.isArray(plans)?plans[0]:null;
+    if(!plan)return NextResponse.json({error:"Planejamento não encontrado ou sem permissão de acesso."},{status:400});
+    if(String(plan.departamento).trim().toLowerCase()!==departamento.toLowerCase())return NextResponse.json({error:"O departamento da solicitação deve corresponder ao planejamento selecionado."},{status:400});
+    if(planejamentoItemId){const items=await db(c,"/vp_planejamento_departamental_itens?select=id,planejamento_id&id=eq."+encodeURIComponent(planejamentoItemId)+"&planejamento_id=eq."+encodeURIComponent(planejamentoId));if(!Array.isArray(items)||!items.length)return NextResponse.json({error:"O item selecionado não pertence ao planejamento informado."},{status:400});}
+   }
+   const row=await db(c,"/vp_compras_solicitacoes",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({titulo,descricao:String(b.descricao||"").trim(),justificativa,departamento,solicitante:String(b.solicitante||"").trim(),responsavel:String(b.responsavel||"").trim(),documento_url:documentoUrl,prioridade,data_necessidade:String(b.data_necessidade||"")||null,valor_estimado:valor,planejamento_id:planejamentoId,planejamento_item_id:planejamentoItemId,status:"enviada",criado_por:c.session.user.id,atualizado_por:c.session.user.id})});
+   const created=Array.isArray(row)?row[0]:row;await history(c,created.id,"solicitacao_enviada",{codigo:created.codigo,valor_estimado:valor,departamento,planejamento_id:planejamentoId,planejamento_item_id:planejamentoItemId});return NextResponse.json({request:created});
   }
   const id=String(b.id||"");if(!id)return NextResponse.json({error:"Solicitação não identificada."},{status:400});
   if(action==="quote"){
