@@ -4,7 +4,8 @@ type RequestRow={id:string;codigo:number;titulo:string;descricao:string;justific
 type Quote={id:string;solicitacao_id:string;fornecedor:string;valor:number;prazo_entrega:string;link_orcamento:string;observacoes:string;selecionado:boolean};
 type Event={id:string;solicitacao_id:string;acao:string;detalhes:Record<string,unknown>;ocorrido_em:string};
 type Plan={id:string;departamento:string;ano:number;objetivo:string;status:string};
-type PlanItem={id:string;planejamento_id:string;competencia:string;tipo:string;categoria:string;descricao:string;valor_previsto:number};\ntype Movement={id:string;data_movimento:string;descricao_bancaria:string;finalidade:string|null;valor:number;departamento:string|null;conta:{nome:string;banco:string}|null};
+type PlanItem={id:string;planejamento_id:string;competencia:string;tipo:string;categoria:string;descricao:string;valor_previsto:number};
+type Movement={id:string;data_movimento:string;descricao_bancaria:string;finalidade:string|null;valor:number;departamento:string|null;conta:{nome:string;banco:string}|null};
 const money=(n:number)=>Number(n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const statusLabel:Record<string,string>={enviada:"Enviada",em_analise:"Em análise",aprovada:"Aprovada",recusada:"Recusada",em_compra:"Em compra",pedido_realizado:"Pedido realizado",recebida:"Recebida",cancelada:"Cancelada"};
 export default function PurchaseRequests(){
