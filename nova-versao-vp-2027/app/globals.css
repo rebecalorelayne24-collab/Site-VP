@@ -1145,3 +1145,43 @@ body{padding-left:252px}
 .flamingo-badge svg{width:116px;height:116px;filter:drop-shadow(0 5px 5px rgba(112,36,63,.12))}
 @media(max-width:760px){.flamingo-badge{width:104px;height:104px;box-shadow:inset 0 0 0 5px rgba(255,255,255,.62)}.flamingo-badge svg{width:76px;height:76px}}
 @media(max-width:420px){.flamingo-badge{width:94px;height:94px}.flamingo-badge svg{width:68px;height:68px}}
+
+
+/* Identidade visual revisada: menu lateral rosa e marca VP discreta */
+.global-module-nav{
+  background:linear-gradient(165deg,#87304f 0%,#70243f 100%);
+  border-right:1px solid #70243f;
+  box-shadow:5px 0 24px rgba(83,24,48,.12);
+}
+.global-module-brand{border-bottom-color:rgba(255,255,255,.18);color:#fff}
+.global-module-brand small{color:#f0cbd7}
+.vp-brand-mark{
+  width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;
+  border:1px solid rgba(255,255,255,.38);border-radius:50%;
+  background:rgba(255,255,255,.15);color:#fff;
+  font:800 15px 'Manrope',sans-serif;letter-spacing:-.7px;
+}
+.global-module-group-title{color:#e8b7c8}
+.global-module-link{color:#f8eaf0}
+.global-module-link>span{color:#f1bfd0}
+.global-module-link:hover,.global-module-link.active{background:rgba(255,255,255,.15);color:#fff}
+.global-module-link.active{box-shadow:inset 3px 0 #f4b9ce}
+.global-module-footer{border-top-color:rgba(255,255,255,.16)}
+.global-footer-symbol{
+  display:grid;place-items:center;width:30px;height:30px;border-radius:50%;
+  background:rgba(255,255,255,.14);color:#f4c1d1;font-size:17px
+}
+.global-module-footer p{color:#f0d7e0}
+.global-module-footer small{color:#e8b7c8}
+.vp-welcome-mark{
+  position:relative;z-index:1;width:164px;height:164px;display:grid;place-items:center;
+  border:1px solid rgba(135,48,79,.12);border-radius:50%;
+  background:linear-gradient(145deg,#eaa5bd,#c85d82);
+  box-shadow:inset 0 0 0 8px rgba(255,255,255,.52),0 12px 30px rgba(135,48,79,.12);
+  color:#fff;font:800 54px 'Manrope',sans-serif;letter-spacing:-4px
+}
+.welcome-orbit{position:absolute;border:1px solid rgba(189,82,118,.25);border-radius:50%}
+.orbit-one{width:205px;height:205px}
+.orbit-two{width:235px;height:235px;border-style:dashed;opacity:.55}
+@media(max-width:760px){.vp-brand-mark{width:37px;height:37px;flex-basis:37px;font-size:12px}.vp-welcome-mark{width:104px;height:104px;font-size:36px;box-shadow:inset 0 0 0 5px rgba(255,255,255,.52)}.orbit-one{width:130px;height:130px}.orbit-two{width:150px;height:150px}}
+@media(max-width:420px){.vp-welcome-mark{width:94px;height:94px;font-size:32px}}
