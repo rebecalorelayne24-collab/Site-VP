@@ -22,7 +22,19 @@ export async function POST(req:NextRequest){
  const num=(v:unknown)=>v===""||v==null?null:Number(v),vp=num(b.valor_previsto),vr=num(b.valor_realizado);
  if([vp,vr].some(v=>v!==null&&(!Number.isFinite(v)||v<0)))return NextResponse.json({error:"Os valores devem ser não negativos."},{status:400});
  const ev=await db(c,"/vp_eventos?select=id&id=eq."+encodeURIComponent(evento_id)+"&limit=1");if(!ev?.length)return NextResponse.json({error:"Evento não encontrado."},{status:404});
- const rows=await db(c,"/vp_eventos_itens",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({evento_id,tipo,titulo,fornecedor:clean(b.fornecedor)||null,valor_previsto:vp,valor_realizado:vr,data_prevista:b.data_prevista||null,status:["pendente","em_andamento","concluido","cancelado"].includes(b.status)?b.status:"pendente",referencia_documento:clean(b.referencia_documento)||null,observacoes:clean(b.observacoes)||null,criado_por:c.session.user.id})});
+ const movementId=clean(b.movimentacao_id);
+ if(movementId){
+  const perms=await db(c,"/vp_permissoes?select=acao,permitido&modulo=eq.financeiro&user_id=eq."+encodeURIComponent(c.session.user.id));
+  const financeAllowed=(c.session.user as {role?:string}).role==="admin"||perms.some((p:{acao:string;permitido:boolean})=>p.acao==="visualizar"&&p.permitido)&&(perms.some((p:{acao:string;permitido:boolean})=>p.acao==="conciliar"&&p.permitido)||perms.some((p:{acao:string;permitido:boolean})=>p.acao==="editar"&&p.permitido));
+  if(!financeAllowed)return NextResponse.json({error:"Sem permissão para conciliar movimentações financeiras."},{status:403});
+  const found=await db(c,"/vp_movimentacoes?select=id,tipo,status,valor&id=eq."+encodeURIComponent(movementId));
+  const m=Array.isArray(found)?found[0]:null;
+  if(!m||m.tipo!=="despesa"||m.status!=="confirmada")return NextResponse.json({error:"Selecione uma despesa confirmada existente."},{status:400});
+  if(vr===null||Math.abs(Number(m.valor)-vr)>0.01)return NextResponse.json({error:"O valor realizado deve corresponder ao valor da movimentação selecionada."},{status:400});
+  const [usedEvent,usedPurchase]=await Promise.all([db(c,"/vp_eventos_itens?select=id&movimentacao_id=eq."+encodeURIComponent(movementId)),db(c,"/vp_compras_solicitacoes?select=id&movimentacao_id=eq."+encodeURIComponent(movementId))]);
+  if(usedEvent.length||usedPurchase.length)return NextResponse.json({error:"Esta movimentação já está vinculada a outro registro."},{status:409});
+ }
+ const rows=await db(c,"/vp_eventos_itens",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({evento_id,tipo,titulo,fornecedor:clean(b.fornecedor)||null,valor_previsto:vp,valor_realizado:vr,movimentacao_id:movementId||null,data_prevista:b.data_prevista||null,status:["pendente","em_andamento","concluido","cancelado"].includes(b.status)?b.status:"pendente",referencia_documento:clean(b.referencia_documento)||null,observacoes:clean(b.observacoes)||null,criado_por:c.session.user.id})});
  const item=Array.isArray(rows)?rows[0]:rows;
  await db(c,"/vp_auditoria",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({ator_user_id:c.session.user.id,acao:"item_evento_cadastrado",entidade:"vp_eventos_itens",entidade_id:item.id,detalhes:{evento_id,tipo,titulo}})});
  return NextResponse.json({item});
