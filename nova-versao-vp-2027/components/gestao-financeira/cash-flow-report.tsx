@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { downloadCashFlowExcel } from "./cash-flow-excel";
+import DocumentoTimbrado from "@/components/documents/documento-timbrado";
 
 type Account = { id:string; nome:string; banco:string; saldo_inicial:number|string; data_saldo_inicial:string|null };
 type Category = { id:string; nome:string };
@@ -53,6 +54,7 @@ export default function CashFlowReport(){
    <button className="finance-refresh" onClick={()=>void load()} disabled={loading}>{loading?"Gerando…":"Gerar relatório"}</button>
   </div>
   {loading&&!data?<div className="finance-empty">Preparando relatório…</div>:generated&&data&&<>
+   <DocumentoTimbrado paisagem titulo="Relatório de Fluxo de Caixa" subtitulo={date(start)+" a "+date(end)} copiarDe="#cash-flow-print"/>
    <div className="cash-report-document" id="cash-flow-print">
     <section className="cash-report-page">
      <header className="cash-report-title"><span>FARMÁCIA JR. · VICE-PRESIDÊNCIA</span><h2>Dashboard Executivo</h2><p>Relatório de fluxo de caixa · {date(start)} a {date(end)} · {accountRows.length===1?accountRows[0].name:"Consolidado de todas as contas"}</p></header>
