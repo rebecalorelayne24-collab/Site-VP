@@ -1,0 +1,34 @@
+/* Ajustes de legibilidade e navegação da Gestão Financeira */
+body { font-size: 15px; }
+.nav-item { font-size: 13px; min-height: 43px; }
+.side-label { font-size: 10px; }
+.topbar .crumb { font-size: 13px; }
+.eyebrow { font-size: 10px; }
+.finance-content { padding-top: 30px; }
+.finance-module-intro { margin-bottom: 20px; }
+.finance-module-intro h1 { margin: 8px 0 7px; color: #4b2937; font: 800 clamp(25px,3vw,32px)/1.2 'Manrope',sans-serif; letter-spacing: -.8px; }
+.finance-module-intro p { margin: 0; color: #69545e; font-size: 14px; line-height: 1.6; }
+.finance-module-nav { display: flex; gap: 8px; margin: 22px 0 25px; padding: 8px; overflow-x: auto; border: 1px solid #f0e5e9; border-radius: 13px; background: #fff; }
+.finance-module-nav a { flex: 0 0 auto; padding: 10px 13px; border: 1px solid transparent; border-radius: 9px; color: #725b65; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.finance-module-nav a:hover { background: #fff6f8; color: #87304f; }
+.finance-module-nav a.active { border-color: #f0d4de; background: #fae8ee; color: #87304f; }
+.finance-area-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.finance-area-card { min-height: 112px; display: flex; align-items: center; gap: 15px; padding: 19px; border: 1px solid #f0e5e9; border-radius: 15px; background: #fff; transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
+.finance-area-card:hover { transform: translateY(-2px); border-color: #e8bdcd; box-shadow: 0 10px 24px rgba(111,44,70,.07); }
+.finance-area-icon { width: 46px; height: 46px; flex: 0 0 46px; display: grid; place-items: center; border-radius: 13px; background: #fae8ee; color: #a13d60; font-size: 22px; }
+.finance-area-card > div { min-width: 0; flex: 1; }
+.finance-area-card h2 { margin: 0; color: #49343d; font: 700 15px 'Manrope',sans-serif; }
+.finance-area-card p { margin: 7px 0 0; color: #75636b; font-size: 13px; line-height: 1.5; }
+.finance-area-arrow { color: #bd5276; font-size: 19px; }
+.finance-back { color: #87304f; font-size: 13px; font-weight: 700; }
+.finance-panel-heading h2 { font-size: 18px; }
+.finance-help, .finance-footnote { color: #6f5d65; font-size: 13px; line-height: 1.6; }
+.finance-panel label, .finance-dashboard-filters label { font-size: 13px; }
+.finance-panel input, .finance-panel select, .finance-panel textarea, .finance-dashboard-filters input, .finance-dashboard-filters select { font-size: 14px; }
+.finance-module-nav a:focus-visible, .finance-area-card:focus-visible { outline: 3px solid #d36b8d; outline-offset: 2px; }
+@media (max-width: 760px) {
+ .finance-area-grid { grid-template-columns: 1fr; }
+ .finance-content { padding: 22px 15px; }
+ .finance-module-nav { margin: 17px 0 20px; }
+ .finance-area-card { min-height: 100px; padding: 15px; }
+}
