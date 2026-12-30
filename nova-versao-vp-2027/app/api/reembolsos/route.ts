@@ -205,7 +205,13 @@ export async function PATCH(request: NextRequest) {
     const body = form ? Object.fromEntries(form.entries()) : await request.json();
     const id = typeof body.id === "string" ? body.id : "";
     const action = body.action;
+    if (action === "marcar_todas_notificacoes_lidas") {
+      if (!ctx.allowed("aprovar")) return NextResponse.json({ error: "Você não tem permissão para atualizar notificações de reembolsos." }, { status: 403 });
+      await requestData(ctx.apiUrl, ctx.token, "/vp_notificacoes?lida_em=is.null", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ lida_em: new Date().toISOString() }) });
+      return NextResponse.json({ ok: true });
+    }
     if (action === "marcar_notificacao_lida") {
+      if (!ctx.allowed("aprovar")) return NextResponse.json({ error: "Você não tem permissão para atualizar notificações de reembolsos." }, { status: 403 });
       const notificationId = typeof body.notificationId === "string" ? body.notificationId : "";
       if (!notificationId) return NextResponse.json({ error: "Notificação inválida." }, { status: 400 });
       await requestData(ctx.apiUrl, ctx.token, "/vp_notificacoes?id=eq." + encodeURIComponent(notificationId), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ lida_em: new Date().toISOString() }) });
