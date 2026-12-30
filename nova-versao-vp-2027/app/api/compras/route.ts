@@ -27,7 +27,17 @@ export async function GET(){
   const requests=await db(c,"/vp_compras_solicitacoes?select=*&order=criado_em.desc");
   const ids=(requests||[]).map((x:{id:string})=>x.id),filter=ids.length?"&solicitacao_id=in.("+ids.join(",")+")":"";
   const [quotes,events]=ids.length?await Promise.all([db(c,"/vp_compras_orcamentos?select=*&order=valor.asc"+filter),db(c,"/vp_compras_historico?select=*&order=ocorrido_em.desc&limit=500"+filter)]):[[],[]];
-  return NextResponse.json({requests:requests||[],quotes:quotes||[],history:events||[],canCreate:c.allowed("cadastrar"),canEdit:c.allowed("editar"),canApprove:c.allowed("aprovar"),canLinkMovement:c.financeAllowed("visualizar")&&(c.financeAllowed("conciliar")||c.financeAllowed("editar"))&&(c.allowed("editar")||c.allowed("aprovar"))});
+  const canLinkMovement=c.financeAllowed("visualizar")&&(c.financeAllowed("conciliar")||c.financeAllowed("editar"))&&(c.allowed("editar")||c.allowed("aprovar"));
+  let movements:Record<string,unknown>[]=[];
+  if(canLinkMovement){
+   const linked=await db(c,"/vp_compras_solicitacoes?select=movimentacao_id&movimentacao_id=not.is.null");
+   const used=new Set((linked||[]).map((x:{movimentacao_id:string})=>x.movimentacao_id));
+   const all=await db(c,"/vp_movimentacoes?select=id,data_movimento,descricao_bancaria,finalidade,valor,departamento,conta_id,status,tipo&tipo=eq.despesa&status=eq.confirmada&order=data_movimento.desc&limit=500");
+   const accounts=await db(c,"/vp_contas_bancarias?select=id,nome,banco");
+   const accountMap=new Map((accounts||[]).map((a:{id:string;nome:string;banco:string})=>[a.id,a]));
+   movements=(all||[]).filter((m:{id:string})=>!used.has(m.id)).map((m:{conta_id:string;[k:string]:unknown})=>({...m,conta:accountMap.get(m.conta_id)||null}));
+  }
+  return NextResponse.json({requests:requests||[],quotes:quotes||[],history:events||[],movements,canCreate:c.allowed("cadastrar"),canEdit:c.allowed("editar"),canApprove:c.allowed("aprovar"),canLinkMovement});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Não foi possível carregar as solicitações."},{status:502});}
 }
 export async function POST(req:NextRequest){
