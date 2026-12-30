@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./finance-layout.css";
 import ModuleGuide from "@/components/guide/module-guide";
 
 export const metadata: Metadata = {
