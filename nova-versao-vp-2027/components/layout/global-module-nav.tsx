@@ -11,13 +11,7 @@ const groups = [
 ];
 
 function FlamingoMark() {
-  return <span className="vp-flamingo-mark" aria-hidden="true"><svg viewBox="0 0 64 64">
-    <path d="M37 12c-8-7-19-3-20 7-1 8 5 13 12 13 5 0 8-3 10-7-1 10-7 16-14 20-5 3-8 7-8 12h7c1-5 5-7 10-9 10-5 16-14 16-26 0-8-5-14-13-16Z" fill="#fff"/>
-    <path d="M38 13c5 0 9 4 9 9 0 3-2 6-5 7-2-3-5-5-9-5-3 0-5 1-7 3-4-2-5-6-3-10 2-4 8-6 15-4Z" fill="#f7b4c8"/>
-    <path d="m43 17 16 4-15 5c1-3 0-6-1-9Z" fill="#87304f"/>
-    <circle cx="38" cy="16" r="1.7" fill="#70243f"/>
-    <path d="M19 53h-7m18 4h-8" stroke="#fff" strokeWidth="3" strokeLinecap="round"/>
-  </svg></span>;
+  return <span className="vp-flamingo-mark" aria-hidden="true"><img src="/flamingo-vp.png" alt="" /></span>;
 }
 
 export default function GlobalModuleNav() {
