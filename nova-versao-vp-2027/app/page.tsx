@@ -17,19 +17,19 @@ const navigation = [
 
 const shortcuts = [
   { id: "precificacao", group: "Financeiro", icon: "％", title: "Precificação", detail: "Cálculos e propostas comerciais", tone: "rose" },
-  { id: "financeiro", icon: "↗", title: "Gestão Financeira", detail: "Orçamento, caixa e planejamento", tone: "rose" },
-  { id: "planejamento_departamental", icon: "▥", title: "Planejamento Departamental", detail: "Orçamento previsto x realizado por área", tone: "lilac" },
-  { id: "compras", icon: "🛍", title: "Compras e Solicitações", detail: "Pedidos, orçamentos e aprovações", tone: "peach" },
-  { id: "conhecimento", icon: "▤", title: "Conhecimento e Transição", detail: "Memória institucional e passagem de gestão", tone: "lilac" },
-  { id: "reembolsos", icon: "↩", title: "Reembolsos", detail: "Conferência e acompanhamento", tone: "peach" },
-  { id: "documentos", icon: "▤", title: "Documentos", detail: "Arquivos e organização da VP", tone: "lilac" },
-  { id: "eventos", icon: "▦", title: "Planejamento de Eventos", detail: "Orçamentos, gastos e resultados", tone: "peach" },
-  { id: "contratos", icon: "▣", title: "Gestão de Contratos", detail: "Prazos, parcelas e recebimentos", tone: "sand" },
-  { id: "processos", icon: "✓", title: "Processos e continuidade", detail: "Atividades e próximos prazos", tone: "mint" },
-  { id: "agenda", icon: "▦", title: "Agenda e Calendário", detail: "Reuniões, eventos e prazos importantes", tone: "rose" },
-  { id: "equipe", icon: "♧", title: "Gestão da Equipe", detail: "Desenvolvimento e acompanhamento", tone: "peach" },
-  { id: "academia", icon: "✧", title: "Academia da VP", detail: "Tutoriais e materiais de apoio", tone: "blue" },
-  { id: "riscos", icon: "⚠", title: "Gestão de Riscos", detail: "Prevenção e acompanhamento de riscos", tone: "rose" },
+  { id: "financeiro", group: "Financeiro", icon: "↗", title: "Gestão Financeira", detail: "Orçamento, caixa e planejamento", tone: "rose" },
+  { id: "planejamento_departamental", group: "Financeiro", icon: "▥", title: "Planejamento Departamental", detail: "Orçamento previsto x realizado por área", tone: "lilac" },
+  { id: "compras", group: "Financeiro", icon: "🛍", title: "Compras e Solicitações", detail: "Pedidos, orçamentos e aprovações", tone: "peach" },
+  { id: "reembolsos", group: "Financeiro", icon: "↩", title: "Reembolsos", detail: "Conferência e acompanhamento", tone: "peach" },
+  { id: "contratos", group: "Financeiro", icon: "▣", title: "Gestão de Contratos", detail: "Prazos, parcelas e recebimentos", tone: "sand" },
+  { id: "eventos", group: "Operação", icon: "✧", title: "Planejamento de Eventos", detail: "Orçamentos, gastos e resultados", tone: "peach" },
+  { id: "agenda", group: "Operação", icon: "◷", title: "Agenda e Calendário", detail: "Reuniões, eventos e prazos importantes", tone: "rose" },
+  { id: "processos", group: "Operação", icon: "✓", title: "Processos e continuidade", detail: "Atividades e próximos prazos", tone: "mint" },
+  { id: "documentos", group: "Operação", icon: "▧", title: "Documentos", detail: "Arquivos e organização da VP", tone: "lilac" },
+  { id: "riscos", group: "Operação", icon: "⚠", title: "Gestão de Riscos", detail: "Prevenção e acompanhamento de riscos", tone: "rose" },
+  { id: "equipe", group: "Equipe", icon: "♧", title: "Gestão da Equipe", detail: "Desenvolvimento e acompanhamento", tone: "peach" },
+  { id: "academia", group: "Equipe", icon: "✧", title: "Academia da VP", detail: "Tutoriais e materiais de apoio", tone: "blue" },
+  { id: "conhecimento", group: "Equipe", icon: "⌘", title: "Conhecimento e Transição", detail: "Memória institucional e passagem de gestão", tone: "lilac" },
 ];
 
 const tasks = [
