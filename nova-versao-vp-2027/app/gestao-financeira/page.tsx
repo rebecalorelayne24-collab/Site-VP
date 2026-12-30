@@ -1,38 +1,19 @@
 import { requireModulePermission } from "@/lib/auth/permissions";
-import SalesReconciliation from "@/components/gestao-financeira/sales-reconciliation";
-import BankStatementImport from "@/components/gestao-financeira/bank-statement-import";
-import BankAccountsManager from "@/components/gestao-financeira/bank-accounts-manager";
-import FinancialMovements from "@/components/gestao-financeira/financial-movements";
-import FinancialReconciliation from "@/components/gestao-financeira/financial-reconciliation";
-import CashFlowReport from "@/components/gestao-financeira/cash-flow-report";
-import FundsBudgetManager from "@/components/gestao-financeira/funds-budget-manager";
-import FinancialDashboard from "@/components/gestao-financeira/financial-dashboard";
+import FinanceSectionLayout from "@/components/gestao-financeira/finance-section-layout";
 
 export const dynamic = "force-dynamic";
 
+const areas = [
+  { href: "/gestao-financeira/painel", icon: "▥", title: "Painel Executivo", description: "Indicadores, receitas, despesas e visão consolidada." },
+  { href: "/gestao-financeira/contas", icon: "▣", title: "Contas bancárias", description: "Cadastro das contas, saldos iniciais e situação." },
+  { href: "/gestao-financeira/extratos", icon: "⇧", title: "Importar extratos", description: "Envio, leitura e conferência de extratos bancários." },
+  { href: "/gestao-financeira/movimentacoes", icon: "↕", title: "Movimentações", description: "Consultar, pesquisar e registrar entradas e saídas." },
+  { href: "/gestao-financeira/conciliacao", icon: "✓", title: "Conciliação", description: "Conferir movimentações e conciliar vendas do Totem." },
+  { href: "/gestao-financeira/reservas", icon: "◈", title: "Reservas e orçamento", description: "Acompanhar fundos, reservas e destinações." },
+  { href: "/gestao-financeira/relatorios", icon: "▤", title: "Relatórios", description: "Consultar relatórios e fluxo de caixa." },
+];
+
 export default async function GestaoFinanceiraPage() {
   await requireModulePermission("financeiro", "visualizar");
-  return (
-    <main className="shell">
-      <section className="workspace finance-workspace">
-        <header className="topbar">
-          <div className="crumb"><a href="/">Vice-Presidência</a> <span>/</span> Gestão Financeira</div>
-          <a className="finance-back" href="/">Voltar ao início</a>
-        </header>
-        <div className="content">
-          <div className="finance-module-intro"><span className="eyebrow">VICE-PRESIDÊNCIA · FARMÁCIA JR.</span><h1>Gestão Financeira</h1><p>Contas, extratos, movimentações, conciliação, reservas e planejamento em um só lugar.</p></div>
-          <nav className="finance-module-nav" aria-label="Seções da Gestão Financeira">
-            <a href="#painel-executivo">Painel Executivo</a><a href="#contas">Contas</a><a href="#extratos">Importar extratos</a><a href="#movimentacoes">Movimentações</a><a href="#conciliacao">Conciliação</a><a href="#fundos">Reservas e orçamento</a><a href="#relatorios">Relatórios</a>
-          </nav>
-          <FinancialDashboard />
-          <div id="contas" className="finance-section-anchor"><BankAccountsManager /></div>
-          <div id="extratos" className="finance-section-anchor"><BankStatementImport /></div>
-          <div id="movimentacoes" className="finance-section-anchor"><FinancialMovements /></div>
-          <div id="conciliacao" className="finance-section-anchor"><FinancialReconciliation /><SalesReconciliation /></div>
-          <div id="fundos" className="finance-section-anchor"><FundsBudgetManager /></div>
-          <div id="relatorios" className="finance-section-anchor"><CashFlowReport /></div>
-        </div>
-      </section>
-    </main>
-  );
+  return <FinanceSectionLayout active="inicio" title="Gestão Financeira" description="Escolha uma área para acessar. Cada parte do controle financeiro fica em uma página própria."><section className="finance-area-grid">{areas.map(area=><a className="finance-area-card" href={area.href} key={area.href}><span className="finance-area-icon">{area.icon}</span><div><h2>{area.title}</h2><p>{area.description}</p></div><span className="finance-area-arrow">↗</span></a>)}</section></FinanceSectionLayout>;
 }
