@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from "react";
 type Plan={id:string;departamento:string;ano:number;objetivo:string;status:string;observacoes:string};
 type Item={id:string;planejamento_id:string;competencia:string;tipo:string;categoria:string;descricao:string;valor_previsto:number};
-type Actual={planejamento_id:string;data_movimento:string;tipo:string;valor:number;finalidade:string;projeto_atividade:string;categoria?:{nome?:string}|null};
+type Actual={planejamento_id:string;data_movimento:string;tipo:string;valor:number;finalidade:string;projeto_atividade:string;planejamento_item_id?:string|null;categoria?:{nome?:string}|null};
 type History={id:string;planejamento_id:string;item_id:string|null;acao:string;detalhes:Record<string,unknown>;ocorrido_em:string};
 const money=(n:number)=>Number(n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 export default function DepartmentPlanning(){const [plans,setPlans]=useState<Plan[]>([]),[items,setItems]=useState<Item[]>([]),[actuals,setActuals]=useState<Actual[]>([]),[history,setHistory]=useState<History[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[department,setDepartment]=useState(""),[year,setYear]=useState("2027"),[objective,setObjective]=useState(""),[selected,setSelected]=useState(""),[month,setMonth]=useState("2027-01"),[kind,setKind]=useState("despesa"),[category,setCategory]=useState(""),[description,setDescription]=useState(""),[amount,setAmount]=useState(""),[editingItem,setEditingItem]=useState(""),[planEdit,setPlanEdit]=useState(false),[planDepartment,setPlanDepartment]=useState(""),[planYear,setPlanYear]=useState("2027"),[planObjective,setPlanObjective]=useState(""),[planObservations,setPlanObservations]=useState("");
@@ -11,7 +11,7 @@ export default function DepartmentPlanning(){const [plans,setPlans]=useState<Pla
  const active=plans.find(p=>p.id===selected)||plans[0];
  const lines=items.filter(i=>i.planejamento_id===active?.id);
  const activeHistory=history.filter(h=>h.planejamento_id===active?.id);
- const rows=useMemo(()=>lines.map(i=>{const actual=actuals.filter(a=>a.planejamento_id===i.planejamento_id&&a.tipo===i.tipo&&a.data_movimento?.slice(0,7)===i.competencia.slice(0,7)&&(a.categoria?.nome||"").trim().toLowerCase()===i.categoria.trim().toLowerCase()).reduce((s,a)=>s+Number(a.valor||0),0);return {...i,actual};}),[lines,actuals]);
+ const rows=useMemo(()=>lines.map(i=>{const actual=actuals.filter(a=>a.planejamento_id===i.planejamento_id&&a.tipo===i.tipo&&(a.planejamento_item_id===i.id||(!a.planejamento_item_id&&a.data_movimento?.slice(0,7)===i.competencia.slice(0,7)&&(a.categoria?.nome||"").trim().toLowerCase()===i.categoria.trim().toLowerCase()))).reduce((s,a)=>s+Number(a.valor||0),0);return {...i,actual};}),[lines,actuals]);
  const total=(type:string,field:"valor_previsto"|"actual")=>rows.filter(r=>r.tipo===type).reduce((s,r)=>s+Number(r[field]||0),0);
  const actualTotal=(type:string)=>actuals.filter(a=>a.planejamento_id===active?.id&&a.tipo===type).reduce((s,a)=>s+Number(a.valor||0),0);
  async function post(body:Record<string,unknown>){setError("");setNotice("");const r=await fetch("/api/planejamento-departamental",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw new Error(d.error||"Não foi possível salvar.");return d;}
