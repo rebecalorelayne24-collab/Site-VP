@@ -31,109 +31,79 @@ export default function PricingManagement(){
  async function updateStatus(q:Quote,status:string){setError("");try{const r=await fetch("/api/precificacoes",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:q.id,action:"status",status})}),d=await r.json();if(!r.ok)throw Error(d.error||"Falha ao atualizar.");await load();setNotice("Status atualizado.");}catch(e){setError(e instanceof Error?e.message:"Falha ao atualizar.");}}
  async function convert(q:Quote){setError("");try{const r=await fetch("/api/precificacoes",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:q.id,action:"converter"})}),d=await r.json();if(!r.ok)throw Error(d.error||"Falha ao converter.");await load();setNotice("Proposta convertida em contrato. O cadastro foi vinculado sem duplicar a precificação.");}catch(e){setError(e instanceof Error?e.message:"Falha ao converter.");}}
  async function exportProposal(){
-  setError("");
-  try {
+  setError("");setNotice("");
+  try{
+   if(!lead.trim())throw new Error("Informe o nome do cliente antes de gerar a proposta.");
    const validity=date(addBusinessDays(new Date(),15).toISOString().slice(0,10));
-   const contentWidth=9026;
-   const widths=[2600,1900,2300,2226];
-   const border={style:BorderStyle.SINGLE,size:5,color:"7A7A7A"};
-   const textRun=(text:string,opts:{bold?:boolean;color?:string;size?:number}={})=>new TextRun({text,font:"Arial",size:opts.size??20,bold:opts.bold,color:opts.color??"202020"});
-   const paragraph=(text:string,opts:{bold?:boolean;color?:string;size?:number;align?:typeof AlignmentType[keyof typeof AlignmentType];before?:number;after?:number;underline?:boolean}={})=>new Paragraph({
+   const contentWidth=8906;
+   const widths=[2600,1900,2300,2106];
+   const border={style:BorderStyle.SINGLE,size:4,color:"D9D9D9"};
+   const textRun=(text:string,opts:{bold?:boolean;color?:string;size?:number}={})=>new TextRun({text,font:"Arial",size:opts.size??22,bold:opts.bold,color:opts.color??"000000"});
+   const paragraph=(text:string,opts:{bold?:boolean;color?:string;size?:number;align?:typeof AlignmentType[keyof typeof AlignmentType];before?:number;after?:number}={})=>new Paragraph({
     alignment:opts.align??AlignmentType.LEFT,
-    spacing:{before:opts.before??0,after:opts.after??120,line:300},
-    children:[new TextRun({text,font:"Arial",size:opts.size??22,bold:opts.bold,color:opts.color??"202020",underline:opts.underline?{}:undefined})]
+    spacing:{before:opts.before??0,after:opts.after??120,line:360},
+    children:[textRun(text,{bold:opts.bold,color:opts.color,size:opts.size})]
    });
    const cell=(value:string,index:number,header=false)=>new TableCell({
     width:{size:widths[index],type:WidthType.DXA},
-    margins:{top:130,bottom:130,left:100,right:100},
-    shading:header?{type:ShadingType.CLEAR,fill:"17657D"}:undefined,
+    margins:{top:100,bottom:100,left:110,right:110},
+    shading:header?{type:ShadingType.CLEAR,fill:"FCEEF4"}:undefined,
     borders:{top:border,bottom:border,left:border,right:border},
     children:[new Paragraph({
      alignment:AlignmentType.CENTER,
-     spacing:{before:0,after:0,line:260},
-     children:[textRun(value,{bold:header||index===0,color:header?"FFFFFF":index===0?"C62828":"202020",size:header?19:20})]
+     spacing:{before:0,after:0,line:300},
+     children:[textRun(value,{bold:header||index===0,color:"000000",size:20})]
     })]
    });
-   const optionTable=(unit:string,qty:string,total:string)=>new Table({
+   const serviceName=mode==="autoral"?service:labName;
+   const optionTable=(unit:string,qtyValue:string,total:string)=>new Table({
     width:{size:contentWidth,type:WidthType.DXA},
     columnWidths:widths,
     rows:[
      new TableRow({cantSplit:true,children:["Serviços","Valor unitário","Quantidade proposta","Total"].map((v,i)=>cell(v,i,true))}),
-     new TableRow({cantSplit:true,children:[serviceName,unit,qty,total].map((v,i)=>cell(v,i,false))})
+     new TableRow({cantSplit:true,children:[serviceName,unit,qtyValue,total].map((v,i)=>cell(v,i,false))})
     ]
    });
-   const heading=(label:string)=>paragraph(label,{bold:true,color:"C62828",size:23,before:220,after:130,underline:true});
-   const labelValue=(label:string,value:string)=>new Paragraph({
-    spacing:{before:140,after:170,line:320},
-    children:[textRun(label,{bold:true,size:21}),textRun(value,{size:21})]
-   });
-   const serviceName=mode==="autoral"?service:labName;
    const children:(Paragraph|Table)[]=[
-    new Paragraph({alignment:AlignmentType.RIGHT,spacing:{after:160},children:[textRun("Validade da proposta: "+validity,{bold:true,size:18,color:"555555"})]}),
-    new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:80,after:260},children:[textRun("Precificação – "+lead,{bold:true,size:30})]}),
-    heading("SERVIÇO 1"),
-    paragraph("1° opção – Precificação cheia",{bold:true,size:23,after:140}),
+    new Paragraph({alignment:AlignmentType.RIGHT,spacing:{after:180},children:[textRun("Validade da proposta: "+validity,{bold:true,size:20,color:"666666"})]}),
+    paragraph("SERVIÇO 1",{bold:true,size:26,before:180,after:160}),
+    paragraph("1ª opção – Precificação cheia",{bold:true,size:23,after:140}),
     optionTable(mode==="autoral"?money(base):money(labGross),String(mode==="autoral"?quantity:1),money(mode==="autoral"?authorGross:labGross)),
-    labelValue("Prazo de execução: ",days+(mode==="autoral"?" dias úteis":" dias corridos")),
-    labelValue("Formas de pagamento: ",pay)
+    paragraph("Prazo de execução: "+days+(mode==="autoral"?" dias úteis":" dias corridos"),{before:180,after:150}),
+    paragraph("Formas de pagamento: "+pay,{after:220})
    ];
    if(mode==="autoral"&&pct>0){
     children.push(
-     paragraph("2° opção – desconto de acordo com os critérios comerciais aplicados",{bold:true,size:23,before:220,after:140}),
+     paragraph("2ª opção – desconto de acordo com os critérios comerciais aplicados",{bold:true,size:23,before:260,after:140}),
      optionTable(money(authorFinal/quantity),String(quantity),money(authorFinal)),
-     labelValue("Prazo de execução: ",days+" dias úteis"),
-     labelValue("Formas de pagamento: ",parcelamento(service,authorFinal)),
-     paragraph("Critérios de desconto: "+(criteria.join("; ")||"Não informado"),{size:19,color:"555555",after:160})
+     paragraph("Prazo de execução: "+days+" dias úteis",{before:180,after:130}),
+     paragraph("Formas de pagamento: "+parcelamento(service,authorFinal),{after:120}),
+     paragraph("Critérios de desconto: "+(criteria.join("; ")||"Não informado"),{size:20,color:"555555",after:180})
     );
    }
    if(mode==="terceirizado"){
     children.push(
-     paragraph("Parâmetros analisados:",{bold:true,size:22,before:260,after:100}),
-     paragraph(parameters.trim()||"Não informado.",{size:20,after:220}),
-     paragraph("Metodologia:",{bold:true,size:22,before:220,after:100}),
-     paragraph(method.trim()||"Não informada.",{size:20,after:220}),
-     new Paragraph({spacing:{before:220,after:180,line:320},children:[
-      textRun("Valor da coleta: ",{bold:true,size:21}),
-      textRun(collection?"Oferecida pela Farmácia Jr. — "+money(collectionCost):"Não é oferecido o serviço de coleta, ficando a critério do cliente a disponibilização da amostra.",{size:21,color:collection?"202020":"C62828"})
-     ]})
+     paragraph("Parâmetros analisados:",{bold:true,size:23,before:260,after:100}),
+     paragraph(parameters.trim()||"Não informado.",{after:200}),
+     paragraph("Metodologia:",{bold:true,size:23,before:200,after:100}),
+     paragraph(method.trim()||"Não informada.",{after:200}),
+     paragraph("Valor da coleta: "+(collection?"Oferecida pela Farmácia Jr. — "+money(collectionCost):"Não é oferecido o serviço de coleta, ficando a critério do cliente a disponibilização da amostra."),{after:220})
     );
    }
    children.push(
-    paragraph("Condições gerais",{bold:true,size:22,before:260,after:100}),
-    paragraph("Esta proposta é válida até "+validity+". A execução será iniciada após o aceite formal e o alinhamento das condições de pagamento e das informações necessárias à realização do serviço.",{size:19,after:260}),
-    paragraph("Farmácia Jr. Consultoria",{bold:true,size:22,align:AlignmentType.CENTER,after:60}),
-    paragraph("Departamento de Vice-Presidência",{size:19,align:AlignmentType.CENTER,after:0})
+    paragraph("Condições gerais",{bold:true,size:23,before:260,after:100}),
+    paragraph("Esta proposta é válida até "+validity+". A execução será iniciada após o aceite formal e o alinhamento das condições de pagamento e das informações necessárias à realização do serviço.",{after:260}),
+    paragraph("Farmácia Jr. Consultoria",{bold:true,align:AlignmentType.CENTER,after:60}),
+    paragraph("Departamento de Vice-Presidência",{align:AlignmentType.CENTER,after:0})
    );
-   const header=new Header({children:[new Paragraph({
-    alignment:AlignmentType.RIGHT,
-    border:{bottom:{style:BorderStyle.SINGLE,size:6,color:"C85C91",space:6}},
-    spacing:{after:80},
-    children:[textRun("FARMÁCIA JR. CONSULTORIA  |  VICE-PRESIDÊNCIA",{bold:true,size:17,color:"555555"})]
-   })]});
-   const footer=new Footer({children:[new Paragraph({
-    alignment:AlignmentType.CENTER,
-    border:{top:{style:BorderStyle.SINGLE,size:4,color:"D9A8BF",space:5}},
-    spacing:{before:70},
-    children:[textRun("farmaciajr.com  |  (31) 97211-0517  •  Página ",{size:15,color:"666666"}),new TextRun({children:[PageNumber.CURRENT],font:"Arial",size:15,color:"666666"})]
-   })]});
-   const doc=new Document({
-    creator:"Farmácia Jr. Consultoria",
-    title:"Proposta comercial – "+lead,
-    description:"Proposta comercial emitida pela Vice-Presidência.",
-    styles:{default:{document:{run:{font:"Arial",size:22,color:"202020"},paragraph:{spacing:{line:300,after:120}}}}},
-    sections:[{
-     properties:{page:{size:{width:11906,height:16838},margin:{top:1250,bottom:1250,left:1440,right:1440}}},
-     headers:{default:header},footers:{default:footer},children
-    }]
+   await downloadBrandedDocx({
+    title:"Proposta comercial",
+    subtitle:"Precificação – "+lead,
+    filename:"Proposta comercial - "+lead.replace(/[\\\\/:*?"<>|]/g,"-")+".docx",
+    children
    });
-   const blob=await Packer.toBlob(doc);
-   const url=URL.createObjectURL(blob);
-   const link=document.createElement("a");
-   link.href=url;
-   link.download="Proposta comercial - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx";
-   document.body.appendChild(link);link.click();link.remove();
-   window.setTimeout(()=>URL.revokeObjectURL(url),60000);
-  } catch(e) {
+   setNotice("Proposta comercial gerada no modelo timbrado institucional.");
+  }catch(e){
    setError(e instanceof Error?e.message:"Não foi possível gerar a proposta comercial.");
   }
  }
