@@ -54,17 +54,10 @@ export default async function Home() {
 
   return (
     <main className="shell">
-      <aside className="sidebar">
-        <div className="brand"><div className="brand-mark">🦩</div><div><strong>Farmácia Jr.</strong><span>VICE-PRESIDÊNCIA</span></div></div>
-        {visibleNavigation.map((group) => <div key={group.section}><div className="side-label">{group.section}</div>{group.items.map((item) => <a className={"nav-item " + (item.id === "home" ? "active" : "")} href={item.href} key={item.id}><span>{item.icon}</span> {item.title}</a>)}</div>)}
-        {access.isAdmin && <><div className="side-label">CONFIGURAÇÕES</div><a className="nav-item" href="/configuracoes/usuarios"><span>♙</span> Gerenciamento de Usuárias</a></>}
-        <div className="sidebar-bottom"><div className="mini-flamingo">🦩</div><p>Organização, cuidado e estratégia para fazer a VP acontecer.</p><span>GESTÃO 2027</span></div>
-      </aside>
-
       <section className="workspace">
         <header className="topbar">
           <div className="crumb">Vice-Presidência <span>/</span> Página inicial</div>
-          <div className="top-actions"><InteractiveGuide userId={access.userId} modules={visibleNavigation.flatMap(group=>group.items.map(item=>({id:item.id,title:item.title,href:item.href})))}/><button aria-label="Notificações" className="icon-button">♧<i /></button><div className="avatar">{access.photoUrl ? <img src={access.photoUrl} alt={"Foto de " + displayName} /> : displayName.slice(0, 2).toUpperCase()}</div><div className="profile"><strong>{displayName}</strong><span>{session.user.email || "Gestão 2027"}</span></div><SignOutButton /></div>
+          <div className="top-actions"><InteractiveGuide userId={access.userId} modules={visibleNavigation.flatMap(group=>group.items.map(item=>({id:item.id,title:item.title,href:item.href})))}/><div className="avatar">{access.photoUrl ? <img src={access.photoUrl} alt={"Foto de " + displayName} /> : displayName.slice(0, 2).toUpperCase()}</div><div className="profile"><strong>{displayName}</strong><span>{session.user.email || "Gestão 2027"}</span></div><SignOutButton /></div>
         </header>
         <div className="content">
           <section className="welcome"><div className="welcome-copy"><span className="eyebrow">SEU ESPAÇO DE GESTÃO · 2027</span><h1>Olá, {displayName.split(" ")[0]}! 💗<br />Bem-vinda ao espaço da <em>VP.</em></h1><p>Organização, cuidado e estratégia para fazer a VP acontecer.</p><div className="welcome-note"><span>✦</span> Um espaço para acompanhar, organizar e construir juntas.</div></div><div className="welcome-art" aria-hidden="true"><img className="vp-welcome-flamingo" src="/flamingo-vp.png" alt="" /><span className="welcome-orbit orbit-one"></span><span className="welcome-orbit orbit-two"></span><div className="art-caption">cuidado em cada detalhe</div></div></section>
