@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { AlignmentType, HeadingLevel, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
-import { downloadBrandedDocx } from "@/lib/documents/branded-docx";
+import { AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, PageNumber, Paragraph, Packer, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
 type Quote={id:string;nome_lead:string;email_lead:string|null;modalidade:string;nome_servico:string;quantidade:number;valor_bruto:number;percentual_desconto:number;valor_final:number;prazo_execucao:number|null;unidade_prazo:string;condicao_pagamento:string|null;status:string;data_precificacao:string;contrato_id:string|null;link_documento:string|null};
 const prices:Record<string,number>={"Rotulagem Nutricional":130,"Tabela Nutricional":90,"Revisão Bibliográfica":1100,"Formulação Cosmética":250};
 const discounts=[["Microempreendedor com CNPJ",2.5],["Empresa nova no mercado",2.5],["Cliente antigo da EJ",5],["Primeira compra / Novo cliente",1.25],["Liderança feminina / Mulheres",1.75],["Combo / Mais de um serviço",5],["Quantidade progressiva de produtos",5],["Lead por indicação de cliente",5],["Ex-aluno ou familiar UFMG",2.5]] as const;
@@ -33,77 +32,107 @@ export default function PricingManagement(){
  async function exportProposal(){
   setError("");
   try {
-   const border={style:"single" as const,size:4,color:"D9D9D9"};
-   const cell=(value:string,header=false)=>new TableCell({
-    width:{size:4453,type:WidthType.DXA},
-    margins:{top:100,bottom:100,left:130,right:130},
-    shading:header?{fill:"FCEEF4"}:undefined,
+   const validity=date(addBusinessDays(new Date(),15).toISOString().slice(0,10));
+   const contentWidth=9026;
+   const widths=[2600,1900,2300,2226];
+   const border={style:BorderStyle.SINGLE,size:5,color:"7A7A7A"};
+   const textRun=(text:string,opts:{bold?:boolean;color?:string;size?:number}={})=>new TextRun({text,font:"Arial",size:opts.size??20,bold:opts.bold,color:opts.color??"202020"});
+   const paragraph=(text:string,opts:{bold?:boolean;color?:string;size?:number;align?:typeof AlignmentType[keyof typeof AlignmentType];before?:number;after?:number;underline?:boolean}={})=>new Paragraph({
+    alignment:opts.align??AlignmentType.LEFT,
+    spacing:{before:opts.before??0,after:opts.after??120,line:300},
+    children:[new TextRun({text,font:"Arial",size:opts.size??22,bold:opts.bold,color:opts.color??"202020",underline:opts.underline?{}:undefined})]
+   });
+   const cell=(value:string,index:number,header=false)=>new TableCell({
+    width:{size:widths[index],type:WidthType.DXA},
+    margins:{top:130,bottom:130,left:100,right:100},
+    shading:header?{type:ShadingType.CLEAR,fill:"17657D"}:undefined,
     borders:{top:border,bottom:border,left:border,right:border},
     children:[new Paragraph({
-     spacing:{line:300,after:0},
-     children:[new TextRun({text:value,font:"Arial",size:22,bold:header,color:"000000"})]
+     alignment:AlignmentType.CENTER,
+     spacing:{before:0,after:0,line:260},
+     children:[textRun(value,{bold:header||index===0,color:header?"FFFFFF":index===0?"C62828":"202020",size:header?19:20})]
     })]
    });
-   const infoTable=(rows:[string,string][])=>new Table({
-    width:{size:8906,type:WidthType.DXA},
-    columnWidths:[4453,4453],
-    rows:rows.map(([label,value],index)=>new TableRow({
-     cantSplit:true,
-     children:[cell(label,index===0),cell(value,index===0)]
-    }))
-   });
-   const heading=(text:string)=>new Paragraph({
-    text,heading:HeadingLevel.HEADING_2,keepNext:true,
-    spacing:{before:260,after:120}
-   });
-   const detail=(label:string,value:string)=>new Paragraph({
-    keepLines:true,spacing:{before:60,after:120,line:320},
-    children:[
-     new TextRun({text:label,bold:true,font:"Arial",size:22}),
-     new TextRun({text:value,font:"Arial",size:22})
+   const optionTable=(unit:string,qty:string,total:string)=>new Table({
+    width:{size:contentWidth,type:WidthType.DXA},
+    columnWidths:widths,
+    rows:[
+     new TableRow({cantSplit:true,children:["Serviços","Valor unitário","Quantidade proposta","Total"].map((v,i)=>cell(v,i,true))}),
+     new TableRow({cantSplit:true,children:[serviceName,unit,qty,total].map((v,i)=>cell(v,i,false))})
     ]
    });
-   const validity=date(addBusinessDays(new Date(),15).toISOString().slice(0,10));
+   const heading=(label:string)=>paragraph(label,{bold:true,color:"C62828",size:23,before:220,after:130,underline:true});
+   const labelValue=(label:string,value:string)=>new Paragraph({
+    spacing:{before:140,after:170,line:320},
+    children:[textRun(label,{bold:true,size:21}),textRun(value,{size:21})]
+   });
    const serviceName=mode==="autoral"?service:labName;
    const children:(Paragraph|Table)[]=[
-    new Paragraph({text:"PROPOSTA COMERCIAL",heading:HeadingLevel.TITLE,alignment:AlignmentType.CENTER,keepNext:true,spacing:{after:100}}),
-    new Paragraph({text:lead,alignment:AlignmentType.CENTER,keepNext:true,spacing:{after:180},children:[new TextRun({text:lead,font:"Arial",size:26,bold:true})]}),
-    new Paragraph({alignment:AlignmentType.RIGHT,spacing:{after:220},children:[new TextRun({text:"Validade da proposta: "+validity,font:"Arial",size:20})]}),
-    heading("Identificação da proposta"),
-    infoTable([["Cliente",lead],["Serviço",serviceName],["Modalidade",mode==="autoral"?"Serviço autoral — Farmácia Jr.":"Serviço terceirizado"],...(email.trim()?[["E-mail",email] as [string,string]]:[])]),
-    heading(mode==="autoral"?"Opções comerciais":"Investimento e condições"),
+    new Paragraph({alignment:AlignmentType.RIGHT,spacing:{after:160},children:[textRun("Validade da proposta: "+validity,{bold:true,size:18,color:"555555"})]}),
+    new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:80,after:260},children:[textRun("Precificação – "+lead,{bold:true,size:30})]}),
+    heading("SERVIÇO 1"),
+    paragraph("1° opção – Precificação cheia",{bold:true,size:23,after:140}),
+    optionTable(mode==="autoral"?money(base):money(labGross),String(mode==="autoral"?quantity:1),money(mode==="autoral"?authorGross:labGross)),
+    labelValue("Prazo de execução: ",days+(mode==="autoral"?" dias úteis":" dias corridos")),
+    labelValue("Formas de pagamento: ",pay)
    ];
-   if(mode==="autoral"){
+   if(mode==="autoral"&&pct>0){
     children.push(
-     heading("1ª opção — Precificação cheia"),
-     infoTable([["Serviço",service],["Valor unitário",money(base)],["Quantidade",String(quantity)],["Valor total",money(authorGross)],["Prazo de execução",days+" dias úteis"],["Forma de pagamento",parcelamento(service,authorGross)]]),
+     paragraph("2° opção – desconto de acordo com os critérios comerciais aplicados",{bold:true,size:23,before:220,after:140}),
+     optionTable(money(authorFinal/quantity),String(quantity),money(authorFinal)),
+     labelValue("Prazo de execução: ",days+" dias úteis"),
+     labelValue("Formas de pagamento: ",parcelamento(service,authorFinal)),
+     paragraph("Critérios de desconto: "+(criteria.join("; ")||"Não informado"),{size:19,color:"555555",after:160})
     );
-    if(pct>0) children.push(
-     heading("2ª opção — Desconto comercial"),
-     infoTable([["Serviço",service],["Valor unitário com desconto",money(authorFinal/quantity)],["Quantidade",String(quantity)],["Desconto concedido",pct.toLocaleString("pt-BR")+"%"],["Valor total",money(authorFinal)],["Critérios aplicados",criteria.join("; ")||"Não informado"],["Prazo de execução",days+" dias úteis"],["Forma de pagamento",parcelamento(service,authorFinal)]]),
-    );
-   } else {
+   }
+   if(mode==="terceirizado"){
     children.push(
-     infoTable([["Serviço terceirizado",labName],["Valor do serviço",money(labGross)],["Prazo de execução",days+" dias corridos"],["Forma de pagamento",pay],["Coleta",collection?"Oferecida pela Farmácia Jr. — "+money(collectionCost):"Não oferecida; disponibilização da amostra pelo cliente"]]),
-     heading("Parâmetros analisados"),
-     new Paragraph({text:parameters.trim()||"Não informado.",spacing:{after:160,line:340}}),
-     heading("Metodologia"),
-     new Paragraph({text:method.trim()||"Não informada.",spacing:{after:160,line:340}})
+     paragraph("Parâmetros analisados:",{bold:true,size:22,before:260,after:100}),
+     paragraph(parameters.trim()||"Não informado.",{size:20,after:220}),
+     paragraph("Metodologia:",{bold:true,size:22,before:220,after:100}),
+     paragraph(method.trim()||"Não informada.",{size:20,after:220}),
+     new Paragraph({spacing:{before:220,after:180,line:320},children:[
+      textRun("Valor da coleta: ",{bold:true,size:21}),
+      textRun(collection?"Oferecida pela Farmácia Jr. — "+money(collectionCost):"Não é oferecido o serviço de coleta, ficando a critério do cliente a disponibilização da amostra.",{size:21,color:collection?"202020":"C62828"})
+     ]})
     );
    }
    children.push(
-    new Paragraph({text:"Condições gerais",heading:HeadingLevel.HEADING_2,spacing:{before:300,after:120},keepNext:true}),
-    new Paragraph({text:"Esta proposta é válida até "+validity+". A execução será iniciada após o aceite formal e o alinhamento das condições de pagamento e das informações necessárias à realização do serviço.",spacing:{after:160,line:340}}),
-    new Paragraph({text:"Farmácia Jr. Consultoria",alignment:AlignmentType.CENTER,spacing:{before:500,after:80},children:[new TextRun({text:"Farmácia Jr. Consultoria",bold:true,font:"Arial",size:22})]}),
-    new Paragraph({text:"Departamento de Vice-Presidência",alignment:AlignmentType.CENTER,spacing:{after:80},children:[new TextRun({text:"Departamento de Vice-Presidência",font:"Arial",size:20})]})
+    paragraph("Condições gerais",{bold:true,size:22,before:260,after:100}),
+    paragraph("Esta proposta é válida até "+validity+". A execução será iniciada após o aceite formal e o alinhamento das condições de pagamento e das informações necessárias à realização do serviço.",{size:19,after:260}),
+    paragraph("Farmácia Jr. Consultoria",{bold:true,size:22,align:AlignmentType.CENTER,after:60}),
+    paragraph("Departamento de Vice-Presidência",{size:19,align:AlignmentType.CENTER,after:0})
    );
-   await downloadBrandedDocx({
-    title:"Proposta comercial",
-    subtitle:serviceName+" · "+lead,
-    filename:"Proposta comercial - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",
-    children
+   const header=new Header({children:[new Paragraph({
+    alignment:AlignmentType.RIGHT,
+    border:{bottom:{style:BorderStyle.SINGLE,size:6,color:"C85C91",space:6}},
+    spacing:{after:80},
+    children:[textRun("FARMÁCIA JR. CONSULTORIA  |  VICE-PRESIDÊNCIA",{bold:true,size:17,color:"555555"})]
+   })]});
+   const footer=new Footer({children:[new Paragraph({
+    alignment:AlignmentType.CENTER,
+    border:{top:{style:BorderStyle.SINGLE,size:4,color:"D9A8BF",space:5}},
+    spacing:{before:70},
+    children:[textRun("farmaciajr.com  |  (31) 97211-0517  •  Página ",{size:15,color:"666666"}),new TextRun({children:[PageNumber.CURRENT],font:"Arial",size:15,color:"666666"})]
+   })]});
+   const doc=new Document({
+    creator:"Farmácia Jr. Consultoria",
+    title:"Proposta comercial – "+lead,
+    description:"Proposta comercial emitida pela Vice-Presidência.",
+    styles:{default:{document:{run:{font:"Arial",size:22,color:"202020"},paragraph:{spacing:{line:300,after:120}}}}},
+    sections:[{
+     properties:{page:{size:{width:11906,height:16838},margin:{top:1250,bottom:1250,left:1440,right:1440}}},
+     headers:{default:header},footers:{default:footer},children
+    }]
    });
-  } catch(e){
+   const blob=await Packer.toBlob(doc);
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement("a");
+   link.href=url;
+   link.download="Proposta comercial - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx";
+   document.body.appendChild(link);link.click();link.remove();
+   window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+  } catch(e) {
    setError(e instanceof Error?e.message:"Não foi possível gerar a proposta comercial.");
   }
  }
