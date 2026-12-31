@@ -33,28 +33,91 @@ export default function PricingManagement(){
  async function exportProposal(){
   setError("");
   try {
-   const heading=(text:string)=>new Paragraph({text,heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}});
-   const para=(label:string,value:string)=>new Paragraph({children:[new TextRun({text:label,bold:true}),new TextRun({text:value})],spacing:{after:90}});
-   const cell=(text:string,bold=false,fill?:string)=>new TableCell({width:{size:50,type:WidthType.PERCENTAGE},shading:fill?{fill}:undefined,children:[new Paragraph({children:[new TextRun({text,bold,color:fill?"FFFFFF":"222222"})]})]});
-   const rows=[new TableRow({children:[cell("Descrição",true,"87304F"),cell("Valor",true,"87304F")]}),new TableRow({children:[cell("Valor bruto"),cell(money(gross))]}),new TableRow({children:[cell("Desconto aplicado"),cell(pct.toLocaleString("pt-BR")+"%")]}),new TableRow({children:[cell("Valor final",true),cell(money(final),true)]})];
+   const contentWidth=8906;
+   const widths=[3300,1900,1500,2206];
+   const pricingCell=(text:string,index:number,header=false)=>new TableCell({
+    width:{size:widths[index],type:WidthType.DXA},
+    margins:{top:110,bottom:110,left:120,right:120},
+    shading:header?{fill:"17647A"}:undefined,
+    borders:{
+     top:{style:"single",size:5,color:"AAB7BD"},
+     bottom:{style:"single",size:5,color:"AAB7BD"},
+     left:{style:"single",size:5,color:"AAB7BD"},
+     right:{style:"single",size:5,color:"AAB7BD"}
+    },
+    children:[new Paragraph({
+     alignment:index===0?AlignmentType.LEFT:AlignmentType.CENTER,
+     spacing:{before:30,after:30,line:280},
+     children:[new TextRun({text,bold:header||index===3,color:header?"FFFFFF":"222222",font:"Arial",size:21})]
+    })]
+   });
+   const pricingTable=(unitValue:number,quantityValue:number,totalValue:number)=>new Table({
+    width:{size:contentWidth,type:WidthType.DXA},
+    columnWidths:widths,
+    rows:[
+     new TableRow({tableHeader:true,cantSplit:true,children:[
+      pricingCell("Serviços",0,true),pricingCell("Valor unitário",1,true),
+      pricingCell("Quantidade proposta",2,true),pricingCell("Total",3,true)
+     ]}),
+     new TableRow({cantSplit:true,children:[
+      pricingCell(mode==="autoral"?service:labName,0),pricingCell(money(unitValue),1),
+      pricingCell(String(quantityValue),2),pricingCell(money(totalValue),3)
+     ]})
+    ]
+   });
+   const heading=(text:string)=>new Paragraph({
+    text,heading:HeadingLevel.HEADING_2,keepNext:true,
+    spacing:{before:240,after:100}
+   });
+   const detail=(label:string,value:string)=>new Paragraph({
+    keepLines:true,spacing:{before:60,after:100,line:300},
+    children:[new TextRun({text:label,bold:true,font:"Arial",size:22}),new TextRun({text:value,font:"Arial",size:22})]
+   });
+   const validity=date(addBusinessDays(new Date(),15).toISOString().slice(0,10));
    const children:(Paragraph|Table)[]=[
-    new Paragraph({text:"Precificação – "+lead,heading:HeadingLevel.TITLE,alignment:AlignmentType.CENTER,spacing:{after:180}}),
-    new Paragraph({text:"Farmácia Jr. Consultoria UFMG · Vice-Presidência",alignment:AlignmentType.CENTER,spacing:{after:260}}),
-    para("Validade da precificação: ",date(addBusinessDays(new Date(),15).toISOString().slice(0,10))),
-    para("Modalidade: ",mode==="autoral"?"Serviço Autoral (Farmácia Jr.)":"Serviço Terceirizado (Laboratório)"),
-    para("Serviço: ",mode==="autoral"?service:labName),
+    new Paragraph({text:"Precificação – "+lead,heading:HeadingLevel.TITLE,alignment:AlignmentType.CENTER,keepNext:true,spacing:{after:100}}),
+    new Paragraph({alignment:AlignmentType.RIGHT,spacing:{after:220},children:[new TextRun({text:"Validade da proposta: "+validity,font:"Arial",size:20})]}),
+    new Paragraph({text:"SERVIÇO 1 – "+(mode==="autoral"?service:labName).toLocaleUpperCase("pt-BR"),heading:HeadingLevel.HEADING_1,keepNext:true,spacing:{before:120,after:140}})
    ];
    if(mode==="autoral"){
-    children.push(heading("1ª opção – Precificação cheia"),new Table({width:{size:100,type:WidthType.PERCENTAGE},columnWidths:[50,50],rows:[new TableRow({children:[cell("Serviço",true,"003366"),cell("Valor",true,"003366")]}),new TableRow({children:[cell(service),cell(money(authorGross))]})]}));
-    children.push(para("Quantidade: ",String(quantity)),para("Valor unitário: ",money(base)),para("Prazo de execução: ",days+" dias úteis"),para("Condição de pagamento: ",parcelamento(service,authorGross)));
-    children.push(heading("2ª opção – Desconto comercial"));
-    children.push(para("Critérios aplicados: ",criteria.length?criteria.join("; "):"Nenhum"),para("Desconto total aplicado: ",pct.toLocaleString("pt-BR")+"% (limite máximo de 15%)"),para("Valor unitário com desconto: ",money(authorFinal/quantity)),para("Valor final com desconto: ",money(authorFinal)),para("Condição de pagamento: ",pay));
+    children.push(
+     heading("1ª opção – Precificação cheia"),
+     pricingTable(base,quantity,authorGross),
+     detail("Prazo de execução: ",days+" dias úteis"),
+     detail("Formas de pagamento: ",parcelamento(service,authorGross))
+    );
+    if(pct>0){
+     children.push(
+      heading("2ª opção – Desconto comercial"+(criteria.length?" ("+criteria.join(", ")+")":"")),
+      pricingTable(authorFinal/quantity,quantity,authorFinal),
+      detail("Prazo de execução: ",days+" dias úteis"),
+      detail("Formas de pagamento: ",parcelamento(service,authorFinal)),
+      detail("Desconto concedido: ",pct.toLocaleString("pt-BR")+"%")
+     );
+    }
    } else {
-    children.push(heading("Precificação terceirizada"),para("Orçamento do laboratório: ",money(labCost)),para("Margem fixa: ",money(110)),para("Taxas: ","18%"),para("Valor final do serviço: ",money(final)),para("Prazo informado pelo laboratório: ",labDays+" dias corridos"),para("Prazo com segurança: ",days+" dias corridos"),para("Condição de pagamento: ",pay),heading("Parâmetros analisados"),new Paragraph({text:parameters}),heading("Metodologia aplicada"),new Paragraph({text:method}),heading("Coleta"),new Paragraph({text:collection?"Serviço de coleta oferecido pela Farmácia Jr. – valor informado separadamente: "+money(collectionCost):"A coleta não é oferecida; a disponibilização da amostra fica a critério do cliente."}));
+    children.push(
+     heading("1ª opção – Proposta de serviço terceirizado"),
+     pricingTable(final,1,final),
+     detail("Prazo de execução: ",days+" dias corridos"),
+     detail("Formas de pagamento: ",pay),
+     heading("Parâmetros analisados"),
+     new Paragraph({text:parameters||"Não informado.",spacing:{after:140,line:320}}),
+     heading("Metodologia"),
+     new Paragraph({text:method||"Não informada.",spacing:{after:140,line:320}}),
+     heading("Coleta"),
+     new Paragraph({text:collection?"Serviço de coleta oferecido pela Farmácia Jr. – valor: "+money(collectionCost)+".":"Não é oferecido o serviço de coleta; fica a critério do cliente a disponibilização da amostra.",spacing:{after:140,line:320}})
+    );
    }
-   children.push(heading("Informações do lead"),para("Nome: ",lead),para("E-mail: ",email||"Não informado"));
-   await downloadBrandedDocx({title:"Proposta comercial interna",subtitle:lead+" · "+(mode==="autoral"?service:labName),filename:"Precificacao - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",children});
-  } catch(e){setError(e instanceof Error?e.message:"Não foi possível gerar o documento Word.");}
+   await downloadBrandedDocx({
+    title:"Proposta comercial",
+    subtitle:lead+" · "+(mode==="autoral"?service:labName),
+    filename:"Proposta comercial - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",
+    children
+   });
+  } catch(e){
+   setError(e instanceof Error?e.message:"Não foi possível gerar a proposta comercial.");
+  }
  }
  async function generateServiceBrief(){
   setGeneratingBrief(true);setError("");setNotice("");
@@ -101,5 +164,5 @@ export default function PricingManagement(){
  return <main className="shell"><aside className="sidebar"><a className="brand" href="/"><div className="brand-mark">🦩</div><div><strong>Farmácia Jr.</strong><span>VICE-PRESIDÊNCIA</span></div></a><div className="side-label">VISÃO GERAL</div><a className="nav-item" href="/">⌂ Página inicial</a><div className="side-label">COMERCIAL</div><a className="nav-item active" href="/precificacao">▤ Precificação</a><a className="nav-item" href="/contratos">▣ Gestão de Contratos</a><div className="sidebar-bottom"><div className="mini-flamingo">🦩</div><p>Propostas comerciais e cálculos oficiais da VP.</p><span>GESTÃO 2027</span></div></aside><section className="workspace"><header className="topbar"><div className="crumb"><a href="/">Vice-Presidência</a> / Comercial / Precificação</div><a className="finance-back" href="/">Voltar ao início</a></header><div className="content"><div className="finance-module-intro"><span className="eyebrow">MÓDULO COMERCIAL · USO INTERNO DA VP</span><h1>Precificação Comercial</h1><p>Calcule propostas autorais e terceirizadas, aplique critérios comerciais e mantenha o histórico de cada lead.</p><p className="pricing-hint"><b>Prazo interno para preparar a precificação:</b> até 2 dias úteis para serviços autorais e até 5 dias úteis para serviços laboratoriais. Esse prazo é diferente do prazo de execução informado na proposta.</p></div>{error&&<div className="error-banner" role="alert">{error}</div>}{notice&&<div className="success-banner" role="status">{notice}</div>}<div className="contract-tabs"><button className={tab==="calculadora"?"active":""} onClick={()=>setTab("calculadora")}>Calculadora</button><button className={tab==="historico"?"active":""} onClick={()=>setTab("historico")}>Histórico de propostas ({quotes.length})</button></div>
  {tab==="calculadora"?<><section className="panel pricing-panel"><div className="panel-heading"><div><span className="eyebrow">NOVA PROPOSTA</span><h2>Dados do lead</h2></div></div><div className="pricing-grid pricing-lead-fields"><label>Nome do lead / empresa<input value={lead} onChange={e=>setLead(e.target.value)} placeholder="Ex.: Mika Doces Artesanais"/></label><label>E-mail do lead<input value={email} onChange={e=>setEmail(e.target.value)} placeholder="contato@empresa.com"/></label><label>Modalidade<select value={mode} onChange={e=>setMode(e.target.value)}><option value="autoral">Serviço Autoral (Farmácia Jr.)</option><option value="terceirizado">Serviço Terceirizado (Laboratório)</option></select></label><label>Status inicial<select value={quoteStatus} onChange={e=>setQuoteStatus(e.target.value)}><option value="rascunho">Rascunho</option><option value="em_analise">Em análise</option><option value="enviada">Enviada</option></select></label></div>
  {mode==="autoral"?<><h3>Serviço autoral</h3><div className="pricing-grid pricing-authoral-fields"><label>Serviço<select value={service} onChange={e=>setService(e.target.value)}>{Object.entries(prices).map(([k,v])=><option key={k} value={k}>{k} — {money(v)}</option>)}</select></label><label>Quantidade<input type="number" min="1" value={qty} onChange={e=>setQty(e.target.value)}/></label></div><p className="pricing-hint">Prazo de execução calculado: <b>{days} dias úteis</b>. Entrega estimada: <b>{date(due.toISOString().slice(0,10))}</b>.</p><h3>Critérios de desconto (limite máximo de 15%)</h3><div className="discount-grid">{discounts.map(([name,value])=><label key={name} className="discount-option"><input type="checkbox" checked={criteria.includes(name)} onChange={e=>setCriteria(old=>e.target.checked?[...old,name]:old.filter(x=>x!==name))}/><span>{name} ({String(value).replace(".",",")}%)</span></label>)}</div><p className="pricing-hint">Soma dos critérios: {discounts.reduce((s,[n,v])=>s+(criteria.includes(n)?v:0),0).toLocaleString("pt-BR")}% · Desconto aplicado: <b>{pct.toLocaleString("pt-BR")}%</b></p></>:<><h3>Serviço terceirizado</h3><div className="panel-heading"><div><b>Upload do orçamento do laboratório</b><p className="subtle">Envie o PDF para a IA identificar o valor total. A leitura é uma sugestão e deve ser conferida pela assessora.</p></div></div><div className="pricing-grid pricing-lab-fields"><label>Arquivo PDF do orçamento<input type="file" accept="application/pdf,.pdf" disabled={uploading} onChange={e=>{const f=e.target.files?.[0];if(f)void readLabQuote(f);e.currentTarget.value="";}}/>{uploadedFile&&<small>Arquivo analisado: {uploadedFile}</small>}</label></div><div className="pricing-grid"><label>Serviço laboratorial<input value={labName} onChange={e=>setLabName(e.target.value)}/></label><label>Orçamento do laboratório (R$)<input type="number" min="0" step="0.01" value={lab} onChange={e=>setLab(e.target.value)}/></label><label>Prazo original do laboratório (dias corridos)<input type="number" min="1" value={labDays} onChange={e=>setLabDays(e.target.value)}/></label><label className="discount-option"><input type="checkbox" checked={collection} onChange={e=>setCollection(e.target.checked)}/> Coleta oferecida pela Farmácia Jr.</label>{collection&&<label>Valor da coleta (R$)<input type="number" min="0" step="0.01" value={collectionValue} onChange={e=>setCollectionValue(e.target.value)}/></label>}</div><div className="pricing-grid pricing-lab-details"><label>Parâmetros analisados<textarea value={parameters} onChange={e=>setParameters(e.target.value)}/></label><label>Metodologia aplicada<textarea value={method} onChange={e=>setMethod(e.target.value)}/></label></div><p className="pricing-hint">Cálculo: (orçamento do laboratório + R$ 110,00 de margem fixa) × 1,18. A coleta é informada separadamente e não compõe esse cálculo. Prazo inclui 20 dias corridos de segurança. Estimativa: <b>{days} dias corridos</b>.</p></>}
- <section className="panel pricing-panel pricing-documents-panel"><div className="panel-heading"><div><span className="eyebrow">DOCUMENTO PARA O CLIENTE</span><h3>Descritivo técnico do serviço</h3><p className="subtle">A IA pode preparar uma primeira versão com base no serviço e nos dados informados. Revise o conteúdo técnico antes de apresentar ao cliente. Este documento não apresenta os cálculos internos da precificação.</p></div></div><div className="pricing-actions"><button type="button" className="secondary-button" onClick={()=>void generateServiceBrief()} disabled={generatingBrief}>{generatingBrief?"Gerando descritivo...":"✦ Gerar descritivo com IA"}</button></div><div className="pricing-grid"><label>Sobre o serviço<textarea value={serviceDescription} onChange={e=>setServiceDescription(e.target.value)} placeholder="Explique o que é o serviço e sua finalidade."/></label><label>Escopo de execução<textarea value={serviceScope} onChange={e=>setServiceScope(e.target.value)} placeholder="Descreva as atividades incluídas."/></label><label>Entregáveis<textarea value={serviceDeliverables} onChange={e=>setServiceDeliverables(e.target.value)} placeholder="Informe o que será entregue ao cliente."/></label><label>Compromissos da Farmácia Jr.<textarea value={companyCommitments} onChange={e=>setCompanyCommitments(e.target.value)} placeholder="Registre o que a equipe se compromete a realizar."/></label><label>Responsabilidades do cliente<textarea value={clientResponsibilities} onChange={e=>setClientResponsibilities(e.target.value)} placeholder="Informe os dados, documentos ou materiais que o cliente deverá fornecer."/></label><label>Limitações e itens não incluídos<textarea value={serviceExclusions} onChange={e=>setServiceExclusions(e.target.value)} placeholder="Esclareça o que não faz parte do serviço."/></label></div><div className="pricing-actions"><button type="button" className="secondary-button" onClick={()=>void exportServiceBrief()} disabled={!lead.trim()||generatingBrief}>{generatingBrief?"Gerando documento...":"Gerar apresentação do serviço para o cliente (.docx)"}</button></div></section><div className="pricing-result"><div><span>Valor bruto</span><strong>{money(gross)}</strong></div><div><span>Desconto</span><strong>{pct}%</strong></div><div><span>Valor final</span><strong>{money(final)}</strong></div><div><span>Condição de pagamento</span><strong>{pay}</strong></div></div><div className="pricing-actions"><button className="primary-button" onClick={()=>void save()} disabled={saving}>{saving?"Salvando...":"Salvar no histórico"}</button><button className="secondary-button" onClick={exportProposal} disabled={!lead.trim()}>Gerar proposta Word (.docx)</button></div></section></>:<section className="panel"><div className="panel-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Histórico de propostas</h2></div><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="todos">Todos os status</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>{loading?"Carregando...":filtered.length?filtered.map(q=><article className="pricing-quote-row" key={q.id}><div><strong>{q.nome_lead}</strong><span>{q.nome_servico} · {q.modalidade==="autoral"?"Autoral":"Terceirizado"} · {date(q.data_precificacao)}</span><small>{q.condicao_pagamento||"Condição não registrada"}</small></div><div className="pricing-quote-value"><strong>{money(Number(q.valor_final))}</strong><span>{labels[q.status]||q.status}</span></div><div className="pricing-quote-actions">{q.status!=="convertida"&&<select value={q.status} onChange={e=>void updateStatus(q,e.target.value)}><option value={q.status}>{labels[q.status]||q.status}</option>{["rascunho","em_analise","enviada","aceita","recusada","expirada"].filter(s=>s!==q.status).map(s=><option key={s} value={s}>{labels[s]}</option>)}</select>}{q.status==="aceita"&&!q.contrato_id&&<button className="primary-button small" onClick={()=>void convert(q)}>Converter em contrato</button>}{q.contrato_id&&<a href="/contratos">Ver contrato vinculado</a>}</div></article>):<p className="subtle">Nenhuma proposta encontrada.</p>}</section>}</div></section></main>;
+ <section className="panel pricing-panel pricing-documents-panel"><div className="panel-heading"><div><span className="eyebrow">DOCUMENTO PARA O CLIENTE</span><h3>Descritivo técnico do serviço</h3><p className="subtle">A IA pode preparar uma primeira versão com base no serviço e nos dados informados. Revise o conteúdo técnico antes de apresentar ao cliente. Este documento não apresenta os cálculos internos da precificação.</p></div></div><div className="pricing-actions"><button type="button" className="secondary-button" onClick={()=>void generateServiceBrief()} disabled={generatingBrief}>{generatingBrief?"Gerando descritivo...":"✦ Gerar descritivo com IA"}</button></div><div className="pricing-grid"><label>Sobre o serviço<textarea value={serviceDescription} onChange={e=>setServiceDescription(e.target.value)} placeholder="Explique o que é o serviço e sua finalidade."/></label><label>Escopo de execução<textarea value={serviceScope} onChange={e=>setServiceScope(e.target.value)} placeholder="Descreva as atividades incluídas."/></label><label>Entregáveis<textarea value={serviceDeliverables} onChange={e=>setServiceDeliverables(e.target.value)} placeholder="Informe o que será entregue ao cliente."/></label><label>Compromissos da Farmácia Jr.<textarea value={companyCommitments} onChange={e=>setCompanyCommitments(e.target.value)} placeholder="Registre o que a equipe se compromete a realizar."/></label><label>Responsabilidades do cliente<textarea value={clientResponsibilities} onChange={e=>setClientResponsibilities(e.target.value)} placeholder="Informe os dados, documentos ou materiais que o cliente deverá fornecer."/></label><label>Limitações e itens não incluídos<textarea value={serviceExclusions} onChange={e=>setServiceExclusions(e.target.value)} placeholder="Esclareça o que não faz parte do serviço."/></label></div><div className="pricing-actions"><button type="button" className="secondary-button" onClick={()=>void exportServiceBrief()} disabled={!lead.trim()||generatingBrief}>{generatingBrief?"Gerando documento...":"Gerar apresentação do serviço para o cliente (.docx)"}</button></div></section><div className="pricing-result"><div><span>Valor bruto</span><strong>{money(gross)}</strong></div><div><span>Desconto</span><strong>{pct}%</strong></div><div><span>Valor final</span><strong>{money(final)}</strong></div><div><span>Condição de pagamento</span><strong>{pay}</strong></div></div><div className="pricing-actions"><button className="primary-button" onClick={()=>void save()} disabled={saving}>{saving?"Salvando...":"Salvar no histórico"}</button><button className="secondary-button" onClick={exportProposal} disabled={!lead.trim()}>Gerar proposta para o cliente (.docx)</button></div></section></>:<section className="panel"><div className="panel-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Histórico de propostas</h2></div><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="todos">Todos os status</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>{loading?"Carregando...":filtered.length?filtered.map(q=><article className="pricing-quote-row" key={q.id}><div><strong>{q.nome_lead}</strong><span>{q.nome_servico} · {q.modalidade==="autoral"?"Autoral":"Terceirizado"} · {date(q.data_precificacao)}</span><small>{q.condicao_pagamento||"Condição não registrada"}</small></div><div className="pricing-quote-value"><strong>{money(Number(q.valor_final))}</strong><span>{labels[q.status]||q.status}</span></div><div className="pricing-quote-actions">{q.status!=="convertida"&&<select value={q.status} onChange={e=>void updateStatus(q,e.target.value)}><option value={q.status}>{labels[q.status]||q.status}</option>{["rascunho","em_analise","enviada","aceita","recusada","expirada"].filter(s=>s!==q.status).map(s=><option key={s} value={s}>{labels[s]}</option>)}</select>}{q.status==="aceita"&&!q.contrato_id&&<button className="primary-button small" onClick={()=>void convert(q)}>Converter em contrato</button>}{q.contrato_id&&<a href="/contratos">Ver contrato vinculado</a>}</div></article>):<p className="subtle">Nenhuma proposta encontrada.</p>}</section>}</div></section></main>;
 }
