@@ -4,6 +4,10 @@ import { createReembolsoFinalPdf } from "@/lib/documents/reembolso-report";
 
 export const runtime = "nodejs";
 
+// Registros de teste preservados no banco para rastreabilidade, mas ocultos da interface.
+const HIDDEN_TEST_REEMBOLSO_IDS = ["c64a08e9-cf2f-4a62-ab4a-ee1bf30725ee", "ea2202aa-de04-43fc-b485-b76afc7b974c", "22a12caa-2128-473a-8172-bb984576f451", "6557386a-f5cf-497c-b176-e9383577a443", "a1a0f8fa-a813-482f-988e-ee08e64519bf", "6705b7cc-41e7-483f-a007-99b268c4b446", "7a5c3e48-ed63-46f1-9d2b-160100315d3a", "fca3616d-7969-4cd6-ad0f-ce56fad9a41d", "cf84a079-8f72-4801-ab43-eb1324d08b32", "df846365-c67a-41a7-a85a-62c46e16df32", "6a56694c-3ca0-4ffd-be9f-1ac0aa7d4cdc", "48e51dd4-c9ef-45ae-af30-f184fc26913a", "ffa6568b-648e-4870-864c-c047c793c4c6", "960907b4-52b3-4016-b994-194fe0605113", "ef42c155-bad6-4a53-a8ec-4e78b5943345"];
+const HIDDEN_TEST_REEMBOLSO_SET = new Set(HIDDEN_TEST_REEMBOLSO_IDS);
+
 async function context() {
   const { data: session } = await auth.getSession();
   if (!session?.user) return { response: NextResponse.json({ error: "Sessão expirada." }, { status: 401 }) };
@@ -110,7 +114,7 @@ export async function GET(request: NextRequest) {
   if (!ctx.allowed("visualizar")) return NextResponse.json({ error: "Você não tem permissão para visualizar os reembolsos." }, { status: 403 });
   try {
     const month = request.nextUrl.searchParams.get("month");
-    let path = "/vp_reembolsos?select=*&order=data_cadastro.desc";
+    let path = "/vp_reembolsos?select=*&id=not.in.(" + HIDDEN_TEST_REEMBOLSO_IDS.join(",") + ")&order=data_cadastro.desc";
     if (month && /^\d{4}-\d{2}$/.test(month)) {
       const start = month + "-01";
       const endDate = new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 1);
@@ -118,7 +122,8 @@ export async function GET(request: NextRequest) {
       path += "&and=(data_cadastro.gte." + start + "T00:00:00-03:00,data_cadastro.lt." + end + "T00:00:00-03:00)";
     }
     const rows = await requestData(ctx.apiUrl, ctx.token, path);
-    const notifications = ctx.allowed("aprovar") ? await requestData(ctx.apiUrl, ctx.token, "/vp_notificacoes?select=*&order=criado_em.desc&limit=20") : [];
+    const notificationRows = ctx.allowed("aprovar") ? await requestData(ctx.apiUrl, ctx.token, "/vp_notificacoes?select=*&order=criado_em.desc&limit=100") : [];
+    const notifications = Array.isArray(notificationRows) ? notificationRows.filter((item: { reembolso_id?: string | null }) => !item.reembolso_id || !HIDDEN_TEST_REEMBOLSO_SET.has(item.reembolso_id)).slice(0, 20) : [];
     const isAdmin = ((ctx.session.user as { role?: string }).role || "user") === "admin";
     return NextResponse.json({ rows, notifications, canCreate: ctx.allowed("cadastrar"), canEdit: ctx.allowed("editar"), canApprove: ctx.allowed("aprovar"), canPay: isAdmin });
   } catch (error) {
