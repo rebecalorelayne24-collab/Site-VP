@@ -41,7 +41,7 @@ export default function PricingManagement(){
    const textRun=(text:string,opts:{bold?:boolean;color?:string;size?:number}={})=>new TextRun({text,font:"Arial",size:opts.size??22,bold:opts.bold,color:opts.color??"000000"});
    const paragraph=(text:string,opts:{bold?:boolean;color?:string;size?:number;align?:typeof AlignmentType[keyof typeof AlignmentType];before?:number;after?:number}={})=>new Paragraph({
     alignment:opts.align??AlignmentType.LEFT,
-    spacing:{before:opts.before??0,after:opts.after??120,line:360},
+    spacing: {before:opts.before??0,after:opts.after??120,line:360, lineRule: "auto"},
     children:[textRun(text,{bold:opts.bold,color:opts.color,size:opts.size})]
    });
    const cell=(value:string,index:number,header=false)=>new TableCell({
@@ -51,7 +51,7 @@ export default function PricingManagement(){
     borders:{top:border,bottom:border,left:border,right:border},
     children:[new Paragraph({
      alignment:AlignmentType.CENTER,
-     spacing:{before:0,after:0,line:300},
+     spacing: {before:0,after:0,line:300, lineRule: "auto"},
      children:[textRun(value,{bold:header||index===0,color:header?"FFFFFF":"000000",size:21})]
     })]
    });
@@ -83,7 +83,7 @@ export default function PricingManagement(){
     ...(mode==="autoral"?[paragraph("1ª opção — valor integral",{bold:true,size:23,after:140})]:[]),
     optionTable(mode==="autoral"?money(base):money(final),String(mode==="autoral"?quantity:1),money(mode==="autoral"?authorGross:final)),
     paragraph("Prazo de execução: "+days+(mode==="autoral"?" dias úteis":" dias corridos"),{before:220,after:150}),
-    paragraph("Formas de pagamento: "+pay,{after:220})
+    paragraph("Formas de pagamento: "+(mode==="autoral"?parcelamento(service,authorGross):pay),{after:220})
    ];
    if(mode==="autoral"&&pct>0){
     children.push(
