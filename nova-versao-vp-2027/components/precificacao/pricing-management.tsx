@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { AlignmentType } from "docx";
 import { baixarTimbrado, caixaValidade, servico, tabelaPreco, texto, titulo, tituloCentral } from "@/lib/documents/timbrado-docx";
 type Quote={id:string;nome_lead:string;email_lead:string|null;modalidade:string;nome_servico:string;quantidade:number;valor_bruto:number;percentual_desconto:number;valor_final:number;prazo_execucao:number|null;unidade_prazo:string;condicao_pagamento:string|null;status:string;data_precificacao:string;contrato_id:string|null;link_documento:string|null};
 const prices:Record<string,number>={"Rotulagem Nutricional":130,"Tabela Nutricional":90,"Revisão Bibliográfica":1100,"Formulação Cosmética":250};
