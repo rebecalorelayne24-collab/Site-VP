@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, PageNumber, Paragraph, Packer, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
-import { downloadBrandedDocx } from "@/lib/documents/branded-docx";
+import { AlignmentType, BorderStyle, HeadingLevel, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
+import { downloadPricingDocx } from "@/lib/documents/branded-docx";
 type Quote={id:string;nome_lead:string;email_lead:string|null;modalidade:string;nome_servico:string;quantidade:number;valor_bruto:number;percentual_desconto:number;valor_final:number;prazo_execucao:number|null;unidade_prazo:string;condicao_pagamento:string|null;status:string;data_precificacao:string;contrato_id:string|null;link_documento:string|null};
 const prices:Record<string,number>={"Rotulagem Nutricional":130,"Tabela Nutricional":90,"Revisão Bibliográfica":1100,"Formulação Cosmética":250};
 const discounts=[["Microempreendedor com CNPJ",2.5],["Empresa nova no mercado",2.5],["Cliente antigo da EJ",5],["Primeira compra / Novo cliente",1.25],["Liderança feminina / Mulheres",1.75],["Combo / Mais de um serviço",5],["Quantidade progressiva de produtos",5],["Lead por indicação de cliente",5],["Ex-aluno ou familiar UFMG",2.5]] as const;
 const money=(v:number)=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const date=(v:string)=>v?new Date(v+"T12:00:00").toLocaleDateString("pt-BR"):"—";
 function addBusinessDays(start:Date,days:number){const d=new Date(start);let n=0;while(n<days){d.setDate(d.getDate()+1);if(d.getDay()!==0&&d.getDay()!==6)n++;}return d;}
-function parcelamento(service:string,total:number){if(service==="Revisão Bibliográfica")return "Consulte o diretor";let n=1;if(["Rotulagem Nutricional","Rotulagem de cosméticos","Tabela Nutricional"].includes(service)){if(total<200)n=1;else if(total<600)n=2;else if(total<800)n=3;else if(total<=1000)n=4;else return service==="Tabela Nutricional"?"Parcelamento especial (Presidência/Diretoria)":"Consulte o diretor";}return n===1?"À vista ("+money(total)+")":"À vista ("+money(total)+") ou "+n+"x de "+money(total/n);}
+function parcelamento(service:string,total:number){if(service==="Revisão Bibliográfica")return "A combinar";let n=1;if(["Rotulagem Nutricional","Rotulagem de cosméticos","Tabela Nutricional"].includes(service)){if(total<200)n=1;else if(total<600)n=2;else if(total<800)n=3;else if(total<=1000)n=4;else return "A combinar";}return n===1?"À vista ("+money(total)+")":"À vista ("+money(total)+") ou "+n+"x de "+money(total/n);}
 const labels:Record<string,string>={rascunho:"Rascunho",em_analise:"Em análise",enviada:"Enviada",aceita:"Aceita",recusada:"Recusada",expirada:"Expirada",convertida:"Convertida em contrato"};
 export default function PricingManagement(){
  const [quotes,setQuotes]=useState<Quote[]>([]),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -37,7 +37,7 @@ export default function PricingManagement(){
    const validity=date(addBusinessDays(new Date(),15).toISOString().slice(0,10));
    const contentWidth=8906;
    const widths=[2600,1900,2300,2106];
-   const border={style:BorderStyle.SINGLE,size:4,color:"D9D9D9"};
+   const border={style:BorderStyle.SINGLE,size:5,color:"B7C9D6"};
    const textRun=(text:string,opts:{bold?:boolean;color?:string;size?:number}={})=>new TextRun({text,font:"Arial",size:opts.size??22,bold:opts.bold,color:opts.color??"000000"});
    const paragraph=(text:string,opts:{bold?:boolean;color?:string;size?:number;align?:typeof AlignmentType[keyof typeof AlignmentType];before?:number;after?:number}={})=>new Paragraph({
     alignment:opts.align??AlignmentType.LEFT,
@@ -46,13 +46,13 @@ export default function PricingManagement(){
    });
    const cell=(value:string,index:number,header=false)=>new TableCell({
     width:{size:widths[index],type:WidthType.DXA},
-    margins:{top:100,bottom:100,left:110,right:110},
-    shading:header?{type:ShadingType.CLEAR,fill:"FCEEF4"}:undefined,
+    margins:{top:125,bottom:125,left:120,right:120},
+    shading:header?{type:ShadingType.CLEAR,fill:"1F4E78"}:undefined,
     borders:{top:border,bottom:border,left:border,right:border},
     children:[new Paragraph({
      alignment:AlignmentType.CENTER,
      spacing:{before:0,after:0,line:300},
-     children:[textRun(value,{bold:header||index===0,color:"000000",size:20})]
+     children:[textRun(value,{bold:header||index===0,color:header?"FFFFFF":"000000",size:21})]
     })]
    });
    const serviceName=mode==="autoral"?service:labName;
@@ -64,45 +64,59 @@ export default function PricingManagement(){
      new TableRow({cantSplit:true,children:[serviceName,unit,qtyValue,total].map((v,i)=>cell(v,i,false))})
     ]
    });
+   const validityBox=new Table({
+    width:{size:contentWidth,type:WidthType.DXA},
+    columnWidths:[contentWidth],
+    rows:[new TableRow({cantSplit:true,children:[new TableCell({
+     width:{size:contentWidth,type:WidthType.DXA},
+     shading:{type:ShadingType.CLEAR,fill:"EAF2F8"},
+     borders:{top:border,bottom:border,left:border,right:border},
+     margins:{top:140,bottom:140,left:180,right:180},
+     children:[new Paragraph({alignment:AlignmentType.CENTER,spacing:{after:0},children:[textRun("VALIDADE DA PROPOSTA: "+validity,{bold:true,size:22,color:"1F4E78"})]})]
+    })]})]
+   });
+   const serviceTitle=mode==="autoral"?"Serviço de "+service:labName;
    const children:(Paragraph|Table)[]=[
-    new Paragraph({alignment:AlignmentType.RIGHT,spacing:{after:180},children:[textRun("Validade da proposta: "+validity,{bold:true,size:20,color:"666666"})]}),
-    paragraph("SERVIÇO 1",{bold:true,size:26,before:180,after:160}),
-    paragraph("1ª opção – Precificação cheia",{bold:true,size:23,after:140}),
-    optionTable(mode==="autoral"?money(base):money(labGross),String(mode==="autoral"?quantity:1),money(mode==="autoral"?authorGross:labGross)),
-    paragraph("Prazo de execução: "+days+(mode==="autoral"?" dias úteis":" dias corridos"),{before:180,after:150}),
+    paragraph("PROPOSTA COMERCIAL — "+lead,{bold:true,size:30,align:AlignmentType.CENTER,after:220}),
+    validityBox,
+    paragraph(serviceTitle,{bold:true,size:25,before:260,after:160}),
+    ...(mode==="autoral"?[paragraph("1ª opção — valor integral",{bold:true,size:23,after:140})]:[]),
+    optionTable(mode==="autoral"?money(base):money(final),String(mode==="autoral"?quantity:1),money(mode==="autoral"?authorGross:final)),
+    paragraph("Prazo de execução: "+days+(mode==="autoral"?" dias úteis":" dias corridos"),{before:220,after:150}),
     paragraph("Formas de pagamento: "+pay,{after:220})
    ];
    if(mode==="autoral"&&pct>0){
     children.push(
-     paragraph("2ª opção – desconto de acordo com os critérios comerciais aplicados",{bold:true,size:23,before:260,after:140}),
+     paragraph("2ª opção — valor com desconto",{bold:true,size:23,before:260,after:140}),
      optionTable(money(authorFinal/quantity),String(quantity),money(authorFinal)),
      paragraph("Prazo de execução: "+days+" dias úteis",{before:180,after:130}),
      paragraph("Formas de pagamento: "+parcelamento(service,authorFinal),{after:120}),
-     paragraph("Critérios de desconto: "+(criteria.join("; ")||"Não informado"),{size:20,color:"555555",after:180})
+     paragraph("Critérios comerciais aplicados: "+criteria.join("; "),{size:20,color:"555555",after:180})
     );
    }
    if(mode==="terceirizado"){
     children.push(
-     paragraph("Parâmetros analisados:",{bold:true,size:23,before:260,after:100}),
+     paragraph("Parâmetros analisados",{bold:true,size:23,before:260,after:100}),
      paragraph(parameters.trim()||"Não informado.",{after:200}),
-     paragraph("Metodologia:",{bold:true,size:23,before:200,after:100}),
+     paragraph("Metodologia",{bold:true,size:23,before:200,after:100}),
      paragraph(method.trim()||"Não informada.",{after:200}),
-     paragraph("Valor da coleta: "+(collection?"Oferecida pela Farmácia Jr. — "+money(collectionCost):"Não é oferecido o serviço de coleta, ficando a critério do cliente a disponibilização da amostra."),{after:220})
+     paragraph("Coleta",{bold:true,size:23,before:200,after:100}),
+     paragraph(collection?"A coleta será oferecida pela Farmácia Jr. conforme alinhamento com o cliente.":"A coleta não está incluída. A disponibilização da amostra ficará sob responsabilidade do cliente.",{after:220})
     );
    }
    children.push(
     paragraph("Condições gerais",{bold:true,size:23,before:260,after:100}),
-    paragraph("Esta proposta é válida até "+validity+". A execução será iniciada após o aceite formal e o alinhamento das condições de pagamento e das informações necessárias à realização do serviço.",{after:260}),
+    paragraph("Esta proposta é válida até "+validity+". A execução será iniciada após o aceite formal e o alinhamento das informações necessárias à realização do serviço.",{after:260}),
     paragraph("Farmácia Jr. Consultoria",{bold:true,align:AlignmentType.CENTER,after:60}),
     paragraph("Departamento de Vice-Presidência",{align:AlignmentType.CENTER,after:0})
    );
-   await downloadBrandedDocx({
+   await downloadPricingDocx({
     title:"Proposta comercial",
-    subtitle:"Precificação – "+lead,
-    filename:"Proposta comercial - "+lead.replace(/[\\\\/:*?"<>|]/g,"-")+".docx",
+    subtitle:lead,
+    filename:"Proposta comercial - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",
     children
    });
-   setNotice("Proposta comercial gerada no modelo timbrado institucional.");
+   setNotice("Proposta comercial gerada no papel timbrado institucional.");
   }catch(e){
    setError(e instanceof Error?e.message:"Não foi possível gerar a proposta comercial.");
   }
@@ -134,16 +148,34 @@ export default function PricingManagement(){
    if(!lead.trim())throw new Error("Informe o nome do cliente antes de gerar o documento.");
    const section=(title:string,value:string)=>[new Paragraph({text:title,heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),new Paragraph({text:value,spacing:{after:160}})];
    const children:Paragraph[]=[
-    new Paragraph({text:"Apresentação do serviço",heading:HeadingLevel.TITLE,alignment:AlignmentType.CENTER,spacing:{after:180}}),
-    new Paragraph({text:lead,alignment:AlignmentType.CENTER,spacing:{after:260}}),
-    ...section("1. Sobre o serviço",serviceDescription),...section("2. Escopo de execução",serviceScope),
-    ...section("3. Entregáveis",serviceDeliverables),...section("4. Compromissos da Farmácia Jr.",companyCommitments),
-    ...section("5. Responsabilidades do cliente",clientResponsibilities),...section("6. Limitações e itens não incluídos",serviceExclusions),
-    ...section("7. Prazo e condições","Prazo estimado: "+days+(mode==="autoral"?" dias úteis":" dias corridos")+". Condição de pagamento: "+pay+". Os detalhes comerciais e financeiros são apresentados separadamente na proposta comercial.")
+    new Paragraph({text:"1. Sobre o serviço",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),
+    new Paragraph({text:serviceDescription,spacing:{after:160}}),
+    ...section("2. Escopo de execução",serviceScope),
+    ...section("3. Entregáveis",serviceDeliverables),
+    ...section("4. Compromissos da Farmácia Jr.",companyCommitments),
+    ...section("5. Responsabilidades do cliente",clientResponsibilities),
+    ...section("6. Limitações e itens não incluídos",serviceExclusions),
+    ...section("7. Prazo estimado",days+(mode==="autoral"?" dias úteis.":" dias corridos.")),
    ];
-   if(mode==="terceirizado")children.splice(3,0,new Paragraph({text:"Parâmetros e metodologia",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),new Paragraph({text:"Parâmetros: "+parameters+"\nMetodologia: "+method,spacing:{after:160}}));
-   await downloadBrandedDocx({title:"Apresentação do serviço",subtitle:(mode==="autoral"?service:labName)+" · "+lead,filename:"Apresentacao do servico - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",children});
-   setNotice("Documento do cliente gerado. Se o download não aparecer, verifique se o navegador bloqueou downloads.");
+   const toc=["1. Sobre o serviço","2. Escopo de execução","3. Entregáveis","4. Compromissos da Farmácia Jr.","5. Responsabilidades do cliente","6. Limitações e itens não incluídos","7. Prazo estimado"];
+   if(mode==="terceirizado"){
+    children.splice(2,0,
+     new Paragraph({text:"2. Parâmetros e metodologia",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),
+     new Paragraph({text:"Parâmetros analisados: "+parameters+"\\nMetodologia: "+method,spacing:{after:160}}),
+     new Paragraph({text:"3. Coleta",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),
+     new Paragraph({text:collection?"A coleta será oferecida pela Farmácia Jr., conforme alinhamento com o cliente.":"A coleta não está incluída. A disponibilização da amostra ficará sob responsabilidade do cliente.",spacing:{after:160}})
+    );
+    toc.splice(1,0,"2. Parâmetros e metodologia","3. Coleta");
+   }
+   await downloadPricingDocx({
+    title:"Apresentação do serviço",
+    subtitle:(mode==="autoral"?service:labName)+" — "+lead,
+    filename:"Apresentacao do servico - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",
+    children,
+    cover:true,
+    toc
+   });
+   setNotice("Apresentação do serviço gerada com capa, sumário e papel timbrado institucional.");
   }catch(e){
    console.error("Falha ao exportar descritivo do cliente:",e);
    setError(e instanceof Error?e.message:"Não foi possível gerar o documento para o cliente.");
