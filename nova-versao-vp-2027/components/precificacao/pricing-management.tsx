@@ -150,14 +150,14 @@ export default function PricingManagement(){
    const children:Paragraph[]=[
     new Paragraph({text:"1. Sobre o serviço",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),
     new Paragraph({text:serviceDescription,spacing:{after:160}}),
-    ...section("2. Escopo de execução",serviceScope),
-    ...section("3. Entregáveis",serviceDeliverables),
-    ...section("4. Compromissos da Farmácia Jr.",companyCommitments),
-    ...section("5. Responsabilidades do cliente",clientResponsibilities),
-    ...section("6. Limitações e itens não incluídos",serviceExclusions),
-    ...section("7. Prazo estimado",days+(mode==="autoral"?" dias úteis.":" dias corridos.")),
+    ...section((mode==="terceirizado"?"4. ":"2. ")+"Escopo de execução",serviceScope),
+    ...section((mode==="terceirizado"?"5. ":"3. ")+"Entregáveis",serviceDeliverables),
+    ...section((mode==="terceirizado"?"6. ":"4. ")+"Compromissos da Farmácia Jr.",companyCommitments),
+    ...section((mode==="terceirizado"?"7. ":"5. ")+"Responsabilidades do cliente",clientResponsibilities),
+    ...section((mode==="terceirizado"?"8. ":"6. ")+"Limitações e itens não incluídos",serviceExclusions),
+    ...section((mode==="terceirizado"?"9. ":"7. ")+"Prazo estimado",days+(mode==="autoral"?" dias úteis.":" dias corridos.")),
    ];
-   const toc=["1. Sobre o serviço","2. Escopo de execução","3. Entregáveis","4. Compromissos da Farmácia Jr.","5. Responsabilidades do cliente","6. Limitações e itens não incluídos","7. Prazo estimado"];
+   const toc=mode==="terceirizado"?["1. Sobre o serviço","2. Parâmetros e metodologia","3. Coleta","4. Escopo de execução","5. Entregáveis","6. Compromissos da Farmácia Jr.","7. Responsabilidades do cliente","8. Limitações e itens não incluídos","9. Prazo estimado"]:["1. Sobre o serviço","2. Escopo de execução","3. Entregáveis","4. Compromissos da Farmácia Jr.","5. Responsabilidades do cliente","6. Limitações e itens não incluídos","7. Prazo estimado"];
    if(mode==="terceirizado"){
     children.splice(2,0,
      new Paragraph({text:"2. Parâmetros e metodologia",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),
@@ -165,7 +165,6 @@ export default function PricingManagement(){
      new Paragraph({text:"3. Coleta",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),
      new Paragraph({text:collection?"A coleta será oferecida pela Farmácia Jr., conforme alinhamento com o cliente.":"A coleta não está incluída. A disponibilização da amostra ficará sob responsabilidade do cliente.",spacing:{after:160}})
     );
-    toc.splice(1,0,"2. Parâmetros e metodologia","3. Coleta");
    }
    await downloadPricingDocx({
     title:"Apresentação do serviço",
