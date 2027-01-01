@@ -30,6 +30,8 @@ async function db(ctx: { apiUrl: string; token: string }, path: string, init: Re
   return raw ? JSON.parse(raw) : null;
 }
 const day = (value: string) => Math.round((Date.parse(value + "T12:00:00Z")) / 86400000);
+const HIDDEN_TEST_REEMBOLSO_IDS = ["c64a08e9-cf2f-4a62-ab4a-ee1bf30725ee", "ea2202aa-de04-43fc-b485-b76afc7b974c", "22a12caa-2128-473a-8172-bb984576f451", "6557386a-f5cf-497c-b176-e9383577a443", "a1a0f8fa-a813-482f-988e-ee08e64519bf", "6705b7cc-41e7-483f-a007-99b268c4b446", "7a5c3e48-ed63-46f1-9d2b-160100315d3a", "fca3616d-7969-4cd6-ad0f-ce56fad9a41d", "cf84a079-8f72-4801-ab43-eb1324d08b32", "df846365-c67a-41a7-a85a-62c46e16df32", "6a56694c-3ca0-4ffd-be9f-1ac0aa7d4cdc", "48e51dd4-c9ef-45ae-af30-f184fc26913a", "ffa6568b-648e-4870-864c-c047c793c4c6", "960907b4-52b3-4016-b994-194fe0605113", "ef42c155-bad6-4a53-a8ec-4e78b5943345"];
+const HIDDEN_TEST_REEMBOLSO_SET = new Set(HIDDEN_TEST_REEMBOLSO_IDS);
 const TOTEM_URL = process.env.TOTEM_SUPABASE_URL || "https://mkdpcaugxhvtkfwqaxdk.supabase.co";
 const TOTEM_ANON_KEY = process.env.TOTEM_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHBjYXVneGh2dGtmd3FheGRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc4OTIyNzEsImV4cCI6MjEwMzQ2ODI3MX0.Dni86LzXc2A5oi5H1a5OpoWJMruwwp8I0M8HujAxEJY";
 async function getTotemSales() {
@@ -48,7 +50,7 @@ export async function GET() {
     const [imports, movements, reimbursements, linkedReimbursementMovements, sales, markedMovements, totemLinks] = await Promise.all([
       db(ctx, "/vp_importacoes_extrato?select=id,nome_arquivo,conta_id,status,periodo_inicio,periodo_fim&status=in.(em_conferencia,parcial,confirmada)&conta_id=not.is.null&order=criado_em.desc&limit=100"),
       db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem,linha_extrato_id&origem=eq.manual&status=eq.confirmada&linha_extrato_id=is.null&order=data_movimento.desc&limit=1000"),
-      db(ctx, "/vp_reembolsos?select=id,codigo,membro_nome,descricao,valor_solicitado,valor_aprovado,data_pagamento,status&status=eq.pago&order=data_pagamento.desc&limit=500"),
+      db(ctx, "/vp_reembolsos?select=id,codigo,membro_nome,descricao,valor_solicitado,valor_aprovado,data_pagamento,status&status=eq.pago&id=not.in.(" + HIDDEN_TEST_REEMBOLSO_IDS.join(",") + ")&order=data_pagamento.desc&limit=500"),
       db(ctx, "/vp_movimentacoes?select=id,referencia_origem&origem=eq.reembolso&status=eq.confirmada&limit=1000"),
       getTotemSales(),
       db(ctx, "/vp_movimentacoes?select=id,conta_id,data_movimento,descricao_bancaria,finalidade,tipo,valor,status,origem,incluir_conciliacao_totem&incluir_conciliacao_totem=eq.true&tipo=eq.receita&status=eq.confirmada&order=data_movimento.desc&limit=500"),
@@ -174,6 +176,7 @@ export async function POST(request: NextRequest) {
     if (!imported?.conta_id) return NextResponse.json({ error: "A importação não está associada a uma conta bancária." }, { status: 409 });
     let source: any;
     if (sourceType === "reembolso") {
+      if (HIDDEN_TEST_REEMBOLSO_SET.has(sourceId)) return NextResponse.json({ error: "Este registro antigo não está disponível para conciliação." }, { status: 404 });
       const rows = await db(ctx, "/vp_reembolsos?select=id,codigo,membro_nome,descricao,valor_solicitado,valor_aprovado,data_pagamento,status&id=eq." + encodeURIComponent(sourceId) + "&limit=1");
       source = Array.isArray(rows) ? rows[0] : null;
       const amount = Number(source?.valor_aprovado ?? source?.valor_solicitado);
