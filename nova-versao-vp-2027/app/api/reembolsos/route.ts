@@ -150,13 +150,19 @@ export async function POST(request: NextRequest) {
     });
     const created = Array.isArray(row) ? row[0] : row;
     await requestData(ctx.apiUrl, ctx.token, "/vp_reembolso_historico", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ reembolso_id: created.id, ator_user_id: ctx.session.user.id, acao: "reembolso_cadastrado", detalhes: { status: created.status } }) });
-    await requestData(ctx.apiUrl, ctx.token, "/vp_notificacoes", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ destinatario_user_id: "c8dcc031-9d33-4d14-8830-3aefc2d43d91", tipo: "novo_reembolso", titulo: "Novo pedido de reembolso", mensagem: "O pedido #" + created.codigo + " de " + membro_nome + " foi cadastrado e aguarda análise.", link: "/reembolsos", reembolso_id: created.id }) });
+    const vpRecipients = await requestData(ctx.apiUrl, ctx.token, "/rpc/vp_vice_presidente_destinatario", { method: "POST", body: "{}" });
+    const vpRecipient = Array.isArray(vpRecipients) ? vpRecipients[0] : null;
+    if (vpRecipient?.user_id) {
+      await requestData(ctx.apiUrl, ctx.token, "/vp_notificacoes", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ destinatario_user_id: vpRecipient.user_id, tipo: "novo_reembolso", titulo: "Novo pedido de reembolso", mensagem: "O pedido #" + created.codigo + " de " + membro_nome + " foi cadastrado e aguarda análise.", link: "/reembolsos", reembolso_id: created.id }) });
+    }
     let emailSent = false;
-    let emailDiagnostic = "As variáveis GOOGLE_APPS_SCRIPT_URL e/ou GOOGLE_DRIVE_WEBHOOK_SECRET não estão configuradas neste ambiente.";
+    let emailDiagnostic = vpRecipient?.email
+      ? "As variáveis GOOGLE_APPS_SCRIPT_URL e/ou GOOGLE_DRIVE_WEBHOOK_SECRET não estão configuradas neste ambiente."
+      : "Não foi encontrada uma Vice-Presidente ativa com e-mail cadastrado para receber a notificação.";
     const mailScriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL, mailSecret = process.env.GOOGLE_DRIVE_WEBHOOK_SECRET;
-    if (mailScriptUrl && mailSecret) {
+    if (mailScriptUrl && mailSecret && vpRecipient?.email) {
       try {
-        const mailResponse = await fetch(mailScriptUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "notify", secret: mailSecret, to: "rebecalorelayne@farmaciajr.com", subject: "Novo pedido de reembolso #" + created.codigo + " - Farmácia Jr.", memberName: membro_nome, description: descricao, amount: valor, reimbursementCode: created.codigo, appUrl: "https://site-vp-nova-versao-vp-2027-git-nova-versao-vp-2027-rebeca-3f6a.vercel.app/reembolsos" }), cache: "no-store", redirect: "follow" });
+        const mailResponse = await fetch(mailScriptUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "notify", secret: mailSecret, to: vpRecipient.email, subject: "Novo pedido de reembolso #" + created.codigo + " - Farmácia Jr.", memberName: membro_nome, description: descricao, amount: valor, reimbursementCode: created.codigo, appUrl: (process.env.NEXT_PUBLIC_APP_URL || "https://site-vp-nova-versao-vp-2027-git-nova-versao-vp-2027-rebeca-3f6a.vercel.app") + "/reembolsos" }), cache: "no-store", redirect: "follow" });
         const responseText = await mailResponse.text();
         let mailResult: { ok?: boolean; error?: string; message?: string } | null = null;
         try { mailResult = responseText ? JSON.parse(responseText) : null; } catch { mailResult = null; }
