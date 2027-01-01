@@ -366,8 +366,6 @@ export async function downloadPricingDocx(args: {
     title: args.title + " — " + args.subtitle,
     styles: {
       default: { document: { run: { font: FONT, size: 23, color: BLACK }, paragraph: { spacing: { line: 340, after: 120 } } } },
-      heading1: { run: { font: FONT, size: 29, bold: true, color: BLACK }, paragraph: { spacing: { before: 300, after: 150 }, keepNext: true } },
-      heading2: { run: { font: FONT, size: 26, bold: true, color: BLACK }, paragraph: { spacing: { before: 240, after: 120 }, keepNext: true } },
     },
     sections: args.cover ? [
       {
