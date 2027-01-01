@@ -87,7 +87,7 @@ function heading(text: string, level: 1 | 2 | 3 = 1) {
   return new Paragraph({
     heading: level === 1 ? HeadingLevel.HEADING_1 : level === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3,
     keepNext: true,
-    spacing: { before: level === 1 ? 300 : 220, after: 140, line: 360 },
+    spacing: { before: level === 1 ? 300 : 220, after: 140, line: 360, lineRule: "auto" },
     children: [run(text, { bold: true, size: 28 })],
   });
 }
@@ -99,7 +99,7 @@ function cell(text: string, header = false, width?: number) {
     borders: { top: border, bottom: border, left: border, right: border },
     children: [new Paragraph({
       alignment: AlignmentType.LEFT,
-      spacing: { line: 300, after: 0 },
+      spacing: { line: 300, lineRule: "auto", after: 0 },
       children: [run(text, { bold: header, size: 22 })],
     })],
   });
@@ -180,7 +180,7 @@ export async function downloadEventReportDocx(args: {
 
   const content: any[] = [
     new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { after: 220 }, children: [run("Sumário", { size: 28, bold: true })] }),
-    ...["1. Identificação do evento","2. Planejamento e acompanhamento financeiro","3. Produtos e vendas","4. Resultado financeiro preliminar","5. Observações e pendências","6. Considerações finais"].map(label => new Paragraph({ spacing: { line: 360, after: 100 }, indent: { left: 360 }, children: [run(label)] })),
+    ...["1. Identificação do evento","2. Planejamento e acompanhamento financeiro","3. Produtos e vendas","4. Resultado financeiro preliminar","5. Observações e pendências","6. Considerações finais"].map(label => new Paragraph({ spacing: { line: 360, lineRule: "auto", after: 100 }, indent: { left: 360 }, children: [run(label)] })),
     new Paragraph({ pageBreakBefore: true, children: [] }),
     heading("1. Identificação do evento"),
     body("Este documento consolida as informações de planejamento, execução e resultados do evento, com base nos registros mantidos pela Vice-Presidência."),
@@ -229,7 +229,7 @@ export async function downloadEventReportDocx(args: {
   content.push(heading("5. Observações e pendências"));
   const pending = args.items.filter(item => item.tipo === "pendencia" && item.status !== "concluido" && item.status !== "cancelado");
   if (pending.length) {
-    for (const item of pending) content.push(new Paragraph({ bullet: { level: 0 }, spacing: { line: 360, after: 100 }, children: [run(item.titulo + " — " + item.status)] }));
+    for (const item of pending) content.push(new Paragraph({ bullet: { level: 0 }, spacing: { line: 360, lineRule: "auto", after: 100 }, children: [run(item.titulo + " — " + item.status)] }));
   } else content.push(body("Não há pendências abertas registradas."));
   content.push(heading("6. Considerações finais"));
   content.push(body("Este relatório reflete os dados registrados no sistema até a data de sua emissão. A versão final deve ser revisada pela Vice-Presidência e pela coordenação do evento antes de sua utilização como documento institucional definitivo."));
@@ -381,7 +381,7 @@ export async function downloadPricingDocx(args: {
   const toc: (Paragraph | Table)[] = args.toc?.length ? [
     new Paragraph({ pageBreakBefore: true, heading: HeadingLevel.HEADING_1, spacing: { after: 220 }, children: [run("Sumário", { size: 28, bold: true })] }),
     ...args.toc.map(label => new Paragraph({
-      spacing: { line: 330, after: 100 },
+      spacing: { line: 330, lineRule: "auto", after: 100 },
       indent: { left: 360 },
       children: [run(label)],
     })),
@@ -399,7 +399,7 @@ export async function downloadPricingDocx(args: {
       default: {
         document: {
           run: { font: FONT, size: 23, color: BLACK },
-          paragraph: { spacing: { line: 330, after: 100 } },
+          paragraph: { spacing: { line: 330, lineRule: "auto", after: 100 } },
         },
       },
     },
