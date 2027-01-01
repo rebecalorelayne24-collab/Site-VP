@@ -311,6 +311,91 @@ export async function downloadBrandedDocx(args: {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+
+
+export async function downloadPricingDocx(args: {
+  title: string;
+  subtitle: string;
+  filename: string;
+  children: (Paragraph | Table)[];
+  cover?: boolean;
+  toc?: string[];
+}) {
+  const [logo, symbol, waves, watermark] = await Promise.all([
+    imageBytes("/timbrado/logo.png"),
+    imageBytes("/timbrado/simbolo.png"),
+    imageBytes("/timbrado/ondas.png"),
+    imageBytes("/timbrado/marca-dagua.png"),
+  ]);
+  const header = new Header({ children: [new Paragraph({
+    tabStops: [{ type: "right", position: CONTENT_WIDTH }],
+    border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: PINK, space: 7 } },
+    spacing: { after: 100 },
+    children: [
+      run("Departamento de Vice-Presidência", { size: 20, bold: true }),
+      new TextRun({ text: "\\t", font: FONT, size: 20 }),
+      fittedImage(logo, 1250, 520),
+    ],
+  })] });
+  const footer = new Footer({ children: [new Paragraph({
+    alignment: AlignmentType.CENTER,
+    border: { top: { style: BorderStyle.SINGLE, size: 5, color: "D9A8BF", space: 6 } },
+    spacing: { before: 80 },
+    children: [
+      run("Farmácia Jr. Consultoria — Formulando soluções  |  farmaciajr.com  |  (31) 97211-0517", { size: 16, color: GREY }),
+      run("     •     Página ", { size: 16, color: GREY }),
+      new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 16, color: GREY }),
+    ],
+  })] });
+  const cover: (Paragraph | Table)[] = args.cover ? [
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 420, after: 100 }, children: [run("Departamento de Vice-Presidência", { size: 24, bold: true })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 260 }, children: [fittedImage(logo, 2600, 1150)] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 240, after: 160 }, children: [fittedImage(symbol, 900, 1000)] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 180 }, children: [run(args.title.toLocaleUpperCase("pt-BR"), { size: 32, bold: true, color: PINK })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 260 }, children: [run(args.subtitle, { size: 25, bold: true })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 180, after: 160 }, children: [fittedImage(watermark, 1900, 1500)] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 220, after: 100 }, children: [fittedImage(waves, 7200, 900)] }),
+  ] : [];
+  const toc: (Paragraph | Table)[] = args.toc?.length ? [
+    new Paragraph({ pageBreakBefore: true, heading: HeadingLevel.HEADING_1, spacing: { after: 220 }, children: [run("Sumário", { size: 28, bold: true })] }),
+    ...args.toc.map(label => new Paragraph({ spacing: { line: 360, after: 110 }, indent: { left: 360 }, children: [run(label)] })),
+    new Paragraph({ pageBreakBefore: true, children: [] }),
+  ] : [];
+  const doc = new Document({
+    creator: "Farmácia Jr. Consultoria",
+    title: args.title + " — " + args.subtitle,
+    styles: {
+      default: { document: { run: { font: FONT, size: 23, color: BLACK }, paragraph: { spacing: { line: 340, after: 120 } } } },
+      heading1: { run: { font: FONT, size: 29, bold: true, color: BLACK }, paragraph: { spacing: { before: 300, after: 150 }, keepNext: true } },
+      heading2: { run: { font: FONT, size: 26, bold: true, color: BLACK }, paragraph: { spacing: { before: 240, after: 120 }, keepNext: true } },
+    },
+    sections: args.cover ? [
+      {
+        properties: { page: { size: { width: PAGE_WIDTH, height: 16838 }, margin: { top: 1440, bottom: 1440, left: 1500, right: 1500 } } },
+        children: cover,
+      },
+      {
+        properties: { type: SectionType.NEXT_PAGE, page: { size: { width: PAGE_WIDTH, height: 16838 }, margin: { top: 1440, bottom: 1440, left: 1500, right: 1500 } } },
+        headers: { default: header }, footers: { default: footer },
+        children: [...toc, ...args.children],
+      },
+    ] : [{
+      properties: { page: { size: { width: PAGE_WIDTH, height: 16838 }, margin: { top: 1440, bottom: 1440, left: 1500, right: 1500 } } },
+      headers: { default: header }, footers: { default: footer },
+      children: [...args.children],
+    }],
+  });
+  const blob = await Packer.toBlob(doc);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = args.filename.endsWith(".docx") ? args.filename : args.filename + ".docx";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export function htmlContentToDocxBlocks(root: HTMLElement): LegacyContentBlock[] {
   const blocks: LegacyContentBlock[] = [];
   const visit = (el: Element) => {
