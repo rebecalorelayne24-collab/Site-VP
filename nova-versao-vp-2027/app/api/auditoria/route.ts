@@ -24,7 +24,7 @@ export async function GET() {
   const headers = { Authorization: "Bearer " + token };
   try {
     const [auditResponse, profilesResponse] = await Promise.all([
-      fetch(apiUrl + "/vp_auditoria?select=id,ator_user_id,acao,entidade,entidade_id,usuario_afetado_id,detalhes,ocorrido_em&entidade_id=not.in.(" + HIDDEN_TEST_ENTITY_IDS.join(",") + ")&order=ocorrido_em.desc&limit=500", { headers, cache: "no-store" }),
+      fetch(apiUrl + "/vp_auditoria?select=id,ator_user_id,acao,entidade,entidade_id,usuario_afetado_id,detalhes,ocorrido_em&or=(entidade_id.is.null,entidade_id.not.in.(" + HIDDEN_TEST_ENTITY_IDS.join(",") + "))&order=ocorrido_em.desc&limit=500", { headers, cache: "no-store" }),
       fetch(apiUrl + "/vp_perfis?select=user_id,nome_exibicao&limit=500", { headers, cache: "no-store" }),
     ]);
     if (!auditResponse.ok || !profilesResponse.ok) {
