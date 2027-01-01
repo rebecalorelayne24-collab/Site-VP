@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { AlignmentType, BorderStyle, HeadingLevel, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
-import { downloadPricingDocx } from "@/lib/documents/branded-docx";
+import { baixarTimbrado, caixaValidade, servico, tabelaPreco, texto, titulo, tituloCentral } from "@/lib/documents/timbrado-docx";
 type Quote={id:string;nome_lead:string;email_lead:string|null;modalidade:string;nome_servico:string;quantidade:number;valor_bruto:number;percentual_desconto:number;valor_final:number;prazo_execucao:number|null;unidade_prazo:string;condicao_pagamento:string|null;status:string;data_precificacao:string;contrato_id:string|null;link_documento:string|null};
 const prices:Record<string,number>={"Rotulagem Nutricional":130,"Tabela Nutricional":90,"Revisão Bibliográfica":1100,"Formulação Cosmética":250};
 const discounts=[["Microempreendedor com CNPJ",2.5],["Empresa nova no mercado",2.5],["Cliente antigo da EJ",5],["Primeira compra / Novo cliente",1.25],["Liderança feminina / Mulheres",1.75],["Combo / Mais de um serviço",5],["Quantidade progressiva de produtos",5],["Lead por indicação de cliente",5],["Ex-aluno ou familiar UFMG",2.5]] as const;
@@ -35,88 +34,44 @@ export default function PricingManagement(){
   try{
    if(!lead.trim())throw new Error("Informe o nome do cliente antes de gerar a proposta.");
    const validity=date(addBusinessDays(new Date(),15).toISOString().slice(0,10));
-   const contentWidth=8906;
-   const widths=[2600,1900,2300,2106];
-   const border={style:BorderStyle.SINGLE,size:5,color:"B7C9D6"};
-   const textRun=(text:string,opts:{bold?:boolean;color?:string;size?:number}={})=>new TextRun({text,font:"Arial",size:opts.size??22,bold:opts.bold,color:opts.color??"000000"});
-   const paragraph=(text:string,opts:{bold?:boolean;color?:string;size?:number;align?:typeof AlignmentType[keyof typeof AlignmentType];before?:number;after?:number}={})=>new Paragraph({
-    alignment:opts.align??AlignmentType.LEFT,
-    spacing: {before:opts.before??0,after:opts.after??120,line:360, lineRule: "auto"},
-    children:[textRun(text,{bold:opts.bold,color:opts.color,size:opts.size})]
-   });
-   const cell=(value:string,index:number,header=false)=>new TableCell({
-    width:{size:widths[index],type:WidthType.DXA},
-    margins:{top:125,bottom:125,left:120,right:120},
-    shading:header?{type:ShadingType.CLEAR,fill:"1F4E78"}:undefined,
-    borders:{top:border,bottom:border,left:border,right:border},
-    children:[new Paragraph({
-     alignment:AlignmentType.CENTER,
-     spacing: {before:0,after:0,line:300, lineRule: "auto"},
-     children:[textRun(value,{bold:header||index===0,color:header?"FFFFFF":"000000",size:21})]
-    })]
-   });
    const serviceName=mode==="autoral"?service:labName;
-   const optionTable=(unit:string,qtyValue:string,total:string)=>new Table({
-    width:{size:contentWidth,type:WidthType.DXA},
-    columnWidths:widths,
-    rows:[
-     new TableRow({cantSplit:true,children:["Serviços","Valor unitário","Quantidade proposta","Total"].map((v,i)=>cell(v,i,true))}),
-     new TableRow({cantSplit:true,children:[serviceName,unit,qtyValue,total].map((v,i)=>cell(v,i,false))})
-    ]
-   });
-   const validityBox=new Table({
-    width:{size:contentWidth,type:WidthType.DXA},
-    columnWidths:[contentWidth],
-    rows:[new TableRow({cantSplit:true,children:[new TableCell({
-     width:{size:contentWidth,type:WidthType.DXA},
-     shading:{type:ShadingType.CLEAR,fill:"EAF2F8"},
-     borders:{top:border,bottom:border,left:border,right:border},
-     margins:{top:140,bottom:140,left:180,right:180},
-     children:[new Paragraph({alignment:AlignmentType.CENTER,spacing:{after:0},children:[textRun("VALIDADE DA PROPOSTA: "+validity,{bold:true,size:22,color:"1F4E78"})]})]
-    })]})]
-   });
-   const serviceTitle=mode==="autoral"?"Serviço de "+service:labName;
-   const children:(Paragraph|Table)[]=[
-    paragraph("PROPOSTA COMERCIAL — "+lead,{bold:true,size:30,align:AlignmentType.CENTER,after:220}),
-    validityBox,
-    paragraph(serviceTitle,{bold:true,size:25,before:260,after:160}),
-    ...(mode==="autoral"?[paragraph("1ª opção — valor integral",{bold:true,size:23,after:140})]:[]),
-    optionTable(mode==="autoral"?money(base):money(final),String(mode==="autoral"?quantity:1),money(mode==="autoral"?authorGross:final)),
-    paragraph("Prazo de execução: "+days+(mode==="autoral"?" dias úteis":" dias corridos"),{before:220,after:150}),
-    paragraph("Formas de pagamento: "+(mode==="autoral"?parcelamento(service,authorGross):pay),{after:220})
-   ];
-   if(mode==="autoral"&&pct>0){
-    children.push(
-     paragraph("2ª opção — valor com desconto",{bold:true,size:23,before:260,after:140}),
-     optionTable(money(authorFinal/quantity),String(quantity),money(authorFinal)),
-     paragraph("Prazo de execução: "+days+" dias úteis",{before:180,after:130}),
-     paragraph("Formas de pagamento: "+parcelamento(service,authorFinal),{after:120}),
-     paragraph("Critérios comerciais aplicados: "+criteria.join("; "),{size:20,color:"555555",after:180})
-    );
-   }
-   if(mode==="terceirizado"){
-    children.push(
-     paragraph("Parâmetros analisados",{bold:true,size:23,before:260,after:100}),
-     paragraph(parameters.trim()||"Não informado.",{after:200}),
-     paragraph("Metodologia",{bold:true,size:23,before:200,after:100}),
-     paragraph(method.trim()||"Não informada.",{after:200}),
-     paragraph("Coleta",{bold:true,size:23,before:200,after:100}),
-     paragraph(collection?"A coleta será oferecida pela Farmácia Jr. conforme alinhamento com o cliente.":"A coleta não está incluída. A disponibilização da amostra ficará sob responsabilidade do cliente.",{after:220})
-    );
-   }
-   children.push(
-    paragraph("Condições gerais",{bold:true,size:23,before:260,after:100}),
-    paragraph("Esta proposta é válida até "+validity+". A execução será iniciada após o aceite formal e o alinhamento das informações necessárias à realização do serviço.",{after:260}),
-    paragraph("Farmácia Jr. Consultoria",{bold:true,align:AlignmentType.CENTER,after:60}),
-    paragraph("Departamento de Vice-Presidência",{align:AlignmentType.CENTER,after:0})
+   const proposalBlocks=(mode==="autoral"?[
+    tituloCentral("PROPOSTA COMERCIAL"),
+    caixaValidade(validity),
+    servico("Serviço de "+serviceName),
+    titulo("1ª opção — valor integral"),
+    tabelaPreco(serviceName,money(base),quantity,money(authorGross)),
+    texto("Prazo de execução: "+days+" dias úteis."),
+    texto("Formas de pagamento: "+parcelamento(service,authorGross)),
+    ...(pct>0?[
+     titulo("2ª opção — valor com desconto"),
+     tabelaPreco(serviceName,money(authorFinal/quantity),quantity,money(authorFinal)),
+     texto("Prazo de execução: "+days+" dias úteis."),
+     texto("Formas de pagamento: "+parcelamento(service,authorFinal)),
+     texto("Critérios comerciais aplicados: "+criteria.join("; "))
+    ]:[])
+   ]:[
+    tituloCentral("PROPOSTA COMERCIAL"),
+    caixaValidade(validity),
+    servico(serviceName),
+    tabelaPreco(serviceName,money(final),1,money(final)),
+    texto("Prazo de execução: "+days+" dias corridos."),
+    texto("Formas de pagamento: "+pay),
+    titulo("Parâmetros analisados"),
+    texto(parameters.trim()||"Não informado."),
+    titulo("Metodologia"),
+    texto(method.trim()||"Não informada."),
+    titulo("Coleta"),
+    texto(collection?"A coleta será oferecida pela Farmácia Jr. conforme alinhamento com o cliente.":"A coleta não está incluída. A disponibilização da amostra ficará sob responsabilidade do cliente.")
+   ]);
+   proposalBlocks.push(
+    titulo("Condições gerais"),
+    texto("Esta proposta é válida até "+validity+". A execução será iniciada após o aceite formal e o alinhamento das informações necessárias à realização do serviço."),
+    texto("Farmácia Jr. Consultoria",AlignmentType.CENTER),
+    texto("Departamento de Vice-Presidência",AlignmentType.CENTER)
    );
-   await downloadPricingDocx({
-    title:"Proposta comercial",
-    subtitle:lead,
-    filename:"Proposta comercial - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",
-    children
-   });
-   setNotice("Proposta comercial gerada no papel timbrado institucional.");
+   await baixarTimbrado("Proposta comercial - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",{corpo:proposalBlocks});
+   setNotice("Proposta comercial gerada com o modelo timbrado institucional.");
   }catch(e){
    setError(e instanceof Error?e.message:"Não foi possível gerar a proposta comercial.");
   }
@@ -146,33 +101,34 @@ export default function PricingManagement(){
    const required=[serviceDescription,serviceScope,serviceDeliverables,companyCommitments,clientResponsibilities,serviceExclusions];
    if(required.some(value=>!value.trim()))throw new Error("Complete os seis campos do descritivo técnico antes de gerar o documento para o cliente.");
    if(!lead.trim())throw new Error("Informe o nome do cliente antes de gerar o documento.");
-   const section=(title:string,value:string)=>[new Paragraph({text:title,heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),new Paragraph({text:value,spacing:{after:160}})];
-   const children:Paragraph[]=[
-    new Paragraph({text:"1. Sobre o serviço",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),
-    new Paragraph({text:serviceDescription,spacing:{after:160}}),
-    ...section((mode==="terceirizado"?"4. ":"2. ")+"Escopo de execução",serviceScope),
-    ...section((mode==="terceirizado"?"5. ":"3. ")+"Entregáveis",serviceDeliverables),
-    ...section((mode==="terceirizado"?"6. ":"4. ")+"Compromissos da Farmácia Jr.",companyCommitments),
-    ...section((mode==="terceirizado"?"7. ":"5. ")+"Responsabilidades do cliente",clientResponsibilities),
-    ...section((mode==="terceirizado"?"8. ":"6. ")+"Limitações e itens não incluídos",serviceExclusions),
-    ...section((mode==="terceirizado"?"9. ":"7. ")+"Prazo estimado",days+(mode==="autoral"?" dias úteis.":" dias corridos.")),
+   const sections=mode==="terceirizado"?[
+    "1. Sobre o serviço","2. Parâmetros e metodologia","3. Coleta","4. Escopo de execução","5. Entregáveis","6. Compromissos da Farmácia Jr.","7. Responsabilidades do cliente","8. Limitações e itens não incluídos","9. Prazo estimado"
+   ]:[
+    "1. Sobre o serviço","2. Escopo de execução","3. Entregáveis","4. Compromissos da Farmácia Jr.","5. Responsabilidades do cliente","6. Limitações e itens não incluídos","7. Prazo estimado"
    ];
-   const toc=mode==="terceirizado"?["1. Sobre o serviço","2. Parâmetros e metodologia","3. Coleta","4. Escopo de execução","5. Entregáveis","6. Compromissos da Farmácia Jr.","7. Responsabilidades do cliente","8. Limitações e itens não incluídos","9. Prazo estimado"]:["1. Sobre o serviço","2. Escopo de execução","3. Entregáveis","4. Compromissos da Farmácia Jr.","5. Responsabilidades do cliente","6. Limitações e itens não incluídos","7. Prazo estimado"];
+   const body=[
+    titulo("1. Sobre o serviço"),
+    texto(serviceDescription)
+   ];
    if(mode==="terceirizado"){
-    children.splice(2,0,
-     new Paragraph({text:"2. Parâmetros e metodologia",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),
-     new Paragraph({text:"Parâmetros analisados: "+parameters+"\\nMetodologia: "+method,spacing:{after:160}}),
-     new Paragraph({text:"3. Coleta",heading:HeadingLevel.HEADING_2,spacing:{before:260,after:100}}),
-     new Paragraph({text:collection?"A coleta será oferecida pela Farmácia Jr., conforme alinhamento com o cliente.":"A coleta não está incluída. A disponibilização da amostra ficará sob responsabilidade do cliente.",spacing:{after:160}})
+    body.push(
+     titulo("2. Parâmetros e metodologia"),
+     texto("Parâmetros analisados: "+(parameters.trim()||"Não informado.")+"\nMetodologia: "+(method.trim()||"Não informada.")),
+     titulo("3. Coleta"),
+     texto(collection?"A coleta será oferecida pela Farmácia Jr., conforme alinhamento com o cliente.":"A coleta não está incluída. A disponibilização da amostra ficará sob responsabilidade do cliente.")
     );
    }
-   await downloadPricingDocx({
-    title:"Apresentação do serviço",
-    subtitle:(mode==="autoral"?service:labName)+" — "+lead,
-    filename:"Apresentacao do servico - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",
-    children,
-    cover:true,
-    toc
+   body.push(
+    titulo((mode==="terceirizado"?"4. ":"2. ")+"Escopo de execução"),texto(serviceScope),
+    titulo((mode==="terceirizado"?"5. ":"3. ")+"Entregáveis"),texto(serviceDeliverables),
+    titulo((mode==="terceirizado"?"6. ":"4. ")+"Compromissos da Farmácia Jr."),texto(companyCommitments),
+    titulo((mode==="terceirizado"?"7. ":"5. ")+"Responsabilidades do cliente"),texto(clientResponsibilities),
+    titulo((mode==="terceirizado"?"8. ":"6. ")+"Limitações e itens não incluídos"),texto(serviceExclusions),
+    titulo((mode==="terceirizado"?"9. ":"7. ")+"Prazo estimado"),texto(days+(mode==="autoral"?" dias úteis.":" dias corridos."))
+   );
+   await baixarTimbrado("Apresentacao do servico - "+lead.replace(/[\\/:*?"<>|]/g,"-")+".docx",{
+    corpo:body,
+    capa:{titulo:"Apresentação do serviço",subtitulo:(mode==="autoral"?service:labName)+" — "+lead,secoes:sections}
    });
    setNotice("Apresentação do serviço gerada com capa, sumário e papel timbrado institucional.");
   }catch(e){
