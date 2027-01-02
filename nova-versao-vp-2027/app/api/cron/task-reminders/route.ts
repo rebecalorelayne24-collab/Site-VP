@@ -11,7 +11,7 @@ type Reminder = {
   titulo: string;
   descricao: string | null;
   prioridade: string;
-  prazo: string;
+  prazo: string | Date;
   tipo_lembrete: "antes_3_dias" | "vence_hoje" | "atrasada";
   destinatario_user_id: string;
   destinatario_email: string;
@@ -39,9 +39,10 @@ function authorized(request: Request) {
   return timingSafeEqual(Buffer.from(header), Buffer.from(expected));
 }
 
-function datePt(value: string) {
-  const parts = value.slice(0, 10).split("-");
-  return parts.length === 3 ? parts.reverse().join("/") : value;
+function datePt(value: string | Date) {
+  const normalized = value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+  const parts = normalized.split("-");
+  return parts.length === 3 ? parts.reverse().join("/") : normalized;
 }
 
 export async function GET(request: Request) {
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
     }
 
     const reminders = await sql`SELECT * FROM public.vp_cron_listar_lembretes_tarefas()` as unknown as Reminder[];
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://site-vp-nova-versao-vp-2027-git-nova-versao-vp-2027-rebeca-3f6a.vercel.app") + "/processos";
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://vp-farmaciajr.vercel.app") + "/processos";
     const summary = { encontrados: reminders.length, enviados: 0, falhas: 0, ignorados: 0 };
 
     for (const item of reminders) {
